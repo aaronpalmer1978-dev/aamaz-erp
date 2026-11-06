@@ -3,9 +3,10 @@ import { useEffect, useState } from 'react'
 import {
   Activity, BarChart3, BookOpen, Boxes, ChevronDown,
   ChevronRight, CircleDollarSign, ClipboardList,
-  Factory, LayoutDashboard, Menu, Package,
+  Factory, LayoutDashboard, LogOut, Menu, Package,
   Settings, ShoppingCart, Store, X
 } from 'lucide-react'
+import AuthGate, { type BusinessContext } from './components/AuthGate'
 import './App.css'
 
 const sections = [
@@ -58,7 +59,12 @@ type Health = {
   version: string
 }
 
-function App() {
+type DashboardProps = {
+  business: BusinessContext
+  logout: () => Promise<void>
+}
+
+function Dashboard({ business, logout }: DashboardProps) {
   const [expanded, setExpanded] = useState('Dashboard')
   const [page, setPage] = useState('Business Overview')
   const [mobileOpen, setMobileOpen] = useState(false)
@@ -227,9 +233,44 @@ function App() {
           >
             <Menu size={23} />
           </button>
-          <div className="topbar-title">AAMAZ Creations</div>
-          <div className="environment-label">
-            Development Environment
+
+          <div className="topbar-title">{business.name}</div>
+
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: '12px',
+              marginLeft: 'auto',
+              flexWrap: 'wrap'
+            }}
+          >
+            <div className="environment-label">
+              Development Environment
+            </div>
+
+            <span style={{ fontSize: '12px', color: '#64748b' }}>
+              {business.role}
+            </span>
+
+            <button
+              onClick={() => void logout().catch(console.error)}
+              title={`Sign out ${business.email}`}
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: '6px',
+                padding: '8px 12px',
+                background: '#e8f1f8',
+                border: '1px solid #cbdde9',
+                borderRadius: '7px',
+                color: '#174b72',
+                cursor: 'pointer'
+              }}
+            >
+              <LogOut size={16} />
+              Sign out
+            </button>
           </div>
         </header>
 
@@ -248,11 +289,11 @@ function App() {
             <>
               <div className="welcome-panel">
                 <div>
-                  <span className="panel-tag">MILESTONE 1.2</span>
+                  <span className="panel-tag">MILESTONE 1.4</span>
                   <h2>Welcome to AAMAZ ERP</h2>
                   <p>
-                    Your new business management application
-                    is taking shape. The operational modules
+                    Your business workspace is connected to
+                    Supabase Authentication. Operational modules
                     will be developed and connected in stages.
                   </p>
                 </div>
@@ -325,6 +366,16 @@ function App() {
         </div>
       </main>
     </div>
+  )
+}
+
+function App() {
+  return (
+    <AuthGate>
+      {(business, logout) => (
+        <Dashboard business={business} logout={logout} />
+      )}
+    </AuthGate>
   )
 }
 
