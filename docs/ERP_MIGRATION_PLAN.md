@@ -19,11 +19,14 @@ The first product-master slice maps only the observed `SKU`, `Legacy SKU`, `Prod
 
 The supplier-directory foundation maps only observed Supplier ID, Legacy Supplier ID, Supplier Name, Website, Contact Name, Email, Phone and Active? structure. It uses synthetic fixtures and is owner-only. Account numbers, tax, payment and purchasing events are excluded; source duplicate reconciliation remains a reviewed migration task.
 
+The customer-directory foundation maps observed Customer ID and Legacy Customer ID to separate source identifiers; Customer Type to the exact sampled values Individual, Business, Internal or Personal; Customer Name, Business Name, Email, Phone, both address lines, Suburb, State, Postcode and Country to owner-only contact fields; and Active? to a reversible active status. It excludes Trusted Customer? until its consequences and permissions are defined, and excludes Notes, orders, credit, invoices, balances and tax. Audit snapshots retain only source IDs, type and status; customer names, contact and address values are not copied into the audit record. Customer source/legacy IDs are case-insensitively unique within a business, but all live matches and duplicates need a reviewed mapping queue before migration. This is a field plan only; no customer data has been imported.
+
 ## Cleaning and duplicate handling
 
 1. Create an approved source inventory with workbook ID, tab, row key, extraction timestamp and source version. Keep raw exports outside GitHub and restrict local access.
 2. Work only with sanitized fixtures until the live migration is approved. Remove direct identifiers and values not required to test mappings.
    - For supplier development, use synthetic names and contact details. Never put workbook supplier contact or account-number values into GitHub, tests, or development fixtures.
+   - For customer development, use synthetic names, contact and address values only. Never put workbook customer contact or address values into GitHub, tests, or development fixtures.
 3. Normalize whitespace, Unicode, case-folded comparison keys and date/time zones in a staging layer while preserving original values for review.
 4. Detect duplicate SKUs, supplier/customer names, invoice numbers, order IDs, payments and movement IDs within and across tabs. Do not auto-merge ambiguous matches; produce a review queue with candidate keys and provenance.
 5. Validate required fields, foreign references, allowed status transitions, numeric precision, date ordering and document totals. Do not repair formula errors by silently choosing the displayed value.

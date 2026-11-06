@@ -50,13 +50,15 @@ Updated 7 November 2026 (Australia/Perth). Completed means implemented and valid
 
 ### P3b — Customer directory foundation
 
-**Status:** Next unblocked milestone. Source headers and sampled dropdown values are documented; customer rows were not inspected. Customer records include personal contact/address fields, so this foundation must be owner-only and tenant-scoped. Exclude trusted-customer decisions and freeform notes.
+**Status:** Implementation and validation complete on `codex/customer-directory-foundation`; draft PR creation is next. This branch is stacked on supplier directory PR #6. Customer rows were not inspected. The owner-only directory covers identity/contact fields and audit; trusted-customer decisions and freeform notes are excluded.
 
 **Acceptance criteria:** Tenant-scoped customer list/search/detail/create/edit/deactivate/reactivate; owner-only API and UI; unique optional source/legacy customer IDs per business; exact observed customer type values represented without assigning operational meaning; contact/address values excluded from audit snapshots; immutable identity and transactional audit; synthetic header reconciliation fixture; API and disposable database tests for authorization, tenant isolation, duplicate identifiers and rollback; no live imports.
 
 **Source discovery:** `Customer Details` headers are Customer ID, Legacy Customer ID, Customer Type, Customer Name, Business Name, Email, Phone, Address Line 1, Address Line 2, Suburb, State, Postcode, Country, Trusted Customer?, Active?, Notes, Created At and Updated At. The sampled type dropdown offers Individual, Business, Internal and Personal; Trusted Customer? and Active? offer Yes/No. No customer rows were read.
 
 **Dependencies/decisions:** Owner-only is the conservative access boundary pending contact-data permissions. `Internal` versus `Personal` has no established business meaning; `Trusted Customer?` may carry security/credit implications; freeform Notes handling is undefined. Exclude trust, notes, credit limits, prices, tax, orders and customer financial balances. Confirm customer identity match and duplicate resolution before migration.
+
+**Validation:** Python 125 passed across the full backend suite; disposable PGlite database suite 85 assertions passed, including migration application, tenant isolation, owner-only RLS, case-insensitive source/legacy ID uniqueness, audit redaction/rollback, immutable tenant identity, deactivation/reactivation, and no hard deletes; frontend build passed; lint exited 0 with the five existing warnings outside CustomerDirectory.
 
 ### P3 — Purchasing and receiving
 
