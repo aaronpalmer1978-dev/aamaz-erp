@@ -83,6 +83,9 @@ async def update_profile(business_id: UUID, target_user_id: UUID, request: Profi
                          business: Annotated[dict, Depends(get_current_business)]):
     membership = require_business_role(str(business_id),
                                        {'owner', 'admin', 'manager', 'staff', 'accountant', 'read_only'}, business)
+    payload = request.model_dump(exclude_unset=True)
+    if not payload:
+        raise HTTPException(status_code=400, detail='No profile changes supplied')
     is_self = str(target_user_id) == user['user_id']
     if not is_self and membership['role'] != 'owner':
         raise HTTPException(status_code=403, detail='Only Owner can edit another user profile')
@@ -100,7 +103,7 @@ async def update_profile(business_id: UUID, target_user_id: UUID, request: Profi
     rows = await request_profiles('PATCH', user['access_token'], privileged=True,
                                   params={'user_id': f'eq.{target_user_id}',
                                           'select': 'user_id,email,first_name,last_name,display_name,phone'},
-                                  payload=request.model_dump())
+                                  payload=payload)
     if len(rows) != 1:
         raise HTTPException(status_code=404, detail='User profile not found')
     return {'profile': rows[0]}

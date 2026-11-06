@@ -71,15 +71,19 @@ async def privileged_rpc(business_id: UUID, actor_id: str, operation: str, paylo
     if response.status_code >= 400:
         # Do not expose database internals or privileged credentials.
         try:
-            code = response.json().get('code', '')
+            error = response.json()
+            code = error.get('code', '') if isinstance(error, dict) else ''
         except ValueError:
             code = ''
         status = 403 if code == '42501' else 404 if code == 'P0002' else 409 if code == '23505' else 400 if code == '22023' else 503
         raise HTTPException(status_code=status, detail='Access management request rejected')
     try:
-        return response.json()
+        result = response.json()
     except ValueError as exc:
         raise HTTPException(status_code=503, detail='Invalid access management response') from exc
+    if not isinstance(result, dict):
+        raise HTTPException(status_code=503, detail='Invalid access management response')
+    return result
 
 
 def require_owner(business_id: UUID, business: dict):
