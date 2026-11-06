@@ -8,29 +8,34 @@ Updated 7 November 2026 (Australia/Perth).
 - Original checkout: C:\Users\aaron\AAMAZ-Development\aamaz-erp, main at b269b30 with pre-existing dirty/untracked work. It was not edited.
 - Preservation snapshot: .git/codex-preservation-20261106/local-work-before-milestone-1-9-exact.zip inside the original checkout. Preserve this archive.
 - Worktree: C:\Users\aaron\.codex\worktrees\milestone-1-9\aamaz-erp.
-- Branch: codex/milestone-1-9-db-enforcement, based on PR #2 draft head acf1c93. Milestone commit: 799a1b4.
+- Current branch: `codex/product-master-foundation`, based on `codex/milestone-1-9-db-enforcement` at 41268c8. Product implementation commit: 645f2ea. It is ready to push and open as a draft stacked on PR #3.
+- M1.9 branch: `codex/milestone-1-9-db-enforcement`, commits 799a1b4 and 41268c8.
 - Draft PR #3: https://github.com/aaronpalmer1978-dev/aamaz-erp/pull/3, stacked against codex/temporary-access-review (PR #2). The GitHub PR page shows three checks, but the connected check-diagnostics tool was unavailable in this session, so the remote results are not confirmed here.
 - PR status checked earlier in this run: PR #1 is merged; PR #2 is draft. Do not assume their contents were in the original local checkout.
-- Google Sheets: both source workbooks opened read-only in the connected desktop browser. Discovery limitations and inventory are in ERP_WORKBOOK_DISCOVERY.md. No workbook changes or exports.
+- Google Sheets: both requested workbooks are accessible read-only in Edge. This session has no connected structured Sheets document session. Header discovery was expanded for stock movement and stocktake tabs; formula/validation inspection remains sampled, and hidden backup tab contents remain uninspected to avoid changing visibility. No workbook data was exported or imported.
 - Database: no production/shared Supabase access or writes. The local disposable PGlite harness uses synthetic identities only.
 
 ## Completed and validated
 
-- Milestone 1.9 implementation is on the current feature branch; migration 011, API enforcement, owner UI and default-off behavior are in place.
-- Python suite: 99 passed. PGlite: 43 assertions passed. Frontend build passed. Frontend lint exits 0 with five warnings. See MILESTONE_1_9_RECONCILIATION.md.
+- M1.9 temporary access: migration 011, owner API/UI, expiry/revocation and aligned API/database enforcement are in the draft PR #3 branch. The feature flag remains false by default. Historical M1.9 validation at its implementation commit: Python 99 passed, PGlite 43 assertions passed, frontend build passed, lint exited 0 with five warnings. See MILESTONE_1_9_RECONCILIATION.md.
+- P1 product master: migration 012, tenant-scoped API/UI, soft archive/reactivate, audit history, synthetic source fixture and database privilege/RLS checks are implemented in commit 645f2ea. Product SKU is canonicalized to uppercase and unique per business. Pricing, tax, quantities and live imports are out of scope.
+- Current P1 regression results: Python 107 passed; PGlite 55 assertions passed using PostgreSQL WASM and synthetic identities; frontend build passed; lint exited 0 with five existing warnings (AuthGate, BusinessSettings and UsersPermissions; none in the new product UI). `git diff --check` passed.
 - Workbook and migration plan are recorded in ERP_WORKBOOK_DISCOVERY.md and ERP_MIGRATION_PLAN.md.
 - Persistent prioritized backlog and acceptance criteria are in ERP_BACKLOG.md.
 
 ## Risks and unresolved decisions
 
 - No full local Supabase/Auth/PostgREST stack was available; WASM PostgreSQL tests are not a substitute for Supabase integration or E2E.
-- Feature flag is false by default. No migration applied to shared Supabase.
-- Confirm explicit-deny precedence and whether unexpired temporary grants resume after membership reactivation.
-- Decide profile ownership scope, product create/edit roles, SKU duplicate policy, stock movement semantics, GST/accounting rules, approval thresholds and migration cutover treatment.
-- Workbook formula/validation inspection and Apps Script review were sampled. Hidden backup tab contents remain uninspected to preserve workbook state.
+- M1.9 remains default-off. Product migration 012 has not been applied to any shared database. No shared Supabase schema, data, privilege or authentication setting changed.
+- Confirm explicit-deny precedence and whether unexpired temporary grants resume after membership reactivation. Decide profile ownership scope and whether non-owner roles may create/edit products.
+- Product SKU uniqueness and soft archive apply to new records; live source duplicates and conflicting identifiers need a reviewed migration queue. Confirm product categories and active/archived semantics before import.
+- Stock movement and stocktake headers are documented, but signed quantity rules, units, locations, status transitions, adjustment approvals, negative-stock policy and valuation remain unresolved. Do not post stock movements until the rules are confirmed.
+- GST, accounting basis/chart, invoice numbering, period close, approval thresholds and opening balances still need business/accountant decisions.
+- Workbook formula/validation inspection and Apps Script review were sampled, not exhaustive. Hidden backup tab contents remain uninspected because the UI exposes them through an unhide action.
 
 ## Next actions
 
-1. Review PR #3 checks and retain draft status; run full Supabase integration only in a disposable synthetic environment when one is available.
-2. Continue P1 Product master on a new feature branch from commit 799a1b4. Build the API, RLS, owner workflow/UI and synthetic reconciliation before moving to inventory movements.
-3. Continue recording a dated handoff after each milestone. Never import live workbook rows, apply shared schema changes, deploy, or merge without explicit approval.
+1. Push `codex/product-master-foundation` and open draft PR #4 against `codex/milestone-1-9-db-enforcement` (PR #3); retain both PRs as drafts.
+2. Review remote checks for PRs #3 and #4 when the GitHub diagnostics connection is available. Do not merge or apply migrations.
+3. Continue read-only formula, validation and lookup discovery for stocktake and purchasing; keep P2 posting disabled until business rules are confirmed. Then proceed with purchasing and order-to-payment only after their lifecycle/tax rules are established.
+4. Keep the original checkout and preservation archive untouched. Never import live workbook rows, apply shared schema changes, deploy, or merge without explicit approval.
