@@ -24,7 +24,7 @@ Updated 7 November 2026 (Australia/Perth). Completed means implemented and valid
 
 ### P1 — Product master and configuration foundation
 
-**Status:** Product identity CRUD, tenant RLS, audit history, API tests, database boundary tests, a synthetic workbook reconciliation fixture, and the owner-facing catalogue are implemented and validated on `codex/product-master-foundation`. SKU is trimmed and uppercased and unique case-insensitively per business. Product writes are owner-only under the current permission defaults; archive is soft and products cannot be hard-deleted. Prices, tax, stock quantities and live imports are excluded. Draft PR review remains.
+**Status:** Product identity CRUD, tenant RLS, audit history, API tests, database boundary tests, a synthetic workbook reconciliation fixture, and the owner-facing catalogue are implemented and validated on `codex/product-master-foundation`. Draft PR #5 is stacked on PR #3. Its six CI jobs passed. SKU is trimmed and uppercased and unique case-insensitively per business. Product writes are owner-only under the current permission defaults; archive is soft and products cannot be hard-deleted. Prices, tax, stock quantities and live imports are excluded.
 
 **Why next:** Product SKUs and configuration/BOM keys precede stock, purchasing, production and sales. Spreadsheet structures expose stable SKU/name/category and parent/build identifiers. Avoid money/tax fields until costing and GST rules are approved.
 
