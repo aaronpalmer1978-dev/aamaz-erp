@@ -1,0 +1,21 @@
+{
+  "base_commit": "0e6026a6c0e4c79695d1cd2fd0991990dc975290",
+  "uploaded_archive_sha256": "dadb2b1ab2e5eb27f33922cf8d8e9927f8e488b3c404ad724b45dac58265f5e0",
+  "uploaded_files_sha256": {
+    "202611060011_temporary_access.sql": "1d7a4cf412faa1f31838e43c74f33842f4ce0bb41570bb1ced3e9dfe67834c5d",
+    "access_management.py": "3f76df395c32a87514691fbe08f80773399e5d6fec060366d94b895393b32f3b",
+    "auth.py": "8dd509eb0b95827df7331c86ae66aeec6b3c9d4e14c7f19fa4b16dbde4691095",
+    "invitation_onboarding.py": "33d4e43fc240cc8bd2c6ac2a9f8d119c212fc1a368c9ff4e8549b85f31673f9c",
+    "main.py": "ab7375cedfe7f3c1997bd582622d6d6f789441f140f00a4bf6fc0fa8cf01cc76",
+    "temporary_access.py": "a3c7d9adc44751d357f7058c6dccada326a3e02146d31df00889aeb7ea60e0f6",
+    "user_profiles.py": "4e73af1f67fa7ec6544bfae68569f26eb454b1b06f484a97f1572239e205d2ef",
+    "users.py": "728cb8c3bfc2e1bcbf7a03b3b8eec7104b19fd000b0fffa4f117e0b0dc2188e0"
+  },
+  "user_confirmed_sql_not_run": true,
+  "temporary_access_enabled_by_default": false,
+  "database_write_statements_executed": false,
+  "read_only_catalog_queries_executed": true,
+  "development_project_ref": "xrccgebtrfccouvzalqm",
+  "development_project_name": "aamaz-erp-dev",
+  "live_schema_inspected": true
+}

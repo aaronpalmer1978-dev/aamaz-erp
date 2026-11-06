@@ -15,6 +15,7 @@ class Settings(BaseSettings):
     supabase_url: str
     supabase_publishable_key: str
     supabase_secret_key: str | None = None
+    temporary_access_enabled: bool = False
     model_config = SettingsConfigDict(env_file='.env', extra='ignore')
 
 

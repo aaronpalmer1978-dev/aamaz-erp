@@ -1,8 +1,5 @@
-"""Milestone 1.8: authenticated, tenant-scoped user and permission reads.
-
-This stage deliberately exposes no privileged mutations. Invites and role changes
-require a separately tested, audited workflow before activation.
-"""
+"""AAMAZ ERP tenant-scoped user and permission reads with expiring view grants."""
+from datetime import datetime, timedelta, timezone
 from typing import Annotated
 from uuid import UUID
 
@@ -38,6 +35,41 @@ def default_permissions(role: str) -> dict:
         }
         for module in MODULE_KEYS
     }
+
+
+def apply_temporary_view_grants(permissions: dict, grants: list[dict], now: datetime) -> list[dict]:
+    """Report additive view access only; this does not authorize resource routes.
+
+    Check time/revocation on every resolution. Invalid records never add access.
+    Explicit permanent view denials are overridden by a valid temporary grant,
+    matching the uploaded prototype; this policy still needs review.
+    """
+    active = []
+    for grant in grants:
+        if not isinstance(grant, dict) or grant.get('revoked_at') is not None:
+            continue
+        try:
+            start = datetime.fromisoformat(grant['starts_at'].replace('Z', '+00:00'))
+            end = datetime.fromisoformat(grant['expires_at'].replace('Z', '+00:00'))
+            if (start.tzinfo is None or end.tzinfo is None or not start <= now < end
+                    or end <= start or end - start > timedelta(days=30)):
+                continue
+        except (ValueError, TypeError, KeyError, AttributeError):
+            continue
+        role = grant.get('temporary_role')
+        module = grant.get('module_key')
+        if (grant.get('grant_kind') == 'role' and isinstance(role, str)
+                and role in ROLE_DEFAULTS and role != 'owner' and module is None):
+            modules = ROLE_DEFAULTS[role]
+        elif (grant.get('grant_kind') == 'permission' and isinstance(module, str)
+                and module in MODULE_KEYS and role is None):
+            modules = {module}
+        else:
+            continue
+        active.append(grant)
+        for module in modules:
+            permissions[module]['can_view'] = True
+    return active
 
 
 async def query_rows(table: str, token: str, params: dict, *, privileged: bool = False) -> list[dict]:
@@ -112,6 +144,16 @@ async def my_permissions(
                 f'can_{action}': override.get(f'can_{action}') is True
                 for action in ACTIONS
             }
+    active_grants = []
+    # Disabled by default: do not query a schema that has not been installed.
+    if get_settings().temporary_access_enabled:
+        grants = await query_rows('business_temporary_access', user['access_token'], {
+            'select': 'id,grant_kind,temporary_role,module_key,starts_at,expires_at,revoked_at',
+            'business_id': f'eq.{business_id}',
+            'membership_id': f'eq.{rows[0]["id"]}',
+            'revoked_at': 'is.null',
+        })
+        active_grants = apply_temporary_view_grants(permissions, grants, datetime.now(timezone.utc))
     # Owner cannot be locked out by an override; enforce this server-side.
     if membership['role'] == 'owner':
         permissions = default_permissions('owner')
@@ -120,4 +162,6 @@ async def my_permissions(
         'user_id': user['user_id'],
         'role': membership['role'],
         'permissions': permissions,
+        'temporary_grants': active_grants,
+        'temporary_access_scope': 'view_only',
     }
