@@ -6,7 +6,7 @@ Updated 7 November 2026 (Australia/Perth). Completed means implemented and valid
 
 ### P9a — Business audit history
 
-**Status:** Implemented and locally validated on `codex/business-audit-log`, following customer directory PR #8; commit and draft PR are the next handoff steps. This read-only slice exposes existing product, supplier and customer change events to business owners, with field names only and no before/after snapshots.
+**Status:** Implemented and locally validated in commit `df8519a` on `codex/business-audit-log`; draft PR [#9](https://github.com/aaronpalmer1978-dev/aamaz-erp/pull/9) is open against `codex/customer-directory-foundation`, stacked on PR #8. The first authenticated check view showed 3 successful and 3 in progress; refresh before treating CI as complete. This read-only slice exposes existing product, supplier and customer change events to business owners, with field names only and no before/after snapshots.
 
 **Acceptance criteria:** Owner-only, business-scoped audit list API and UI; tenant filter and RLS remain enforced; bounded pagination and optional entity-type filter; changed-field names only (never snapshot values); actor UUID/action/entity/time displayed; API tests cover owner authorization, tenant scoping and response redaction; frontend build and lint pass. No schema change or live data.
 
