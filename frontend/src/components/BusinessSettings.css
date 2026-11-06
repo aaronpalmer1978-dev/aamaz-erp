@@ -1,0 +1,167 @@
+
+.bs-layout {
+  display: grid;
+  gap: 18px;
+  max-width: 1040px;
+}
+
+.bs-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.bs-header h2 {
+  margin: 0 0 5px;
+  font-size: 21px;
+}
+
+.bs-header p {
+  margin: 0;
+  color: #64748b;
+  font-size: 13px;
+}
+
+.bs-card {
+  background: #fff;
+  border: 1px solid #dce5ee;
+  border-radius: 12px;
+  padding: 24px;
+  box-shadow: 0 3px 10px #102d4b08;
+}
+
+.bs-card h3 {
+  margin: 0 0 20px;
+  font-size: 17px;
+  color: #173b59;
+}
+
+.bs-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+}
+
+.bs-field {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  color: #334155;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.bs-field input:not([type=checkbox]),
+.bs-field textarea {
+  width: 100%;
+  padding: 11px 12px;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  background: white;
+  color: #0f172a;
+  font: inherit;
+  font-weight: 400;
+}
+
+.bs-field input:focus,
+.bs-field textarea:focus {
+  outline: 2px solid #a6d7f4;
+}
+
+.bs-field input:disabled,
+.bs-field textarea:disabled {
+  background: #f1f5f9;
+  color: #64748b;
+}
+
+.bs-wide {
+  grid-column: 1 / -1;
+}
+
+.bs-check {
+  flex-direction: row;
+  align-items: center;
+  gap: 10px;
+}
+
+.bs-check input {
+  width: 17px;
+  height: 17px;
+}
+
+.bs-actions {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.bs-save,
+.bs-secondary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border-radius: 8px;
+  padding: 11px 16px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.bs-save {
+  background: #176fa8;
+  color: white;
+  border: 1px solid #176fa8;
+}
+
+.bs-secondary {
+  background: white;
+  color: #176fa8;
+  border: 1px solid #cbd5e1;
+}
+
+.bs-save:disabled,
+.bs-secondary:disabled {
+  opacity: .6;
+  cursor: wait;
+}
+
+.bs-error,
+.bs-success,
+.bs-info {
+  border-radius: 8px;
+  padding: 12px 14px;
+  font-size: 13px;
+  margin: 0;
+}
+
+.bs-error {
+  background: #fff1f2;
+  color: #9f1239;
+  border: 1px solid #fecdd3;
+}
+
+.bs-success {
+  background: #ecfdf5;
+  color: #065f46;
+  border: 1px solid #a7f3d0;
+}
+
+.bs-info {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  background: #eff6ff;
+  color: #1e40af;
+  border: 1px solid #bfdbfe;
+}
+
+@media (max-width: 720px) {
+  .bs-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .bs-card {
+    padding: 18px;
+  }
+}

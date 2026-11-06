@@ -7,6 +7,7 @@ import {
   Settings, ShoppingCart, Store, X
 } from 'lucide-react'
 import AuthGate, { type BusinessContext } from './components/AuthGate'
+import BusinessSettings from './components/BusinessSettings'
 import './App.css'
 
 const sections = [
@@ -18,38 +19,50 @@ const sections = [
   {
     name: 'Sales & Markets',
     icon: ShoppingCart,
-    items: ['Customer Orders', 'Market POS',
-      'Invoices & Payments', 'Market Reconciliation']
+    items: [
+      'Customer Orders', 'Market POS',
+      'Invoices & Payments', 'Market Reconciliation'
+    ]
   },
   {
     name: 'Production',
     icon: Factory,
-    items: ['Print Queue', 'Production Schedule',
-      'Printer Management', 'Maintenance']
+    items: [
+      'Print Queue', 'Production Schedule',
+      'Printer Management', 'Maintenance'
+    ]
   },
   {
     name: 'Inventory & Products',
     icon: Package,
-    items: ['Products & SKUs', 'Components & BOMs',
-      'Stock Control', 'Product Costing']
+    items: [
+      'Products & SKUs', 'Components & BOMs',
+      'Stock Control', 'Product Costing'
+    ]
   },
   {
     name: 'Finance & Accounting',
     icon: CircleDollarSign,
-    items: ['Expenses & Purchases', 'Bank Reconciliation',
-      'General Ledger', 'GST & BAS', 'Financial Reports']
+    items: [
+      'Expenses & Purchases', 'Bank Reconciliation',
+      'General Ledger', 'GST & BAS', 'Financial Reports'
+    ]
   },
   {
     name: 'Business Intelligence',
     icon: BarChart3,
-    items: ['Sales Trending', 'Demand Forecasting',
-      'Social Intelligence']
+    items: [
+      'Sales Trending', 'Demand Forecasting',
+      'Social Intelligence'
+    ]
   },
   {
     name: 'Administration',
     icon: Settings,
-    items: ['Users & Permissions', 'Business Settings',
-      'Audit Logs', 'Data Import & Export']
+    items: [
+      'Users & Permissions', 'Business Settings',
+      'Audit Logs', 'Data Import & Export'
+    ]
   }
 ]
 
@@ -210,9 +223,11 @@ function Dashboard({ business, logout }: DashboardProps) {
         </nav>
 
         <div className="sidebar-footer">
-          <span className={`status-dot ${connection.toLowerCase()}`} />
+          <span
+            className={`status-dot ${connection.toLowerCase()}`}
+          />
           API: {connection}
-          <small>Development v0.1.0</small>
+          <small>Development v0.1.7</small>
         </div>
       </aside>
 
@@ -249,7 +264,12 @@ function Dashboard({ business, logout }: DashboardProps) {
               Development Environment
             </div>
 
-            <span style={{ fontSize: '12px', color: '#64748b' }}>
+            <span
+              style={{
+                fontSize: '12px',
+                color: '#64748b'
+              }}
+            >
               {business.role}
             </span>
 
@@ -277,7 +297,9 @@ function Dashboard({ business, logout }: DashboardProps) {
         <div className="page-content">
           <div className="page-heading">
             <div>
-              <p className="eyebrow">AAMAZ ERP / {expanded}</p>
+              <p className="eyebrow">
+                AAMAZ ERP / {expanded}
+              </p>
               <h1>{page}</h1>
               <p className="subtitle">
                 Custom business management and accounting platform
@@ -289,7 +311,9 @@ function Dashboard({ business, logout }: DashboardProps) {
             <>
               <div className="welcome-panel">
                 <div>
-                  <span className="panel-tag">MILESTONE 1.4</span>
+                  <span className="panel-tag">
+                    MILESTONE 1.7
+                  </span>
                   <h2>Welcome to AAMAZ ERP</h2>
                   <p>
                     Your business workspace is connected to
@@ -300,7 +324,9 @@ function Dashboard({ business, logout }: DashboardProps) {
                 <LayoutDashboard size={54} />
               </div>
 
-              <h2 className="section-title">Business Modules</h2>
+              <h2 className="section-title">
+                Business Modules
+              </h2>
 
               <div className="module-grid">
                 {cards.map((card) => {
@@ -324,13 +350,16 @@ function Dashboard({ business, logout }: DashboardProps) {
                       <strong>{card.label}</strong>
                       <p>{card.description}</p>
                       <span className="module-link">
-                        View module <ChevronRight size={15} />
+                        View module
+                        <ChevronRight size={15} />
                       </span>
                     </button>
                   )
                 })}
               </div>
             </>
+          ) : page === 'Business Settings' ? (
+            <BusinessSettings business={business} />
           ) : (
             <div className="placeholder-panel">
               <div className="placeholder-icon">
@@ -341,7 +370,9 @@ function Dashboard({ business, logout }: DashboardProps) {
                 This module is planned for a future development
                 milestone. No live business data is connected.
               </p>
-              <span className="planned-label">Not yet implemented</span>
+              <span className="planned-label">
+                Not yet implemented
+              </span>
             </div>
           )}
 
@@ -350,8 +381,11 @@ function Dashboard({ business, logout }: DashboardProps) {
               <h2>System Connection</h2>
               <p>FastAPI backend health monitoring</p>
             </div>
+
             <div className="connection-details">
-              <span className={`connection-badge ${connection.toLowerCase()}`}>
+              <span
+                className={`connection-badge ${connection.toLowerCase()}`}
+              >
                 {connection}
               </span>
               <span>
