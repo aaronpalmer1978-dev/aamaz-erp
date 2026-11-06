@@ -8,7 +8,8 @@ Updated 7 November 2026 (Australia/Perth).
 - Original checkout: C:\Users\aaron\AAMAZ-Development\aamaz-erp, main at b269b30 with pre-existing dirty/untracked work. It was not edited.
 - Preservation snapshot: .git/codex-preservation-20261106/local-work-before-milestone-1-9-exact.zip inside the original checkout. Preserve this archive.
 - Worktree: C:\Users\aaron\.codex\worktrees\milestone-1-9\aamaz-erp.
-- Current branch: `codex/product-master-foundation`, based on `codex/milestone-1-9-db-enforcement` at 41268c8. Product implementation commit: 645f2ea; handoff commit: bc70fef; PR-check handoff commit: 19b706d. Branch is pushed.
+- Product branch: `codex/product-master-foundation`, based on `codex/milestone-1-9-db-enforcement` at 41268c8. Product implementation commit: 645f2ea; handoff commit: bc70fef; PR-check handoff commit: 19b706d. Draft PR #5 is pushed and its six CI jobs passed.
+- Current branch: `codex/supplier-directory-foundation`, based on `codex/product-master-foundation` at 19b706d. Supplier directory commit: `c99f7b9`. Draft PR #6: https://github.com/aaronpalmer1978-dev/aamaz-erp/pull/6, stacked on PR #5. GitHub shows it as Draft and able to merge; CI results are pending verification.
 - M1.9 branch: `codex/milestone-1-9-db-enforcement`, commits 799a1b4 and 41268c8.
 - Draft PR #3: https://github.com/aaronpalmer1978-dev/aamaz-erp/pull/3, stacked against codex/temporary-access-review (PR #2). The GitHub PR page shows three checks, but the connected check-diagnostics tool was unavailable in this session, so the remote results are not confirmed here.
 - Draft PR #5: https://github.com/aaronpalmer1978-dev/aamaz-erp/pull/5, base `codex/milestone-1-9-db-enforcement` and stacked on PR #3. After refresh, GitHub showed all six jobs succeeded (database/backend/frontend for push and pull_request), no merge conflicts, and 8 warnings/3 notices. The warnings are the five existing frontend lint findings and three Node.js 20 action deprecation notices; the three notices are runner-image migration notices. The diagnostics tool itself could not read results in this session.
@@ -21,6 +22,8 @@ Updated 7 November 2026 (Australia/Perth).
 - M1.9 temporary access: migration 011, owner API/UI, expiry/revocation and aligned API/database enforcement are in the draft PR #3 branch. The feature flag remains false by default. Historical M1.9 validation at its implementation commit: Python 99 passed, PGlite 43 assertions passed, frontend build passed, lint exited 0 with five warnings. See MILESTONE_1_9_RECONCILIATION.md.
 - P1 product master: migration 012, tenant-scoped API/UI, soft archive/reactivate, audit history, synthetic source fixture and database privilege/RLS checks are implemented in commit 645f2ea. Product SKU is canonicalized to uppercase and unique per business. Pricing, tax, quantities and live imports are out of scope. PR #5 remains a draft.
 - Current P1 regression results: Python 107 passed; PGlite 55 assertions passed using PostgreSQL WASM and synthetic identities; frontend build passed; lint exited 0 with five existing warnings (AuthGate, BusinessSettings and UsersPermissions; none in the new product UI). `git diff --check` passed.
+- P3a supplier directory: migration 013, owner-only tenant-scoped contact directory/API/UI, soft deactivation/reactivation, audit value redaction, synthetic supplier fixture and PostgreSQL WASM RLS/rollback tests are implemented in `c99f7b9`. Account numbers, bank/payment details, tax and purchasing events are excluded. PR #6 is an open draft stacked on PR #5.
+- P3a regression results: Python 116 passed; PGlite 69 assertions passed, including tenant isolation, owner-only access, audit redaction/rollback, immutable identity and no hard deletes; frontend build passed; lint exited 0 with the five existing findings and no SupplierDirectory finding; `git diff --check` passed.
 - Workbook and migration plan are recorded in ERP_WORKBOOK_DISCOVERY.md and ERP_MIGRATION_PLAN.md.
 - Persistent prioritized backlog and acceptance criteria are in ERP_BACKLOG.md.
 
@@ -37,7 +40,8 @@ Updated 7 November 2026 (Australia/Perth).
 
 ## Next actions
 
-1. PR #5 checks passed; PR #3 still needs its remote check results confirmed when the GitHub diagnostics connection is available. Retain both as drafts.
-2. Continue read-only formula, validation and lookup discovery for stocktake and purchasing; keep P2 posting disabled until business rules are confirmed. Then proceed with purchasing and order-to-payment only after their lifecycle/tax rules are established.
-3. Do not merge or apply migrations. Run full Supabase integration only in a disposable synthetic environment when one is available.
-4. Keep the original checkout and preservation archive untouched. Never import live workbook rows, apply shared schema changes, deploy, or merge without explicit approval.
+1. Verify PR #6 checks and retain it as a draft. PR #3 still needs its remote check results confirmed when GitHub diagnostics are available; PR #5's six CI jobs passed.
+2. Proceed with a conservative customer directory foundation after header-only source discovery; keep customer contact data owner-only and exclude financial/tax policy and live rows. Continue read-only lookup/formula discovery in parallel.
+3. Keep P2 stock posting, purchasing transactions, sales accounting and BAS disabled until their business rules are confirmed. Do not invent permissions, GST or accounting policy.
+4. Do not merge or apply migrations. Run full Supabase integration only in a disposable synthetic environment when one is available.
+5. Keep the original checkout and preservation archive untouched. Never import live workbook rows, apply shared schema changes, deploy, or merge without explicit approval.

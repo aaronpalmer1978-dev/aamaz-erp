@@ -42,11 +42,21 @@ Updated 7 November 2026 (Australia/Perth). Completed means implemented and valid
 
 ### P3a — Supplier directory foundation
 
-**Status:** Implemented and validated on `codex/supplier-directory-foundation`, stacked on the product master PR. Draft PR is next. Owner-only supplier identity/contact CRUD, soft deactivation, tenant RLS and transactional audit are included. Contact values are omitted from audit snapshots. Supplier account numbers, payment details, tax fields and purchasing events are not stored.
+**Status:** Implemented and validated in commit `c99f7b9` on `codex/supplier-directory-foundation`. Draft PR #6 is open and stacked on PR #5. Owner-only supplier identity/contact CRUD, soft deactivation, tenant RLS and transactional audit are included. Contact values are omitted from audit snapshots. Supplier account numbers, payment details, tax fields and purchasing events are not stored.
 
 **Acceptance criteria:** Tenant-scoped supplier list/search/detail/create/edit/deactivate/reactivate; owner-only API and UI; unique optional source/legacy IDs per business; immutable identity and audit history; synthetic workbook-header fixture; API/database boundary tests; no account-number field or live imports.
 
 **Dependencies/decisions:** Owner-only is the conservative access boundary until supplier-contact permissions are confirmed. Decide whether supplier account numbers should ever be stored and how they would be protected. Existing source IDs and live duplicates require reviewed migration mapping.
+
+### P3b — Customer directory foundation
+
+**Status:** Next unblocked milestone. Source headers and sampled dropdown values are documented; customer rows were not inspected. Customer records include personal contact/address fields, so this foundation must be owner-only and tenant-scoped. Exclude trusted-customer decisions and freeform notes.
+
+**Acceptance criteria:** Tenant-scoped customer list/search/detail/create/edit/deactivate/reactivate; owner-only API and UI; unique optional source/legacy customer IDs per business; exact observed customer type values represented without assigning operational meaning; contact/address values excluded from audit snapshots; immutable identity and transactional audit; synthetic header reconciliation fixture; API and disposable database tests for authorization, tenant isolation, duplicate identifiers and rollback; no live imports.
+
+**Source discovery:** `Customer Details` headers are Customer ID, Legacy Customer ID, Customer Type, Customer Name, Business Name, Email, Phone, Address Line 1, Address Line 2, Suburb, State, Postcode, Country, Trusted Customer?, Active?, Notes, Created At and Updated At. The sampled type dropdown offers Individual, Business, Internal and Personal; Trusted Customer? and Active? offer Yes/No. No customer rows were read.
+
+**Dependencies/decisions:** Owner-only is the conservative access boundary pending contact-data permissions. `Internal` versus `Personal` has no established business meaning; `Trusted Customer?` may carry security/credit implications; freeform Notes handling is undefined. Exclude trust, notes, credit limits, prices, tax, orders and customer financial balances. Confirm customer identity match and duplicate resolution before migration.
 
 ### P3 — Purchasing and receiving
 
