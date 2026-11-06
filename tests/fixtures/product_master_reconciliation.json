@@ -1,0 +1,22 @@
+{
+  "verified_master_headers": [
+    "SKU",
+    "Legacy SKU",
+    "Product Name",
+    "Category"
+  ],
+  "synthetic_source_row": {
+    "SKU": "synthetic-0001",
+    "Legacy SKU": "SYN-LEGACY-01",
+    "Product Name": " Synthetic Demo Item ",
+    "Category": " Toys "
+  },
+  "expected_api_payload": {
+    "sku": "SYNTHETIC-0001",
+    "legacy_sku": "SYN-LEGACY-01",
+    "product_name": "Synthetic Demo Item",
+    "description": null,
+    "category": "Toys",
+    "sub_category": null
+  }
+}

@@ -186,6 +186,68 @@ try {
     adminExplicitDenyEdit.rows.length === 0);
   await db.query("DELETE FROM public.business_member_permissions WHERE membership_id=$1", [adminMembershipA]);
 
+  const productInsert = await asUser('authenticated', ownerA,
+    "INSERT INTO public.business_products(business_id,sku,product_name,category) VALUES ('" +
+    businessA + "','SYN-001','Synthetic Product','Test') RETURNING id,sku");
+  const productId = productInsert.rows[0].id;
+  const productCreateAudit = await db.query(
+    "SELECT actor_user_id,action,details FROM public.business_audit_events WHERE entity_id=$1",
+    [productId]);
+  check('owner creates a tenant-scoped product and receives transactional audit',
+    productInsert.rows.length === 1 && productInsert.rows[0].sku === 'SYN-001'
+    && productCreateAudit.rows.length === 1
+    && productCreateAudit.rows[0].actor_user_id === ownerA
+    && productCreateAudit.rows[0].action === 'product_created');
+  await expectUserError('product identity and creation timestamp cannot be supplied by clients', 'authenticated', ownerA,
+    "INSERT INTO public.business_products(business_id,id,sku,product_name,created_at) VALUES ('" +
+    businessA + "','40000000-0000-0000-0000-000000000001','SYN-099','Forged Product',now() - interval '1 year')", '42501');
+  const staffProducts = await asUser('authenticated', staffA,
+    "SELECT id FROM public.business_products WHERE business_id='" + businessA + "'");
+  const readonlyProducts = await asUser('authenticated', viewerA,
+    "SELECT id FROM public.business_products WHERE business_id='" + businessA + "'");
+  const inactiveBusinessProducts = await asUser('authenticated', inactiveBusinessViewer,
+    "SELECT id FROM public.business_products WHERE business_id='" + businessB + "'");
+  check('inventory viewers read only their active business products',
+    staffProducts.rows.length === 1 && readonlyProducts.rows.length === 0
+    && inactiveBusinessProducts.rows.length === 0);
+  const ownerAuditRead = await asUser('authenticated', ownerA,
+    "SELECT id FROM public.business_audit_events WHERE entity_id='" + productId + "'");
+  const staffAuditRead = await asUser('authenticated', staffA,
+    "SELECT id FROM public.business_audit_events WHERE entity_id='" + productId + "'");
+  check('product audit is readable by administration viewers only',
+    ownerAuditRead.rows.length === 1 && staffAuditRead.rows.length === 0);
+  await db.query(
+    "INSERT INTO public.business_member_permissions(business_id,membership_id,module_key,can_view) VALUES ($1,$2,'inventory_products',false)",
+    [businessA, staffMembershipA]);
+  const deniedProductRead = await asUser('authenticated', staffA,
+    "SELECT id FROM public.business_products WHERE business_id='" + businessA + "'");
+  check('explicit inventory view denial applies at the product table RLS boundary',
+    deniedProductRead.rows.length === 0);
+  await db.query("DELETE FROM public.business_member_permissions WHERE membership_id=$1", [staffMembershipA]);
+  await expectUserError('non-owner cannot create products through direct Supabase access', 'authenticated', staffA,
+    "INSERT INTO public.business_products(business_id,sku,product_name) VALUES ('" +
+    businessA + "','SYN-002','Denied Product')", '42501');
+  await expectUserError('duplicate business SKU is rejected', 'authenticated', ownerA,
+    "INSERT INTO public.business_products(business_id,sku,product_name) VALUES ('" +
+    businessA + "','SYN-001','Duplicate Product')", '23505');
+  await expectUserError('product tenant identity cannot be changed', 'authenticated', ownerA,
+    "UPDATE public.business_products SET business_id='" + businessB + "' WHERE id='" +
+    productId + "'", '42501');
+  await expectUserError('product creation timestamp cannot be rewritten', 'authenticated', ownerA,
+    "UPDATE public.business_products SET created_at=now() WHERE id='" + productId + "'", '42501');
+  await asUser('authenticated', ownerA,
+    "UPDATE public.business_products SET product_name='Synthetic Product Updated' WHERE id='" +
+    productId + "'");
+  await asUser('authenticated', ownerA,
+    "UPDATE public.business_products SET is_active=false WHERE id='" + productId + "'");
+  const productHistory = await db.query(
+    "SELECT action FROM public.business_audit_events WHERE entity_id=$1 ORDER BY id",
+    [productId]);
+  check('product update and archive create before/after history in the same transaction',
+    productHistory.rows.map(row => row.action).join(',') === 'product_created,product_updated,product_archived');
+  await expectUserError('authenticated users cannot hard-delete products', 'authenticated', ownerA,
+    "DELETE FROM public.business_products WHERE id='" + productId + "'", '42501');
+
   const initialGrant = grantPayload(viewerMembershipA);
   const granted = await asService(`SELECT public.aamaz_manage_temporary_access(
     $1::uuid,$2::uuid,'grant',$3::jsonb

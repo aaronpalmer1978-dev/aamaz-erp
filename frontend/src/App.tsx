@@ -7,6 +7,7 @@ import {
 } from 'lucide-react'
 import AuthGate, { type BusinessContext } from './components/AuthGate'
 import BusinessSettings from './components/BusinessSettings'
+import ProductCatalog from './components/ProductCatalog'
 import UsersPermissions from './components/UsersPermissions'
 import './App.css'
 
@@ -118,6 +119,8 @@ function Dashboard({ business, logout }: DashboardProps) {
             <BusinessSettings business={business} />
           ) : page === 'Users & Permissions' ? (
             <UsersPermissions business={business} />
+          ) : page === 'Products & SKUs' ? (
+            <ProductCatalog key={business.id} business={business} />
           ) : (
             <div className="placeholder-panel"><div className="placeholder-icon"><Package size={30} /></div><h2>{page}</h2><p>This module is planned for a future development milestone. No live business data is connected.</p><span className="planned-label">Not yet implemented</span></div>
           )}
