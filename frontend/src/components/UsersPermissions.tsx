@@ -8,6 +8,8 @@ type Role = 'owner' | 'admin' | 'manager' | 'staff' | 'accountant' | 'read_only'
 type AssignableRole = Exclude<Role, 'owner'>
 type PermissionFlags = { can_view: boolean; can_create: boolean; can_edit: boolean; can_delete: boolean; can_approve: boolean }
 type ModuleKey = 'dashboard' | 'sales_markets' | 'production' | 'inventory_products' | 'finance_accounting' | 'business_intelligence' | 'administration' | 'roster'
+type UserProfile = { user_id: string; email: string; first_name: string; last_name: string; display_name: string; phone: string }
+type ProfilesResponse = { profiles: UserProfile[] }
 type Membership = { id: string; business_id: string; user_id: string; role: Role; is_active: boolean; created_at?: string; updated_at?: string }
 type PermissionsResponse = { role: Role; permissions: Record<ModuleKey, PermissionFlags> }
 type UsersResponse = { users: Membership[] }
@@ -55,6 +57,9 @@ async function api<T>(path: string, method = 'GET', body?: unknown): Promise<T> 
 
 export default function UsersPermissions({ business }: { business: BusinessContext }) {
   const [members, setMembers] = useState<Membership[]>([])
+  const [profiles, setProfiles] = useState<UserProfile[]>([])
+  const [editingUserId, setEditingUserId] = useState<string | null>(null)
+  const [profileDraft, setProfileDraft] = useState({ first_name: '', last_name: '', display_name: '', phone: '' })
   const [membershipCount, setMembershipCount] = useState<number | null>(null)
   const [mine, setMine] = useState<PermissionsResponse | null>(null)
   const [loading, setLoading] = useState(true)
@@ -87,6 +92,8 @@ export default function UsersPermissions({ business }: { business: BusinessConte
         api<CurrentBusinessResponse>('/api/business/current'),
       ])
       setMine(permissions)
+      const profileResult = await api<ProfilesResponse>(`${root}/profiles`)
+      setProfiles(profileResult.profiles)
       setMembershipCount(currentBusiness.memberships.filter(m => m.business_id === business.id && m.is_active).length)
       if (permissions.role === 'owner' || permissions.role === 'admin') {
         const result = await api<UsersResponse>(`${root}/users`)
@@ -129,6 +136,28 @@ export default function UsersPermissions({ business }: { business: BusinessConte
       setBusy(false)
     }
   }
+
+  function openProfile(userId: string) {
+    const profile = profiles.find(p => p.user_id === userId)
+    setProfileDraft({
+      first_name: profile?.first_name ?? '', last_name: profile?.last_name ?? '',
+      display_name: profile?.display_name ?? '', phone: profile?.phone ?? '',
+    })
+    setEditingUserId(userId)
+  }
+
+  function saveProfile(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (!editingUserId) return
+    const target = editingUserId
+    void run(async () => {
+      await api(`${root}/profiles/${target}`, 'PATCH', profileDraft)
+      setEditingUserId(null)
+    }, 'User profile updated.')
+  }
+
+  const [myUserId, setMyUserId] = useState('')
+  useEffect(() => { void supabase.auth.getUser().then(({ data }) => setMyUserId(data.user?.id ?? '')) }, [])
 
   function invite(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -179,11 +208,22 @@ export default function UsersPermissions({ business }: { business: BusinessConte
           {mine?.role !== 'owner' && mine?.role !== 'admin' && <div className="up-notice">You do not have permission to view the user list.</div>}
           {(mine?.role === 'owner' || mine?.role === 'admin') && <section className="up-panel">
             <h3><Users size={18} /> Business users</h3>
-            <p className="up-muted">Membership IDs are displayed until user profile and invitation onboarding are implemented.</p>
-            <div className="up-table-wrap"><table className="up-table"><thead><tr><th>Membership ID</th><th>Role</th><th>Status</th><th>Manage</th></tr></thead><tbody>
-              {members.map(member => <tr key={member.id}><td className="up-mono">{member.id}</td><td>{member.role}</td><td>{member.is_active ? 'Active' : 'Suspended'}</td><td><button className="up-button up-secondary" type="button" onClick={() => setSelectedId(member.id)} disabled={!owner || member.role === 'owner'}>{member.role === 'owner' ? 'Protected' : 'Select'}</button></td></tr>)}
+            <p className="up-muted">Select a user to manage their profile. Membership IDs are retained internally.</p>
+            <div className="up-table-wrap"><table className="up-table"><thead><tr><th>User</th><th>Role</th><th>Status</th><th>Manage</th></tr></thead><tbody>
+              {members.map(member => <tr key={member.id}><td>{(() => { const profile = profiles.find(p => p.user_id === member.user_id); const name = profile?.display_name || [profile?.first_name, profile?.last_name].filter(Boolean).join(' ') || profile?.email || 'Unnamed user'; return <><strong>{name}</strong>{profile?.email && name !== profile.email && <div className="up-muted up-email">{profile.email}</div>}</> })()}</td><td>{member.role}</td><td>{member.is_active ? 'Active' : 'Suspended'}</td><td><button className="up-button up-secondary" type="button" onClick={() => setSelectedId(member.id)} disabled={!owner || member.role === 'owner'}>{member.role === 'owner' ? 'Protected' : 'Select'}</button> {(owner || member.user_id === myUserId) && <button className="up-button up-secondary" type="button" onClick={() => openProfile(member.user_id)} disabled={busy}>Edit details</button>}</td></tr>)}
               {members.length === 0 && <tr><td colSpan={4}>No memberships found.</td></tr>}
             </tbody></table></div>
+          </section>}
+          {myUserId && !canViewUserList && <section className="up-panel"><h3>My profile</h3><button className="up-button up-secondary" type="button" onClick={() => openProfile(myUserId)}>Edit my details</button></section>}
+          {editingUserId && <section className="up-panel">
+            <h3>Edit user details</h3>
+            <p className="up-muted">Login email: {profiles.find(p => p.user_id === editingUserId)?.email || 'Unavailable'} (managed by Supabase Auth)</p>
+            <form className="up-form" onSubmit={saveProfile}>
+              <div className="up-grid">
+                {(['first_name', 'last_name', 'display_name', 'phone'] as const).map(field => <label key={field}>{({ first_name: 'First name', last_name: 'Last name', display_name: 'Display name', phone: 'Phone number' })[field]}<input value={profileDraft[field]} maxLength={field === 'phone' ? 40 : field === 'display_name' ? 150 : 100} onChange={event => setProfileDraft(previous => ({ ...previous, [field]: event.target.value }))} /></label>)}
+              </div>
+              <div className="up-controls"><button className="up-button up-primary" disabled={busy} type="submit">Save details</button><button className="up-button up-secondary" disabled={busy} type="button" onClick={() => setEditingUserId(null)}>Cancel</button></div>
+            </form>
           </section>}
           {owner && <div className="up-grid">
             <section className="up-panel">
