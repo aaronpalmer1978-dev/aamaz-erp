@@ -8,12 +8,12 @@ Updated 7 November 2026 (Australia/Perth).
 - Original checkout: C:\Users\aaron\AAMAZ-Development\aamaz-erp, main at b269b30 with pre-existing dirty/untracked work. It was not edited.
 - Preservation snapshot: .git/codex-preservation-20261106/local-work-before-milestone-1-9-exact.zip inside the original checkout. Preserve this archive.
 - Worktree: C:\Users\aaron\.codex\worktrees\milestone-1-9\aamaz-erp.
-- Current branch: `codex/product-master-foundation`, based on `codex/milestone-1-9-db-enforcement` at 41268c8. Product implementation commit: 645f2ea; handoff commit: bc70fef. Branch is pushed.
+- Current branch: `codex/product-master-foundation`, based on `codex/milestone-1-9-db-enforcement` at 41268c8. Product implementation commit: 645f2ea; handoff commit: bc70fef; PR-check handoff commit: 19b706d. Branch is pushed.
 - M1.9 branch: `codex/milestone-1-9-db-enforcement`, commits 799a1b4 and 41268c8.
 - Draft PR #3: https://github.com/aaronpalmer1978-dev/aamaz-erp/pull/3, stacked against codex/temporary-access-review (PR #2). The GitHub PR page shows three checks, but the connected check-diagnostics tool was unavailable in this session, so the remote results are not confirmed here.
 - Draft PR #5: https://github.com/aaronpalmer1978-dev/aamaz-erp/pull/5, base `codex/milestone-1-9-db-enforcement` and stacked on PR #3. After refresh, GitHub showed all six jobs succeeded (database/backend/frontend for push and pull_request), no merge conflicts, and 8 warnings/3 notices. The warnings are the five existing frontend lint findings and three Node.js 20 action deprecation notices; the three notices are runner-image migration notices. The diagnostics tool itself could not read results in this session.
 - PR status checked earlier in this run: PR #1 is merged; PR #2 is draft. Do not assume their contents were in the original local checkout.
-- Google Sheets: both requested workbooks are accessible read-only in Edge. This session has no connected structured Sheets document session. Header discovery was expanded for stock movement and stocktake tabs; formula/validation inspection remains sampled, and hidden backup tab contents remain uninspected to avoid changing visibility. No workbook data was exported or imported.
+- Google Sheets: both requested workbooks are accessible read-only in Edge. This session has no connected structured Sheets document session. Further header review captured Stock Control, Suppliers and Stock Purchases structure. Sampled movement quantity/balance cells are literals rather than formulas. No validation rules appeared on the sampled Stocktake Lines, Stock Purchases item-type or Suppliers active columns. The workbook includes supplier contact and account-number fields; no row values were copied. Formula/validation inspection remains sampled, and hidden backup tab contents remain uninspected to avoid changing visibility. No workbook data was exported or imported.
 - Database: no production/shared Supabase access or writes. The local disposable PGlite harness uses synthetic identities only.
 
 ## Completed and validated
@@ -30,7 +30,8 @@ Updated 7 November 2026 (Australia/Perth).
 - M1.9 remains default-off. Product migration 012 has not been applied to any shared database. No shared Supabase schema, data, privilege or authentication setting changed.
 - Confirm explicit-deny precedence and whether unexpired temporary grants resume after membership reactivation. Decide profile ownership scope and whether non-owner roles may create/edit products.
 - Product SKU uniqueness and soft archive apply to new records; live source duplicates and conflicting identifiers need a reviewed migration queue. Confirm product categories and active/archived semantics before import.
-- Stock movement and stocktake headers are documented, but signed quantity rules, units, locations, status transitions, adjustment approvals, negative-stock policy and valuation remain unresolved. Do not post stock movements until the rules are confirmed.
+- Stock movement and stocktake headers are documented, but signed quantity rules by movement type, units, locations, status transitions, adjustment approvals, negative-stock policy and valuation remain unresolved. Sampled quantity snapshots contain no visible formulas. Do not post stock movements until the rules are confirmed.
+- Supplier contact fields are visible in the source, and a supplier account-number field is present. Do not store or import account details without an explicit security decision; supplier/purchasing lifecycle rules remain open.
 - GST, accounting basis/chart, invoice numbering, period close, approval thresholds and opening balances still need business/accountant decisions.
 - Workbook formula/validation inspection and Apps Script review were sampled, not exhaustive. Hidden backup tab contents remain uninspected because the UI exposes them through an unhide action.
 

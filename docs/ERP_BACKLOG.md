@@ -38,13 +38,23 @@ Updated 7 November 2026 (Australia/Perth). Completed means implemented and valid
 
 **Blockers:** Spreadsheet movement quantity/sign, location, adjustment, approval, negative-stock and valuation rules not yet established. Do not invent them.
 
-**Source discovery:** Header review confirms `Stock Movements Log` carries movement type, signed `Qty Change`, `Qty Before/After`, stock unit, standard/actual cost at time, value change, source/reference IDs, channel and market/order/production/purchase links. `Stocktake Sessions` includes type/status/approver/timestamp; `Stocktake Lines` includes starting/posting system quantity, counted/physical quantity, variance, adjustment movement IDs, line status and variance explanation. These are structural observations only: formulas, lookup values, sign convention, posting transitions, location semantics, valuation and approval rules remain unverified.
+**Source discovery:** Header review confirms `Stock Movements Log` carries movement type, signed `Qty Change`, `Qty Before/After`, stock unit, standard/actual cost at time, value change, source/reference IDs, channel and market/order/production/purchase links. In one visible row, `Qty Change`, `Qty Before` and `Qty After` were stored values rather than visible formulas; positive and negative changes are present, but their relationship to movement types is unknown. `Stocktake Sessions` includes type/status/approver/timestamp; `Stocktake Lines` includes starting/posting system quantity, counted/physical quantity, variance, adjustment movement IDs, line status and variance explanation. These are structural observations only: formulas, lookup values, sign convention, posting transitions, location semantics, valuation and approval rules remain unverified.
+
+### P3a — Supplier directory foundation
+
+**Status:** Implemented and validated on `codex/supplier-directory-foundation`, stacked on the product master PR. Draft PR is next. Owner-only supplier identity/contact CRUD, soft deactivation, tenant RLS and transactional audit are included. Contact values are omitted from audit snapshots. Supplier account numbers, payment details, tax fields and purchasing events are not stored.
+
+**Acceptance criteria:** Tenant-scoped supplier list/search/detail/create/edit/deactivate/reactivate; owner-only API and UI; unique optional source/legacy IDs per business; immutable identity and audit history; synthetic workbook-header fixture; API/database boundary tests; no account-number field or live imports.
+
+**Dependencies/decisions:** Owner-only is the conservative access boundary until supplier-contact permissions are confirmed. Decide whether supplier account numbers should ever be stored and how they would be protected. Existing source IDs and live duplicates require reviewed migration mapping.
 
 ### P3 — Purchasing and receiving
 
 **Acceptance criteria:** Supplier/item catalogue, purchase order lifecycle, receipt events, stock movement linkage, duplicate protection, audit, and reconciled synthetic order/receipt totals.
 
-**Dependencies/decisions:** Decide whether order, receipt, supplier invoice, tax and payment are distinct; approval threshold; partial receipt/backorder behavior; GST treatment.
+**Source discovery:** `Suppliers` exposes source and legacy IDs, name, website, contact name/email/phone, account number and `Active?`; `Stock Purchases` exposes purchase/date, supplier, invoice/receipt, item type and SKU headers. The sampled supplier-active and purchase-item-type columns have no validation rules. No supplier values are included in the repo.
+
+**Dependencies/decisions:** Supplier directory is available owner-only, and account numbers remain excluded. Confirm whether non-owner purchasing roles may view supplier contacts. Decide whether order, receipt, supplier invoice, tax and payment are distinct; approval threshold; partial receipt/backorder behavior; GST treatment.
 
 ### P4 — Sales order-to-fulfilment-to-invoice-to-payment
 

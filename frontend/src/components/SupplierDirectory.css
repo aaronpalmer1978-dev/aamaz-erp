@@ -1,0 +1,45 @@
+.sd-root { display: grid; gap: 18px; color: #1e293b; }
+.sd-heading { display: flex; justify-content: space-between; align-items: flex-start; gap: 18px; }
+.sd-heading h2 { margin: 2px 0 6px; color: #123b5d; font-size: 25px; }
+.sd-eyebrow { margin: 0; color: #397093; font-size: 10px; font-weight: 800; letter-spacing: .12em; }
+.sd-muted { color: #64748b; font-size: 13px; line-height: 1.5; }
+.sd-heading .sd-muted { max-width: 680px; margin: 0; }
+.sd-chip { display: inline-flex; align-items: center; gap: 7px; padding: 8px 11px; border: 1px solid #c9dce9; border-radius: 999px; background: #f3f8fc; color: #315c78; font-size: 12px; font-weight: 700; white-space: nowrap; }
+.sd-panel { padding: 18px; border: 1px solid #d9e3eb; border-radius: 12px; background: #fff; box-shadow: 0 2px 9px #0f28420a; }
+.sd-panel h3 { margin: 0 0 15px; color: #174666; font-size: 16px; }
+.sd-form { display: grid; gap: 14px; }
+.sd-fields { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.sd-fields label, .sd-search { display: grid; gap: 6px; color: #334155; font-size: 12px; font-weight: 700; }
+.sd-fields input, .sd-search input { width: 100%; min-height: 38px; box-sizing: border-box; padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 7px; background: #fff; color: #0f172a; font: inherit; font-weight: 400; }
+.sd-fields input:focus, .sd-search input:focus { border-color: #3980a8; outline: 3px solid #dceef8; }
+.sd-actions { display: flex; gap: 8px; }
+.sd-button { min-height: 37px; padding: 8px 12px; border: 1px solid transparent; border-radius: 7px; font: inherit; font-size: 12px; font-weight: 700; cursor: pointer; }
+.sd-button:disabled, .sd-icon-button:disabled { cursor: not-allowed; opacity: .55; }
+.sd-primary { background: #14557a; color: #fff; }
+.sd-secondary { border-color: #cbd5e1; background: #fff; color: #334155; }
+.sd-toolbar { display: flex; align-items: end; gap: 16px; margin-bottom: 14px; }
+.sd-search { width: min(420px, 100%); }
+.sd-toggle { display: flex; align-items: center; gap: 8px; padding-bottom: 9px; color: #475569; font-size: 12px; }
+.sd-table-wrap { overflow-x: auto; }
+.sd-table { width: 100%; border-collapse: collapse; text-align: left; font-size: 12px; }
+.sd-table th { padding: 10px 9px; border-bottom: 1px solid #d6e1ea; background: #f4f8fb; color: #38546b; font-size: 10px; letter-spacing: .04em; text-transform: uppercase; }
+.sd-table td { padding: 10px 9px; border-bottom: 1px solid #edf1f5; vertical-align: top; }
+.sd-table td small { display: block; margin-top: 3px; color: #64748b; font-size: 11px; overflow-wrap: anywhere; }
+.sd-inactive { background: #fafafa; color: #64748b; }
+.sd-row-actions { white-space: nowrap; }
+.sd-icon-button { display: inline-grid; place-items: center; width: 31px; height: 31px; margin-right: 4px; border: 1px solid #d8e1e8; border-radius: 6px; background: #fff; color: #315c78; cursor: pointer; }
+.sd-icon-button:hover:not(:disabled) { border-color: #78a4bf; background: #f2f8fc; }
+.sd-footnote { margin: 12px 0 0; }
+.sd-message { padding: 11px 13px; border: 1px solid; border-radius: 8px; font-size: 13px; }
+.sd-error { border-color: #fecaca; background: #fff7f7; color: #9f2525; }
+.sd-success { border-color: #bbf7d0; background: #f0fdf4; color: #166534; }
+.sd-modal-backdrop { position: fixed; z-index: 20; inset: 0; display: grid; place-items: center; padding: 20px; background: #0f172a66; }
+.sd-modal { width: min(620px, 100%); max-height: 80vh; overflow: auto; padding: 18px; border: 1px solid #d8e2eb; border-radius: 12px; background: #fff; box-shadow: 0 18px 50px #0f172a30; }
+.sd-modal > header { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; margin-bottom: 14px; }
+.sd-modal h3 { margin: 3px 0 0; color: #123b5d; }
+.sd-events { display: grid; gap: 0; margin: 0; padding: 0; list-style: none; }
+.sd-events li { display: grid; grid-template-columns: 1fr auto; gap: 5px 12px; padding: 12px 0; border-bottom: 1px solid #e8edf2; }
+.sd-events time { color: #64748b; font-size: 11px; }
+.sd-events small { grid-column: 1 / -1; color: #64748b; font-size: 11px; overflow-wrap: anywhere; }
+@media (max-width: 850px) { .sd-fields { grid-template-columns: repeat(2, minmax(0,1fr)); } }
+@media (max-width: 600px) { .sd-heading, .sd-toolbar { align-items: stretch; flex-direction: column; } .sd-fields { grid-template-columns: 1fr; } .sd-chip { width: fit-content; } }

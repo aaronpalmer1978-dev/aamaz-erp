@@ -8,6 +8,7 @@ import {
 import AuthGate, { type BusinessContext } from './components/AuthGate'
 import BusinessSettings from './components/BusinessSettings'
 import ProductCatalog from './components/ProductCatalog'
+import SupplierDirectory from './components/SupplierDirectory'
 import UsersPermissions from './components/UsersPermissions'
 import './App.css'
 
@@ -16,7 +17,7 @@ const sections = [
   { name: 'Sales & Markets', icon: ShoppingCart, items: ['Customer Orders', 'Market POS', 'Invoices & Payments', 'Market Reconciliation'] },
   { name: 'Production', icon: Factory, items: ['Print Queue', 'Production Schedule', 'Printer Management', 'Maintenance'] },
   { name: 'Inventory & Products', icon: Package, items: ['Products & SKUs', 'Components & BOMs', 'Stock Control', 'Product Costing'] },
-  { name: 'Finance & Accounting', icon: CircleDollarSign, items: ['Expenses & Purchases', 'Bank Reconciliation', 'General Ledger', 'GST & BAS', 'Financial Reports'] },
+  { name: 'Finance & Accounting', icon: CircleDollarSign, items: ['Suppliers', 'Expenses & Purchases', 'Bank Reconciliation', 'General Ledger', 'GST & BAS', 'Financial Reports'] },
   { name: 'Business Intelligence', icon: BarChart3, items: ['Sales Trending', 'Demand Forecasting', 'Social Intelligence'] },
   { name: 'Administration', icon: Settings, items: ['Users & Permissions', 'Business Settings', 'Audit Logs', 'Data Import & Export'] },
 ]
@@ -78,12 +79,13 @@ function Dashboard({ business, logout }: DashboardProps) {
           {sections.map(section => {
             const Icon = section.icon
             const isExpanded = expanded === section.name
+            const items = section.items.filter(item => item !== 'Suppliers' || business.role === 'owner')
             return (
               <div className="nav-section" key={section.name}>
                 <button className={`nav-heading ${isExpanded ? 'selected' : ''}`} onClick={() => setExpanded(isExpanded ? '' : section.name)} aria-expanded={isExpanded}>
                   <Icon size={19} /><span>{section.name}</span>{isExpanded ? <ChevronDown size={16} /> : <ChevronRight size={16} />}
                 </button>
-                {isExpanded && <div className="nav-items">{section.items.map(item => (
+                {isExpanded && <div className="nav-items">{items.map(item => (
                   <button key={item} className={`nav-item ${page === item ? 'active' : ''}`} onClick={() => navigate(section.name, item)}>{item}</button>
                 ))}</div>}
               </div>
@@ -121,6 +123,8 @@ function Dashboard({ business, logout }: DashboardProps) {
             <UsersPermissions business={business} />
           ) : page === 'Products & SKUs' ? (
             <ProductCatalog key={business.id} business={business} />
+          ) : page === 'Suppliers' ? (
+            <SupplierDirectory key={business.id} business={business} />
           ) : (
             <div className="placeholder-panel"><div className="placeholder-icon"><Package size={30} /></div><h2>{page}</h2><p>This module is planned for a future development milestone. No live business data is connected.</p><span className="planned-label">Not yet implemented</span></div>
           )}
