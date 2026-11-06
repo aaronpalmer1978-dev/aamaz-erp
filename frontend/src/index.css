@@ -1,0 +1,17 @@
+
+:root {
+  font-family: Inter, "Segoe UI", Arial, sans-serif;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+}
+
+body {
+  margin: 0;
+  min-width: 320px;
+}
+
+button:focus-visible {
+  outline: 3px solid #58a6e0;
+  outline-offset: 2px;
+}
