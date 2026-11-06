@@ -2,7 +2,7 @@
 
 ## Reviewed inputs
 
-The supplied `AAMAZ_Temporary_Roles_Review.zip` contains eight flattened files. Compare the preserved upload against the GitHub source, not against the user's entire Windows working directory: other untracked files and backups were not supplied. The user confirmed `202611060011_temporary_access.sql` has **not been run**. No database statements were executed in this review.
+The supplied `AAMAZ_Temporary_Roles_Review.zip` contains eight flattened files. Compare the preserved upload against the GitHub source, not against the user's entire Windows working directory: other untracked files and backups were not supplied. The user confirmed `202611060011_temporary_access.sql` has **not been run**. Read-only database metadata/catalog queries were executed after Supabase became available; no database writes were performed.
 
 Base: merged main commit `0e6026a6c0e4c79695d1cd2fd0991990dc975290`.
 
@@ -53,4 +53,4 @@ The Windows working tree contains modified files, old backups and ZIPs. Do not o
 
 After reviewing the new PR, a separate Git worktree can provide the reviewed branch without modifying the existing working tree. Environment files and virtual environments are local configuration and are not supplied by Git; configure any new development worktree deliberately. The reviewed source uses `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY`; never put server secrets in VITE variables.
 
-This proposal can be reviewed independently of database access. The Supabase plugin is installed/enabled, but its database tools were not exposed in this review turn. No live schema, applied migration ledger or environment identity was inspected.
+Supabase became available later in this review. The user-identified project `xrccgebtrfccouvzalqm` was confirmed as `aamaz-erp-dev`; read-only schema/catalog and security-advisor inspection is documented in SUPABASE_BASELINE_REVIEW.md. No database writes or temporary SQL execution occurred. Both initial GitHub validation jobs passed; subsequent documentation-only commits trigger validation again.

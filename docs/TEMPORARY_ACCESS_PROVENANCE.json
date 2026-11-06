@@ -12,6 +12,10 @@
     "users.py": "728cb8c3bfc2e1bcbf7a03b3b8eec7104b19fd000b0fffa4f117e0b0dc2188e0"
   },
   "user_confirmed_sql_not_run": true,
-  "database_statements_executed": false,
-  "temporary_access_enabled_by_default": false
+  "temporary_access_enabled_by_default": false,
+  "database_write_statements_executed": false,
+  "read_only_catalog_queries_executed": true,
+  "development_project_ref": "xrccgebtrfccouvzalqm",
+  "development_project_name": "aamaz-erp-dev",
+  "live_schema_inspected": true
 }
