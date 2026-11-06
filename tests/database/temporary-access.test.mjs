@@ -1,0 +1,335 @@
+import assert from 'node:assert/strict';
+import { readdir, readFile } from 'node:fs/promises';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { PGlite } from '@electric-sql/pglite';
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const repo = path.resolve(here, '../..');
+const db = new PGlite();
+let passed = 0;
+
+function check(name, condition, detail = '') {
+  assert.ok(condition, `${name}${detail ? `: ${detail}` : ''}`);
+  passed += 1;
+  console.log(`PASS ${name}${detail ? ` — ${detail}` : ''}`);
+}
+
+async function expectError(name, sql, code) {
+  let actual;
+  try {
+    await db.query(sql);
+  } catch (error) {
+    actual = error.code;
+  }
+  check(name, actual === code, `expected ${code}, received ${actual ?? 'no error'}`);
+}
+
+async function expectUserError(name, role, userId, sql, code) {
+  let actual;
+  try {
+    await asUser(role, userId, sql);
+  } catch (error) {
+    actual = error.code;
+  }
+  check(name, actual === code, `expected ${code}, received ${actual ?? 'no error'}`);
+}
+
+async function asUser(role, userId, sql, params = []) {
+  await db.exec('RESET ROLE');
+  await db.exec(`SET ROLE ${role}`);
+  await db.query("SELECT set_config('request.jwt.claim.sub', $1, false)", [userId]);
+  try {
+    return await db.query(sql, params);
+  } finally {
+    await db.exec('RESET ROLE');
+    await db.query("SELECT set_config('request.jwt.claim.sub', '', false)");
+  }
+}
+
+async function asService(sql, params = []) {
+  await db.exec('RESET ROLE');
+  await db.exec('SET ROLE service_role');
+  try {
+    return await db.query(sql, params);
+  } finally {
+    await db.exec('RESET ROLE');
+  }
+}
+
+const businessA = '10000000-0000-0000-0000-000000000001';
+const businessB = '10000000-0000-0000-0000-000000000002';
+const ownerA = '20000000-0000-0000-0000-000000000001';
+const ownerB = '20000000-0000-0000-0000-000000000002';
+const adminA = '20000000-0000-0000-0000-000000000003';
+const viewerA = '20000000-0000-0000-0000-000000000004';
+const inactiveBusinessViewer = '20000000-0000-0000-0000-000000000005';
+const inactiveMember = '20000000-0000-0000-0000-000000000006';
+const staffA = '20000000-0000-0000-0000-000000000007';
+const accountantA = '20000000-0000-0000-0000-000000000008';
+const ownerMembershipA = '30000000-0000-0000-0000-000000000001';
+const ownerMembershipB = '30000000-0000-0000-0000-000000000002';
+const adminMembershipA = '30000000-0000-0000-0000-000000000003';
+const viewerMembershipA = '30000000-0000-0000-0000-000000000004';
+const inactiveBusinessMembership = '30000000-0000-0000-0000-000000000005';
+const inactiveMemberMembership = '30000000-0000-0000-0000-000000000006';
+const staffMembershipA = '30000000-0000-0000-0000-000000000007';
+const accountantMembershipA = '30000000-0000-0000-0000-000000000008';
+
+function grantPayload(membershipId, overrides = {}) {
+  return {
+    membership_id: membershipId,
+    grant_kind: 'permission',
+    temporary_role: null,
+    module_key: 'business_configuration',
+    starts_at: new Date(Date.now() - 30_000).toISOString(),
+    expires_at: new Date(Date.now() + 3_600_000).toISOString(),
+    reason: 'Synthetic access test',
+    ...overrides,
+  };
+}
+
+try {
+  await db.exec(`
+    CREATE ROLE anon NOLOGIN;
+    CREATE ROLE authenticated NOLOGIN;
+    CREATE ROLE service_role NOLOGIN BYPASSRLS;
+    CREATE SCHEMA auth;
+    CREATE TABLE auth.users (
+      id uuid PRIMARY KEY,
+      email text,
+      email_confirmed_at timestamptz
+    );
+    GRANT USAGE ON SCHEMA public TO anon, authenticated, service_role;
+    GRANT USAGE ON SCHEMA auth TO anon, authenticated;
+    CREATE FUNCTION auth.uid() RETURNS uuid LANGUAGE sql STABLE AS $$
+      SELECT nullif(current_setting('request.jwt.claim.sub', true), '')::uuid
+    $$;
+    GRANT EXECUTE ON FUNCTION auth.uid() TO anon, authenticated;
+  `);
+
+  const migrations = (await readdir(path.join(repo, 'supabase', 'migrations')))
+    .filter(name => name.endsWith('.sql')).sort();
+  for (const migration of migrations) {
+    await db.exec(await readFile(path.join(repo, 'supabase', 'migrations', migration), 'utf8'));
+    check(`migration ${migration} applies`, true);
+  }
+
+  await db.exec(`
+    INSERT INTO auth.users(id,email,email_confirmed_at) VALUES
+      ('${ownerA}','owner-a@test.invalid',now()),
+      ('${ownerB}','owner-b@test.invalid',now()),
+      ('${adminA}','admin-a@test.invalid',now()),
+      ('${viewerA}','viewer-a@test.invalid',now()),
+      ('${inactiveBusinessViewer}','inactive-business@test.invalid',now()),
+      ('${inactiveMember}','inactive-member@test.invalid',now()),
+      ('${staffA}','staff-a@test.invalid',now()),
+      ('${accountantA}','accountant-a@test.invalid',now());
+    INSERT INTO public.businesses(id,legal_name,is_active) VALUES
+      ('${businessA}','Synthetic Active Business',true),
+      ('${businessB}','Synthetic Inactive Business',false);
+    INSERT INTO public.business_settings(business_id) VALUES ('${businessA}'),('${businessB}');
+    INSERT INTO public.business_memberships(id,business_id,user_id,role,is_active) VALUES
+      ('${ownerMembershipA}','${businessA}','${ownerA}','owner',true),
+      ('${ownerMembershipB}','${businessA}','${ownerB}','owner',true),
+      ('${adminMembershipA}','${businessA}','${adminA}','admin',true),
+      ('${viewerMembershipA}','${businessA}','${viewerA}','read_only',true),
+      ('${inactiveBusinessMembership}','${businessB}','${inactiveBusinessViewer}','read_only',true),
+      ('${inactiveMemberMembership}','${businessA}','${inactiveMember}','staff',false),
+      ('${staffMembershipA}','${businessA}','${staffA}','staff',true),
+      ('${accountantMembershipA}','${businessA}','${accountantA}','accountant',true);
+  `);
+  check('synthetic PostgreSQL fixtures loaded', true, '8 users, 2 businesses, no business records');
+
+  const rpcAcl = (await db.query(`
+    SELECT has_function_privilege('anon','public.aamaz_manage_temporary_access(uuid,uuid,text,jsonb)','EXECUTE') AS anon_exec,
+           has_function_privilege('authenticated','public.aamaz_manage_temporary_access(uuid,uuid,text,jsonb)','EXECUTE') AS authenticated_exec,
+           has_function_privilege('service_role','public.aamaz_manage_temporary_access(uuid,uuid,text,jsonb)','EXECUTE') AS service_exec
+  `)).rows[0];
+  check('management RPC is service-role only', !rpcAcl.anon_exec && !rpcAcl.authenticated_exec && rpcAcl.service_exec);
+  const viewHelperAcl = (await db.query(`
+    SELECT has_function_privilege('anon','public.aamaz_has_module_view_access(uuid,text)','EXECUTE') AS anon_exec,
+           has_function_privilege('authenticated','public.aamaz_has_module_view_access(uuid,text)','EXECUTE') AS authenticated_exec
+  `)).rows[0];
+  check('module access helper is available only to authenticated users', !viewHelperAcl.anon_exec && viewHelperAcl.authenticated_exec);
+  const actionHelperAcl = (await db.query(
+    "SELECT has_function_privilege('anon','public.aamaz_has_module_action_access(uuid,text,text)','EXECUTE') AS anon_exec, has_function_privilege('authenticated','public.aamaz_has_module_action_access(uuid,text,text)','EXECUTE') AS authenticated_exec"
+  )).rows[0];
+  check('module action helper is available only to authenticated users', !actionHelperAcl.anon_exec && actionHelperAcl.authenticated_exec);
+
+  const initialSettings = await asUser('authenticated', viewerA,
+    `SELECT business_id FROM public.business_settings WHERE business_id='${businessA}'`);
+  check('read-only member cannot read business configuration by default', initialSettings.rows.length === 0);
+  const initialView = await asUser('authenticated', viewerA,
+    `SELECT public.aamaz_has_module_view_access('${businessA}','business_configuration') AS allowed`);
+  check('database module helper denies an ungranted module', initialView.rows[0].allowed === false);
+  const staffSettings = await asUser('authenticated', staffA,
+    `SELECT business_id FROM public.business_settings WHERE business_id='${businessA}'`);
+  const accountantSettings = await asUser('authenticated', accountantA,
+    `SELECT business_id FROM public.business_settings WHERE business_id='${businessA}'`);
+  const suspendedSettings = await asUser('authenticated', inactiveMember,
+    `SELECT business_id FROM public.business_settings WHERE business_id='${businessA}'`);
+  check('settings RLS preserves staff/accountant reads and rejects suspended memberships',
+    staffSettings.rows.length === 1 && accountantSettings.rows.length === 1 && suspendedSettings.rows.length === 0);
+  const adminSettingsEdit = await asUser('authenticated', adminA,
+    "UPDATE public.business_settings SET invoice_prefix='ADMIN_EDIT' WHERE business_id=$1 RETURNING business_id",
+    [businessA]);
+  check('active admin retains the existing business-settings edit path', adminSettingsEdit.rows.length === 1);
+  await db.query("UPDATE public.business_settings SET invoice_prefix='INV' WHERE business_id=$1", [businessA]);
+  await db.query(
+    "INSERT INTO public.business_member_permissions(business_id,membership_id,module_key,can_view,can_edit) VALUES ($1,$2,'business_configuration',true,false)",
+    [businessA, adminMembershipA]);
+  const adminExplicitDenyEdit = await asUser('authenticated', adminA,
+    "UPDATE public.business_settings SET invoice_prefix='MUST_NOT_WRITE' WHERE business_id=$1 RETURNING business_id",
+    [businessA]);
+  check('explicit business-settings edit denial applies in direct database access',
+    adminExplicitDenyEdit.rows.length === 0);
+  await db.query("DELETE FROM public.business_member_permissions WHERE membership_id=$1", [adminMembershipA]);
+
+  const initialGrant = grantPayload(viewerMembershipA);
+  const granted = await asService(`SELECT public.aamaz_manage_temporary_access(
+    $1::uuid,$2::uuid,'grant',$3::jsonb
+  ) AS result`, [businessA, ownerA, JSON.stringify(initialGrant)]);
+  const grantId = granted.rows[0].result.id;
+  check('active owner creates a database grant', Boolean(grantId));
+  const grantAudit = await db.query(`SELECT action,actor_user_id,target_user_id
+    FROM public.business_access_audit WHERE action='temporary_access_grant'`);
+  check('grant writes actor, target and audit record atomically', grantAudit.rows.length === 1
+    && grantAudit.rows[0].actor_user_id === ownerA && grantAudit.rows[0].target_user_id === viewerA);
+
+  const targetRows = await asUser('authenticated', viewerA,
+    `SELECT id,reason FROM public.business_temporary_access WHERE membership_id='${viewerMembershipA}'`);
+  check('active member can read only their own grant metadata', targetRows.rows.length === 1);
+  const adminRows = await asUser('authenticated', adminA,
+    `SELECT id FROM public.business_temporary_access WHERE business_id='${businessA}'`);
+  check('admin cannot read owner-managed temporary grants', adminRows.rows.length === 0);
+  const ownerRows = await asUser('authenticated', ownerA,
+    `SELECT id FROM public.business_temporary_access WHERE business_id='${businessA}'`);
+  check('owner can list all grants for their active business', ownerRows.rows.length === 1);
+
+  const grantedSettings = await asUser('authenticated', viewerA,
+    `SELECT business_id FROM public.business_settings WHERE business_id='${businessA}'`);
+  const grantedView = await asUser('authenticated', viewerA,
+    `SELECT public.aamaz_has_module_view_access('${businessA}','business_configuration') AS allowed`);
+  check('temporary module grant opens the existing read resource through RLS',
+    grantedSettings.rows.length === 1 && grantedView.rows[0].allowed === true);
+
+  await db.exec(`INSERT INTO public.business_member_permissions
+    (business_id,membership_id,module_key,can_view)
+    VALUES ('${businessA}','${viewerMembershipA}','business_configuration',false)`);
+  const explicitDenySettings = await asUser('authenticated', viewerA,
+    `SELECT business_id FROM public.business_settings WHERE business_id='${businessA}'`);
+  const explicitDenyView = await asUser('authenticated', viewerA,
+    `SELECT public.aamaz_has_module_view_access('${businessA}','business_configuration') AS allowed`);
+  check('explicit view denial overrides a temporary grant',
+    explicitDenySettings.rows.length === 0 && explicitDenyView.rows[0].allowed === false);
+  await db.query(`DELETE FROM public.business_member_permissions WHERE membership_id=$1`, [viewerMembershipA]);
+
+  await db.query(`UPDATE public.business_temporary_access SET starts_at=statement_timestamp()+interval '1 hour',
+    expires_at=statement_timestamp()+interval '2 hours'
+    WHERE id=$1`, [grantId]);
+  const futureView = await asUser('authenticated', viewerA,
+    `SELECT public.aamaz_has_module_view_access('${businessA}','business_configuration') AS allowed`);
+  check('future-start grant does not open database access', futureView.rows[0].allowed === false);
+  await db.query(`UPDATE public.business_temporary_access SET starts_at=statement_timestamp()-interval '1 minute',
+    expires_at=statement_timestamp()-interval '1 second' WHERE id=$1`, [grantId]);
+  const expiredView = await asUser('authenticated', viewerA,
+    `SELECT public.aamaz_has_module_view_access('${businessA}','business_configuration') AS allowed`);
+  check('expired grant stops database access without a scheduler', expiredView.rows[0].allowed === false);
+  await db.query(`UPDATE public.business_temporary_access SET starts_at=statement_timestamp()-interval '1 minute',
+    expires_at=statement_timestamp()+interval '1 hour' WHERE id=$1`, [grantId]);
+
+  const ownerTargetPayload = grantPayload(ownerMembershipA);
+  await expectError('owner target cannot receive a grant', `SELECT public.aamaz_manage_temporary_access(
+    '${businessA}','${ownerA}','grant','${JSON.stringify(ownerTargetPayload)}'::jsonb)`, '42501');
+  const inactiveTargetPayload = grantPayload(inactiveMemberMembership);
+  await expectError('suspended target cannot receive a grant', `SELECT public.aamaz_manage_temporary_access(
+    '${businessA}','${ownerA}','grant','${JSON.stringify(inactiveTargetPayload)}'::jsonb)`, '42501');
+  const crossBusinessPayload = grantPayload(inactiveBusinessMembership);
+  await expectError('cross-business target is rejected', `SELECT public.aamaz_manage_temporary_access(
+    '${businessA}','${ownerA}','grant','${JSON.stringify(crossBusinessPayload)}'::jsonb)`, 'P0002');
+  const selfPayload = grantPayload(ownerMembershipA);
+  await expectError('granting access to the acting owner is rejected', `SELECT public.aamaz_manage_temporary_access(
+    '${businessA}','${ownerA}','grant','${JSON.stringify(selfPayload)}'::jsonb)`, '42501');
+  await expectError('admin cannot grant temporary access', `SELECT public.aamaz_manage_temporary_access(
+    '${businessA}','${adminA}','grant','${JSON.stringify(grantPayload(viewerMembershipA))}'::jsonb)`, '42501');
+  await expectError('invalid module is rejected', `SELECT public.aamaz_manage_temporary_access(
+    '${businessA}','${ownerA}','grant','${JSON.stringify(grantPayload(viewerMembershipA,{module_key:'unknown'}))}'::jsonb)`, '22023');
+  await expectError('naive timestamps are rejected at the database boundary', `SELECT public.aamaz_manage_temporary_access(
+    '${businessA}','${ownerA}','grant','${JSON.stringify(grantPayload(viewerMembershipA,{starts_at:'2026-11-07T00:00:00'}))}'::jsonb)`, '22023');
+  await expectError('owner cannot grant access in an inactive business', `SELECT public.aamaz_manage_temporary_access(
+    '${businessB}','${inactiveBusinessViewer}','grant','${JSON.stringify(grantPayload(inactiveBusinessMembership))}'::jsonb)`, '42501');
+
+  const rolePayload = grantPayload(viewerMembershipA, {
+    grant_kind:'role', temporary_role:'admin', module_key:null,
+  });
+  const roleGrant = await asService(`SELECT public.aamaz_manage_temporary_access(
+    $1::uuid,$2::uuid,'grant',$3::jsonb
+  ) AS result`, [businessA, ownerA, JSON.stringify(rolePayload)]);
+  const roleGrantId = roleGrant.rows[0].result.id;
+  const temporaryAdminView = await asUser('authenticated', viewerA,
+    `SELECT public.aamaz_has_module_view_access('${businessA}','administration') AS allowed`);
+  const temporaryAdminWrite = await asUser('authenticated', viewerA,
+    `UPDATE public.business_settings SET invoice_prefix='MUST_NOT_WRITE' WHERE business_id='${businessA}' RETURNING business_id`);
+  const unchangedSettings = await db.query(`SELECT invoice_prefix FROM public.business_settings WHERE business_id='${businessA}'`);
+  check('temporary admin role adds view only and cannot update settings',
+    temporaryAdminView.rows[0].allowed === true && temporaryAdminWrite.rows.length === 0
+    && unchangedSettings.rows[0].invoice_prefix === 'INV');
+
+  const revoked = await asService(`SELECT public.aamaz_manage_temporary_access(
+    $1::uuid,$2::uuid,'revoke',jsonb_build_object('grant_id',$3::text)
+  ) AS result`, [businessA, ownerB, roleGrantId]);
+  check('another active owner revokes an active grant', revoked.rows[0].result.revoked === true);
+  await expectError('revocation replay is rejected', `SELECT public.aamaz_manage_temporary_access(
+    '${businessA}','${ownerA}','revoke',jsonb_build_object('grant_id','${roleGrantId}'))`, '22023');
+  const afterRevoke = await asUser('authenticated', viewerA,
+    `SELECT public.aamaz_has_module_view_access('${businessA}','administration') AS allowed`);
+  check('revocation immediately removes module view', afterRevoke.rows[0].allowed === false);
+  await db.query(`DELETE FROM auth.users WHERE id=$1`, [ownerB]);
+  const retainedRevoker = await db.query(`SELECT revoked_by FROM public.business_temporary_access WHERE id=$1`, [roleGrantId]);
+  check('Auth deletion remains possible and revoked actor UUID is retained for audit',
+    retainedRevoker.rows[0].revoked_by === ownerB);
+
+  await db.exec(`INSERT INTO public.business_temporary_access
+    (business_id,membership_id,grant_kind,module_key,starts_at,expires_at,reason,granted_by)
+    VALUES ('${businessB}','${inactiveBusinessMembership}','permission','dashboard',
+      now()-interval '1 minute',now()+interval '1 hour','synthetic inactive business row','${ownerA}')`);
+  const inactiveRows = await asUser('authenticated', inactiveBusinessViewer,
+    `SELECT id FROM public.business_temporary_access WHERE business_id='${businessB}'`);
+  const inactiveBusinessRead = await asUser('authenticated', inactiveBusinessViewer,
+    `SELECT business_id FROM public.business_settings WHERE business_id='${businessB}'`);
+  check('inactive business blocks both own grant metadata and settings',
+    inactiveRows.rows.length === 0 && inactiveBusinessRead.rows.length === 0);
+
+  await db.exec(`CREATE FUNCTION public.reject_temporary_access_audit()
+    RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN
+      IF NEW.action LIKE 'temporary_access_%' THEN
+        RAISE EXCEPTION 'synthetic audit failure' USING ERRCODE='23514';
+      END IF;
+      RETURN NEW;
+    END; $$;
+    CREATE TRIGGER reject_temporary_access_audit BEFORE INSERT ON public.business_access_audit
+      FOR EACH ROW EXECUTE FUNCTION public.reject_temporary_access_audit();`);
+  await expectError('audit failure aborts the grant transaction', `SELECT public.aamaz_manage_temporary_access(
+    '${businessA}','${ownerA}','grant','${JSON.stringify(grantPayload(viewerMembershipA))}'::jsonb)`, '23514');
+  await db.exec('DROP TRIGGER reject_temporary_access_audit ON public.business_access_audit; DROP FUNCTION public.reject_temporary_access_audit();');
+  const postRollback = await db.query(`SELECT count(*)::int AS n FROM public.business_temporary_access
+    WHERE business_id=$1`, [businessA]);
+  check('failed audited grant leaves no unauthorized grant row', postRollback.rows[0].n === 2);
+
+  await expectUserError('authenticated client cannot insert grants directly', 'authenticated', viewerA,
+    `INSERT INTO public.business_temporary_access
+      (business_id,membership_id,grant_kind,module_key,starts_at,expires_at,reason,granted_by)
+      VALUES ('${businessA}','${viewerMembershipA}','permission','roster',now(),now()+interval '1 hour','direct insert','${ownerA}')`,
+    '42501');
+  const auditCount = (await db.query(`SELECT count(*)::int AS n FROM public.business_access_audit
+    WHERE action LIKE 'temporary_access_%'`)).rows[0].n;
+  check('only successful grant/revoke operations write audit entries', auditCount === 3, `rows=${auditCount}`);
+
+  console.log(`SUMMARY ${passed} database assertions passed; PostgreSQL WASM, synthetic data only.`);
+} catch (error) {
+  console.error(`DATABASE VALIDATION FAILED: ${error.message}\n${error.stack ?? ''}`);
+  process.exitCode = 1;
+} finally {
+  await db.close();
+}
