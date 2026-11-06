@@ -36,6 +36,7 @@ class TestClient:
 
 import auth
 import main
+import users
 from users import ACTIONS, default_permissions
 
 BUSINESS = '11111111-1111-4111-8111-111111111111'
@@ -63,10 +64,12 @@ def test_tenant_guard(role):
 @pytest.mark.parametrize('role', ROLES)
 def test_default_actions_are_restricted(role):
     permissions = default_permissions(role)
-    for flags in permissions.values():
+    for module, flags in permissions.items():
         for action in ACTIONS:
             if role == 'owner':
                 assert flags[f'can_{action}'] is True
+            elif role == 'admin' and action == 'edit':
+                assert flags['can_edit'] is (module == 'business_configuration')
             elif action != 'view':
                 assert flags[f'can_{action}'] is False
     assert all(not any(flags.values()) for flags in default_permissions('unknown').values())
@@ -112,15 +115,42 @@ def set_context(role, tenant=BUSINESS):
 @pytest.mark.parametrize('role', ROLES)
 def test_settings_edit_role_boundary(monkeypatch, role):
     calls = []
+    async def fake_rows(table, token, params, **kwargs):
+        if table == 'business_memberships':
+            return [{'id': OTHER}]
+        if table == 'business_member_permissions':
+            return []
+        raise AssertionError(table)
     async def fake_request(*args):
         calls.append(args)
         return {'business_id': BUSINESS}
+    monkeypatch.setattr(users, 'query_rows', fake_rows)
     monkeypatch.setattr(main, 'settings_request', fake_request)
     set_context(role)
     with TestClient(main.app) as client:
         response = client.patch(f'/api/business/{BUSINESS}/settings', json={'invoice_prefix': 'TEST'})
     assert response.status_code == (200 if role in {'owner', 'admin'} else 403)
     assert bool(calls) == (role in {'owner', 'admin'})
+
+
+def test_admin_explicitly_denied_settings_edit_is_rejected(monkeypatch):
+    calls = []
+    async def fake_rows(table, token, params, **kwargs):
+        if table == 'business_memberships':
+            return [{'id': OTHER}]
+        if table == 'business_member_permissions':
+            return [{'module_key': 'business_configuration', 'can_view': True, 'can_edit': False}]
+        raise AssertionError(table)
+    async def fake_request(*args):
+        calls.append(args)
+        return {'business_id': BUSINESS}
+    monkeypatch.setattr(users, 'query_rows', fake_rows)
+    monkeypatch.setattr(main, 'settings_request', fake_request)
+    set_context('admin')
+    with TestClient(main.app) as client:
+        response = client.patch(f'/api/business/{BUSINESS}/settings', json={'invoice_prefix': 'DENIED'})
+    assert response.status_code == 403
+    assert calls == []
 
 
 @pytest.mark.parametrize('role', ['admin', 'manager', 'staff', 'accountant', 'read_only'])

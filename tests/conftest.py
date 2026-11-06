@@ -10,10 +10,26 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'backend'))
 
 @pytest.fixture(autouse=True)
 def offline(monkeypatch):
-    def deny(*args, **kwargs):
-        raise AssertionError('Network access is forbidden in unit tests')
-    monkeypatch.setattr(socket.socket, 'connect', deny)
-    monkeypatch.setattr(socket.socket, 'connect_ex', deny)
+    # asyncio on Windows creates its event-loop self-pipe over loopback. Allow
+    # only that local transport; all non-loopback network access stays blocked.
+    socket_connect = socket.socket.connect
+    socket_connect_ex = socket.socket.connect_ex
+
+    def require_loopback(address):
+        host = address[0] if isinstance(address, tuple) and address else None
+        if host not in {'127.0.0.1', '::1'}:
+            raise AssertionError('Non-loopback network access is forbidden in unit tests')
+
+    def deny_remote(self, address):
+        require_loopback(address)
+        return socket_connect(self, address)
+
+    def deny_remote_ex(self, address):
+        require_loopback(address)
+        return socket_connect_ex(self, address)
+
+    monkeypatch.setattr(socket.socket, 'connect', deny_remote)
+    monkeypatch.setattr(socket.socket, 'connect_ex', deny_remote_ex)
     import auth
     settings = auth.Settings(
         _env_file=None,

@@ -1,0 +1,49 @@
+# ERP source-data migration plan
+
+Status: plan only. No live workbook rows have been exported, transformed, uploaded, or imported. This plan is for a separately approved migration using sanitized fixtures until explicit live-migration approval is given.
+
+## Source-to-target mapping
+
+| Source area | Candidate target | Migration rule to validate |
+| --- | --- | --- |
+| Sellable Products Master, Product Configurations, Product Configuration Dimensions/Options/Printer Rules, Configured Component Variants | business_products, product_configuration schemas | Preserve source SKU and legacy ID separately; normalize whitespace/case for matching; do not merge on name alone. Map dimensions/options as child records with stable source keys. |
+| Printable Components Master, Hardware Master, Filament Master, Packaging Master, Product BOM, Product Build Lines, Reusable Builds, Product Templates | components, BOM lines, build templates | Preserve parent/component references and source row IDs. Validate units, quantities, alternate components, yield and cost behavior before import. |
+| Suppliers, Supplier Catalogue, Stock Purchases | suppliers, supplier_items, purchase orders/lines/receipts | Normalize supplier identity; preserve supplier-specific SKU; separate order, receipt, supplier invoice and payment only after lifecycle rules are confirmed. |
+| Stock Movements Log, Stock Control, Stocktake Sessions/Lines, Market Stock Allocation | inventory movements, locations, stocktakes | Reconstruct balances from movement history only after movement sign, unit, location, adjustment and costing rules are reconciled. Never load both opening balance and full historical movements without a cutover design. |
+| Customer Details, Online Order Intake, Active/Completed Orders, Market Sales/Batches, Order Activity Log, Fulfilments | customers, orders/lines, order events, fulfilments | Match customers using reviewed identifiers; preserve guest/cash-market sales without manufacturing customer identities. Deduplicate orders using source IDs, not dates/amounts alone. |
+| Invoices/Lines/Payments, Credit Notes/Lines, Refunds, Customer Credit Ledger, Payment Reconciliation | invoices, receipts, credits/refunds, allocations | Keep invoice, payment, refund and credit as separate source events. Reconcile document totals and payment allocations; do not post opening balances as both documents and balances. |
+| Finance Activity Log, Account Statements, Production Cost Approvals | accounting evidence and approved journals | Map only after chart of accounts, tax treatment, accrual basis and correction policy are approved. Retain source references and attachment/evidence identifiers. |
+| Social Import Log, approved export records, ERP Export and Export Contract | social import batches, products/posts/campaign links, review/audit events | Import only contract-valid approved rows; retain batch/record IDs and source hash. Never import raw social exports or unreviewed sentiment as ERP facts. |
+
+## Cleaning and duplicate handling
+
+1. Create an approved source inventory with workbook ID, tab, row key, extraction timestamp and source version. Keep raw exports outside GitHub and restrict local access.
+2. Work only with sanitized fixtures until the live migration is approved. Remove direct identifiers and values not required to test mappings.
+3. Normalize whitespace, Unicode, case-folded comparison keys and date/time zones in a staging layer while preserving original values for review.
+4. Detect duplicate SKUs, supplier/customer names, invoice numbers, order IDs, payments and movement IDs within and across tabs. Do not auto-merge ambiguous matches; produce a review queue with candidate keys and provenance.
+5. Validate required fields, foreign references, allowed status transitions, numeric precision, date ordering and document totals. Do not repair formula errors by silently choosing the displayed value.
+6. Keep an immutable source-row reference for every accepted target record and a reason/status for every rejected, merged or corrected source row.
+
+## Opening balances and cutover
+
+- Select a cutover date and inventory-count basis only after approval.
+- Reconcile physical stock by SKU and location at cutover. Choose either validated historical movements through cutover or approved opening stock balances; do not double count.
+- Reconcile open customer invoices/credits/payments and supplier commitments/payables to source documents and statements. Preserve unapplied cash explicitly.
+- Reconcile cash/bank, accounts receivable, accounts payable, inventory and equity opening balances to an approved trial balance. The ledger must balance before import.
+- Keep tax/BAS opening balances separate from operational document history and have the accountant approve their treatment.
+
+## Trial import and reconciliation
+
+1. Build synthetic/sanitized fixtures and deterministic transformation scripts; no production data or secrets in tests.
+2. Load a disposable local database. Run dry-run validation, then import through the same versioned path intended for the eventual cutover.
+3. Compare source and target record counts, unique key counts, duplicate/rejected queues, per-SKU quantities, order/invoice totals, payment allocations, outstanding balances and approved accounting totals.
+4. Add representative reconciliation tests for each implemented workflow. Every variance must be explained and signed off; tolerance must be explicitly specified for numeric rounding.
+5. Repeat the full trial from a clean database and verify idempotency, tenant isolation, audit history and rollback.
+
+## Rollback and live-import gate
+
+- Before any live import, capture an approved database backup and a signed run manifest listing source versions, mapping version, code commit, counts and reconciliation results.
+- Import into a new, isolated target or transactionally staged schema where possible. Do not overwrite source workbooks.
+- Define stop conditions, backup-restore procedure, duplicate remediation and operator roles before the run.
+- On any unreconciled variance or authorization failure, stop before cutover and restore the pre-import target state. Preserve the run log for review.
+- Live source-data access/export, import to shared/production systems, production changes, destructive changes and cutover require separate explicit approval.

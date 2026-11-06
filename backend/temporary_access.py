@@ -21,7 +21,8 @@ router = APIRouter(
 )
 Role = Literal['admin', 'manager', 'staff', 'accountant', 'read_only']
 Module = Literal['dashboard', 'sales_markets', 'production', 'inventory_products',
-                 'finance_accounting', 'business_intelligence', 'administration', 'roster']
+                 'finance_accounting', 'business_intelligence', 'administration', 'roster',
+                 'business_configuration']
 
 
 class TemporaryGrant(BaseModel):
@@ -79,7 +80,10 @@ async def temporary_rpc(business_id: UUID, actor_id: str, operation: str, payloa
             code = error.get('code', '') if isinstance(error, dict) else ''
         except ValueError:
             code = ''
-        raise HTTPException({'42501': 403, 'P0002': 404, '23505': 409, '22023': 400}.get(code, 503),
+        raise HTTPException({
+            '42501': 403, 'P0002': 404, '23505': 409, '23503': 409,
+            '22P02': 400, '22007': 400, '22023': 400,
+        }.get(code, 503),
                             'Temporary access request rejected')
     try:
         result = response.json()

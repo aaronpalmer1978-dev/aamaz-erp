@@ -206,8 +206,10 @@ def test_enabled_permission_resolution_is_tenant_scoped_and_preserves_role(monke
     assert response.status_code == 200
     body = response.json()
     assert body['role'] == role
-    assert body['permissions']['finance_accounting']['can_view'] is True
+    # A saved explicit deny takes precedence over a temporary grant.
+    assert body['permissions']['finance_accounting']['can_view'] is (role == 'owner')
     assert body['permissions']['finance_accounting']['can_edit'] is (role == 'owner')
+    assert body['temporary_access_enabled'] is True
     params = observed[-1][1]
     assert params['business_id'] == f'eq.{BUSINESS}'
     assert params['membership_id'] == f'eq.{OTHER}'
@@ -217,6 +219,85 @@ def test_enabled_permission_resolution_is_tenant_scoped_and_preserves_role(monke
 def test_temporary_admin_view_does_not_authorize_settings_write(monkeypatch):
     enable(monkeypatch)
     set_context('read_only')
+    async def rows(table, token, params, **kwargs):
+        if table == 'business_memberships':
+            return [{'id': OTHER}]
+        if table == 'business_member_permissions':
+            return []
+        if table == 'business_temporary_access':
+            return [grant(grant_kind='role', temporary_role='admin', module_key=None)]
+        raise AssertionError(table)
+    monkeypatch.setattr(users, 'query_rows', rows)
     with TestClient(main.app) as client:
         response = client.patch(f'/api/business/{BUSINESS}/settings', json={'invoice_prefix': 'TEST'})
     assert response.status_code == 403
+
+
+@pytest.mark.parametrize('grant_changes', [
+    {},
+    {'starts_at': (NOW + timedelta(minutes=1)).isoformat()},
+    {'expires_at': NOW.isoformat()},
+    {'revoked_at': NOW.isoformat()},
+])
+def test_settings_read_requires_effective_business_configuration_view(monkeypatch, grant_changes):
+    enable(monkeypatch)
+    set_context('read_only')
+    monkeypatch.setattr(users, 'datetime', SimpleNamespace(now=lambda zone: NOW,
+                                                          fromisoformat=datetime.fromisoformat))
+    grant_row = grant(module_key='business_configuration', **grant_changes)
+    async def rows(table, token, params, **kwargs):
+        if table == 'business_memberships': return [{'id': OTHER}]
+        if table == 'business_member_permissions': return []
+        if table == 'business_temporary_access': return [grant_row]
+        raise AssertionError(table)
+    calls = []
+    async def settings_request(*args):
+        calls.append(args)
+        return {'business_id': BUSINESS}
+    monkeypatch.setattr(users, 'query_rows', rows)
+    monkeypatch.setattr(main, 'settings_request', settings_request)
+    with TestClient(main.app) as client:
+        response = client.get(f'/api/business/{BUSINESS}/settings')
+    allowed = grant_changes == {}
+    assert response.status_code == (200 if allowed else 403)
+    assert bool(calls) is allowed
+
+
+def test_staff_and_accountant_keep_existing_business_settings_read_access(monkeypatch):
+    for role in ('staff', 'accountant'):
+        set_context(role)
+        async def rows(table, token, params, **kwargs):
+            if table == 'business_memberships': return [{'id': OTHER}]
+            if table == 'business_member_permissions': return []
+            raise AssertionError('Temporary table must not be read while disabled')
+        calls = []
+        async def settings_request(*args):
+            calls.append(args)
+            return {'business_id': BUSINESS}
+        monkeypatch.setattr(users, 'query_rows', rows)
+        monkeypatch.setattr(main, 'settings_request', settings_request)
+        with TestClient(main.app) as client:
+            response = client.get(f'/api/business/{BUSINESS}/settings')
+        assert response.status_code == 200
+        assert len(calls) == 1
+
+
+def test_explicit_view_deny_blocks_temporary_settings_grant(monkeypatch):
+    enable(monkeypatch)
+    set_context('read_only')
+    calls = []
+    async def rows(table, token, params, **kwargs):
+        if table == 'business_memberships': return [{'id': OTHER}]
+        if table == 'business_member_permissions':
+            return [{'module_key': 'business_configuration', 'can_view': False}]
+        if table == 'business_temporary_access': return [grant(module_key='business_configuration')]
+        raise AssertionError(table)
+    async def settings_request(*args):
+        calls.append(args)
+        return {'business_id': BUSINESS}
+    monkeypatch.setattr(users, 'query_rows', rows)
+    monkeypatch.setattr(main, 'settings_request', settings_request)
+    with TestClient(main.app) as client:
+        response = client.get(f'/api/business/{BUSINESS}/settings')
+    assert response.status_code == 403
+    assert calls == []

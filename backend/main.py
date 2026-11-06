@@ -7,8 +7,8 @@ from fastapi import Depends, FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, ConfigDict, Field
 
-from auth import get_current_business, get_current_user, get_settings, require_business_role
-from users import router as users_router
+from auth import get_current_business, get_current_user, get_settings
+from users import require_module_action, require_module_view, router as users_router
 from access_management import router as access_management_router
 from invitation_onboarding import router as invitation_onboarding_router
 from user_profiles import router as user_profiles_router
@@ -93,7 +93,7 @@ async def read_business_settings(
     user: Annotated[dict, Depends(get_current_user)],
     business: Annotated[dict, Depends(get_current_business)],
 ):
-    require_business_role(str(business_id), {'owner', 'admin', 'staff', 'accountant'}, business)
+    await require_module_view(business_id, user, business, 'business_configuration')
     return await settings_request('GET', str(business_id), user['access_token'])
 
 
@@ -104,7 +104,9 @@ async def update_business_settings(
     user: Annotated[dict, Depends(get_current_user)],
     business: Annotated[dict, Depends(get_current_business)],
 ):
-    require_business_role(str(business_id), {'owner', 'admin'}, business)
+    await require_module_action(
+        business_id, user, business, 'business_configuration', 'edit',
+    )
     payload = changes.model_dump(exclude_unset=True)
     if not payload:
         raise HTTPException(status_code=400, detail='No settings changes supplied')

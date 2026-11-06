@@ -1,0 +1,11 @@
+{
+  "name": "aamaz-erp-database-validation",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node temporary-access.test.mjs"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "0.5.15"
+  }
+}

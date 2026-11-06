@@ -13,37 +13,42 @@ router = APIRouter(prefix='/api/business/{business_id}', tags=['Users & Permissi
 MODULE_KEYS = (
     'dashboard', 'sales_markets', 'production', 'inventory_products',
     'finance_accounting', 'business_intelligence', 'administration', 'roster',
+    'business_configuration',
 )
 ACTIONS = ('view', 'create', 'edit', 'delete', 'approve')
 ROLE_DEFAULTS = {
     'owner': set(MODULE_KEYS),
     'admin': set(MODULE_KEYS),
     'manager': {'dashboard', 'sales_markets', 'production', 'inventory_products', 'business_intelligence', 'roster'},
-    'staff': {'dashboard', 'sales_markets', 'production', 'inventory_products', 'roster'},
-    'accountant': {'dashboard', 'finance_accounting', 'sales_markets'},
+    'staff': {'dashboard', 'sales_markets', 'production', 'inventory_products', 'roster', 'business_configuration'},
+    'accountant': {'dashboard', 'finance_accounting', 'sales_markets', 'business_configuration'},
     'read_only': {'dashboard'},
 }
 
 
 def default_permissions(role: str) -> dict:
-    """Owner has full rights; other roles default to view-only until action guards exist."""
+    """Report the existing settings editor boundary and keep other writes owner-only."""
     visible = ROLE_DEFAULTS.get(role, set())
     return {
         module: {
-            f'can_{action}': module in visible and (role == 'owner' or action == 'view')
+            f'can_{action}': module in visible and (
+                role == 'owner'
+                or action == 'view'
+                or (role == 'admin' and module == 'business_configuration' and action == 'edit')
+            )
             for action in ACTIONS
         }
         for module in MODULE_KEYS
     }
 
 
-def apply_temporary_view_grants(permissions: dict, grants: list[dict], now: datetime) -> list[dict]:
-    """Report additive view access only; this does not authorize resource routes.
-
-    Check time/revocation on every resolution. Invalid records never add access.
-    Explicit permanent view denials are overridden by a valid temporary grant,
-    matching the uploaded prototype; this policy still needs review.
-    """
+def apply_temporary_view_grants(
+    permissions: dict,
+    grants: list[dict],
+    now: datetime,
+    denied_modules: set[str] | frozenset[str] = frozenset(),
+) -> list[dict]:
+    """Apply active view grants without overriding explicit permanent denials."""
     active = []
     for grant in grants:
         if not isinstance(grant, dict) or grant.get('revoked_at') is not None:
@@ -67,8 +72,9 @@ def apply_temporary_view_grants(permissions: dict, grants: list[dict], now: date
         else:
             continue
         active.append(grant)
-        for module in modules:
-            permissions[module]['can_view'] = True
+        for granted_module in modules:
+            if granted_module not in denied_modules:
+                permissions[granted_module]['can_view'] = True
     return active
 
 
@@ -131,32 +137,9 @@ async def my_permissions(
     })
     if len(rows) != 1:
         raise HTTPException(status_code=403, detail='Active membership not found')
-    overrides = await query_rows('business_member_permissions', user['access_token'], {
-        'select': 'module_key,can_view,can_create,can_edit,can_delete,can_approve',
-        'business_id': f'eq.{business_id}',
-        'membership_id': f'eq.{rows[0]["id"]}',
-    })
-    permissions = default_permissions(membership['role'])
-    for override in overrides:
-        module = override.get('module_key')
-        if module in permissions:
-            permissions[module] = {
-                f'can_{action}': override.get(f'can_{action}') is True
-                for action in ACTIONS
-            }
-    active_grants = []
-    # Disabled by default: do not query a schema that has not been installed.
-    if get_settings().temporary_access_enabled:
-        grants = await query_rows('business_temporary_access', user['access_token'], {
-            'select': 'id,grant_kind,temporary_role,module_key,starts_at,expires_at,revoked_at',
-            'business_id': f'eq.{business_id}',
-            'membership_id': f'eq.{rows[0]["id"]}',
-            'revoked_at': 'is.null',
-        })
-        active_grants = apply_temporary_view_grants(permissions, grants, datetime.now(timezone.utc))
-    # Owner cannot be locked out by an override; enforce this server-side.
-    if membership['role'] == 'owner':
-        permissions = default_permissions('owner')
+    permissions, active_grants = await resolve_effective_permissions(
+        str(business_id), user, membership, rows[0]['id'],
+    )
     return {
         'business_id': str(business_id),
         'user_id': user['user_id'],
@@ -164,4 +147,99 @@ async def my_permissions(
         'permissions': permissions,
         'temporary_grants': active_grants,
         'temporary_access_scope': 'view_only',
+        'temporary_access_enabled': get_settings().temporary_access_enabled,
     }
+
+
+async def resolve_effective_permissions(
+    business_id: str,
+    user: dict,
+    membership: dict,
+    membership_id: str,
+) -> tuple[dict, list[dict]]:
+    overrides = await query_rows('business_member_permissions', user['access_token'], {
+        'select': 'module_key,can_view,can_create,can_edit,can_delete,can_approve',
+        'business_id': f'eq.{business_id}',
+        'membership_id': f'eq.{membership_id}',
+    })
+    permissions = default_permissions(membership['role'])
+    explicitly_denied: set[str] = set()
+    for override in overrides:
+        module = override.get('module_key')
+        if module in permissions:
+            permissions[module] = {
+                f'can_{action}': override.get(f'can_{action}') is True
+                for action in ACTIONS
+            }
+            if override.get('can_view') is False:
+                explicitly_denied.add(module)
+
+    active_grants: list[dict] = []
+    # Disabled by default: do not query a schema that has not been installed.
+    if get_settings().temporary_access_enabled:
+        grants = await query_rows('business_temporary_access', user['access_token'], {
+            'select': 'id,grant_kind,temporary_role,module_key,starts_at,expires_at,revoked_at',
+            'business_id': f'eq.{business_id}',
+            'membership_id': f'eq.{membership_id}',
+            'revoked_at': 'is.null',
+        })
+        active_grants = apply_temporary_view_grants(
+            permissions, grants, datetime.now(timezone.utc), explicitly_denied,
+        )
+    # Owner cannot be locked out by a permission override or temporary grant.
+    if membership['role'] == 'owner':
+        permissions = default_permissions('owner')
+    return permissions, active_grants
+
+
+async def require_module_view(
+    business_id: UUID,
+    user: dict,
+    business: dict,
+    module_key: str,
+) -> dict:
+    """Enforce a module view grant before an API resource query is made."""
+    membership = require_business_role(str(business_id), set(ROLE_DEFAULTS), business)
+    rows = await query_rows('business_memberships', user['access_token'], {
+        'select': 'id',
+        'business_id': f'eq.{business_id}',
+        'user_id': f'eq.{user["user_id"]}',
+        'is_active': 'eq.true',
+        'limit': '1',
+    })
+    if len(rows) != 1 or not rows[0].get('id'):
+        raise HTTPException(status_code=403, detail='Active membership not found')
+    permissions, _ = await resolve_effective_permissions(
+        str(business_id), user, membership, rows[0]['id'],
+    )
+    if module_key not in permissions or permissions[module_key]['can_view'] is not True:
+        raise HTTPException(status_code=403, detail='Insufficient module permissions')
+    return membership
+
+
+async def require_module_action(
+    business_id: UUID,
+    user: dict,
+    business: dict,
+    module_key: str,
+    action: str,
+) -> dict:
+    """Enforce an effective action permission before a resource mutation."""
+    if action not in ACTIONS or action == 'view':
+        raise HTTPException(status_code=400, detail='Invalid module action')
+    membership = require_business_role(str(business_id), set(ROLE_DEFAULTS), business)
+    rows = await query_rows('business_memberships', user['access_token'], {
+        'select': 'id',
+        'business_id': f'eq.{business_id}',
+        'user_id': f'eq.{user["user_id"]}',
+        'is_active': 'eq.true',
+        'limit': '1',
+    })
+    if len(rows) != 1 or not rows[0].get('id'):
+        raise HTTPException(status_code=403, detail='Active membership not found')
+    permissions, _ = await resolve_effective_permissions(
+        str(business_id), user, membership, rows[0]['id'],
+    )
+    if module_key not in permissions or permissions[module_key][f'can_{action}'] is not True:
+        raise HTTPException(status_code=403, detail='Insufficient module permissions')
+    return membership
