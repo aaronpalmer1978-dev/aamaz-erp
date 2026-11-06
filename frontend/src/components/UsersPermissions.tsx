@@ -1,0 +1,204 @@
+import { useCallback, useEffect, useState } from 'react'
+import { AlertCircle, CheckCircle2, RefreshCw, Shield, UserPlus, Users } from 'lucide-react'
+import type { BusinessContext } from './AuthGate'
+import { supabase } from '../lib/supabase'
+import './UsersPermissions.css'
+
+type Role = 'owner' | 'admin' | 'manager' | 'staff' | 'accountant' | 'read_only'
+type AssignableRole = Exclude<Role, 'owner'>
+type PermissionFlags = { can_view: boolean; can_create: boolean; can_edit: boolean; can_delete: boolean; can_approve: boolean }
+type ModuleKey = 'dashboard' | 'sales_markets' | 'production' | 'inventory_products' | 'finance_accounting' | 'business_intelligence' | 'administration' | 'roster'
+type Membership = { id: string; business_id: string; user_id: string; role: Role; is_active: boolean; created_at?: string; updated_at?: string }
+type PermissionsResponse = { role: Role; permissions: Record<ModuleKey, PermissionFlags> }
+type UsersResponse = { users: Membership[] }
+type InvitationResponse = { invitation_id: string; status: string }
+
+const BASE = 'http://127.0.0.1:8000'
+const roles: AssignableRole[] = ['admin', 'manager', 'staff', 'accountant', 'read_only']
+const modules: { key: ModuleKey; label: string }[] = [
+  { key: 'dashboard', label: 'Dashboard' },
+  { key: 'sales_markets', label: 'Sales & Markets' },
+  { key: 'production', label: 'Production' },
+  { key: 'inventory_products', label: 'Inventory & Products' },
+  { key: 'finance_accounting', label: 'Finance & Accounting' },
+  { key: 'business_intelligence', label: 'Business Intelligence' },
+  { key: 'administration', label: 'Administration' },
+  { key: 'roster', label: 'Roster' },
+]
+const emptyFlags = (): PermissionFlags => ({ can_view: false, can_create: false, can_edit: false, can_delete: false, can_approve: false })
+
+async function api<T>(path: string, method = 'GET', body?: unknown): Promise<T> {
+  const { data, error } = await supabase.auth.getSession()
+  if (error || !data.session) throw new Error('Your session has expired. Please sign in again.')
+  const response = await fetch(`${BASE}${path}`, {
+    method,
+    headers: {
+      Authorization: `Bearer ${data.session.access_token}`,
+      ...(body === undefined ? {} : { 'Content-Type': 'application/json' }),
+    },
+    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+  })
+  if (!response.ok) {
+    let message = `Request failed (HTTP ${response.status})`
+    try {
+      const result: { detail?: string | { msg?: string }[] } = await response.json()
+      if (typeof result.detail === 'string') message = result.detail
+      else if (Array.isArray(result.detail)) message = result.detail.map(d => d.msg ?? 'Invalid input').join('; ')
+    } catch { /* use status message */ }
+    throw new Error(message)
+  }
+  return await response.json() as T
+}
+
+export default function UsersPermissions({ business }: { business: BusinessContext }) {
+  const [members, setMembers] = useState<Membership[]>([])
+  const [mine, setMine] = useState<PermissionsResponse | null>(null)
+  const [loading, setLoading] = useState(true)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const [success, setSuccess] = useState('')
+  const [email, setEmail] = useState('')
+  const [inviteRole, setInviteRole] = useState<AssignableRole>('staff')
+  const [createdInvitation, setCreatedInvitation] = useState<InvitationResponse | null>(null)
+  const [revokeId, setRevokeId] = useState('')
+  const [selectedId, setSelectedId] = useState('')
+  const [selectedModule, setSelectedModule] = useState<ModuleKey>('dashboard')
+  const [viewAllowed, setViewAllowed] = useState(true)
+  const [roleChoice, setRoleChoice] = useState<AssignableRole>('staff')
+  const owner = mine?.role === 'owner' && business.role === 'owner'
+  const selected = members.find(m => m.id === selectedId)
+  const manageable = owner && !!selected && selected.role !== 'owner'
+  const root = `/api/business/${business.id}`
+
+  const reload = useCallback(async () => {
+    setLoading(true)
+    setError('')
+    try {
+      const permissions = await api<PermissionsResponse>(`${root}/permissions/me`)
+      setMine(permissions)
+      if (permissions.role === 'owner' || permissions.role === 'admin') {
+        const result = await api<UsersResponse>(`${root}/users`)
+        setMembers(result.users)
+      } else {
+        setMembers([])
+      }
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : 'Unable to load users')
+    } finally {
+      setLoading(false)
+    }
+  }, [root])
+
+  useEffect(() => { void reload() }, [reload])
+  useEffect(() => {
+    if (!selected) return
+    if (selected.role !== 'owner') setRoleChoice(selected.role)
+  }, [selected?.id, selected?.role])
+
+  async function run(action: () => Promise<void>, message: string) {
+    setBusy(true)
+    setError('')
+    setSuccess('')
+    try {
+      await action()
+      setSuccess(message)
+      await reload()
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : 'Operation failed')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  function invite(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (!owner) return
+    void run(async () => {
+      const result = await api<InvitationResponse>(`${root}/invitations`, 'POST', { email: email.trim(), role: inviteRole })
+      setCreatedInvitation(result)
+      setEmail('')
+    }, 'Pending invitation record created. No email has been sent.')
+  }
+
+  function revoke(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (!owner || !window.confirm('Revoke this pending invitation?')) return
+    void run(async () => {
+      await api(`${root}/invitations/${revokeId.trim()}/revoke`, 'POST')
+      setRevokeId('')
+      setCreatedInvitation(null)
+    }, 'Invitation revoked.')
+  }
+
+  function changeRole() {
+    if (!manageable || !window.confirm(`Change this user's role to ${roleChoice}?`)) return
+    void run(() => api(`${root}/users/${selectedId}/role`, 'PATCH', { role: roleChoice }).then(() => {}), 'User role updated.')
+  }
+
+  function changeActive() {
+    if (!manageable || !selected || !window.confirm(`${selected.is_active ? 'Suspend' : 'Reactivate'} this membership?`)) return
+    void run(() => api(`${root}/users/${selectedId}/active`, 'PATCH', { is_active: !selected.is_active }).then(() => {}), 'Membership status updated.')
+  }
+
+  function saveViewPermission() {
+    if (!manageable || !window.confirm(`Set ${selectedModule} view access to ${viewAllowed ? 'allowed' : 'denied'}?`)) return
+    const permissions = { ...emptyFlags(), can_view: viewAllowed }
+    void run(() => api(`${root}/users/${selectedId}/permissions`, 'PATCH', { module_key: selectedModule, permissions }).then(() => {}), 'Module view permission updated.')
+  }
+
+  return (
+    <div className="up-root">
+      <div className="up-heading">
+        <div><h2><Shield size={22} /> Users & Permissions</h2><p>Manage access to {business.name}. Only the Owner can change accounts or permissions.</p></div>
+        <button type="button" className="up-button up-secondary" onClick={() => void reload()} disabled={busy || loading}><RefreshCw size={16} /> Reload</button>
+      </div>
+      {error && <div className="up-notice up-error" role="alert"><AlertCircle size={18} /> {error}</div>}
+      {success && <div className="up-notice up-success" role="status"><CheckCircle2 size={18} /> {success}</div>}
+      {loading ? <p>Loading business access...</p> : (
+        <>
+          <div className="up-summary"><span>Signed-in role: <strong>{mine?.role ?? 'Unknown'}</strong></span><span>Business memberships: <strong>{members.length}</strong></span></div>
+          {mine?.role !== 'owner' && mine?.role !== 'admin' && <div className="up-notice">You do not have permission to view the user list.</div>}
+          {(mine?.role === 'owner' || mine?.role === 'admin') && <section className="up-panel">
+            <h3><Users size={18} /> Business users</h3>
+            <p className="up-muted">Membership IDs are displayed until user profile and invitation onboarding are implemented.</p>
+            <div className="up-table-wrap"><table className="up-table"><thead><tr><th>Membership ID</th><th>Role</th><th>Status</th><th>Manage</th></tr></thead><tbody>
+              {members.map(member => <tr key={member.id}><td className="up-mono">{member.id}</td><td>{member.role}</td><td>{member.is_active ? 'Active' : 'Suspended'}</td><td><button className="up-button up-secondary" type="button" onClick={() => setSelectedId(member.id)} disabled={!owner || member.role === 'owner'}>{member.role === 'owner' ? 'Protected' : 'Select'}</button></td></tr>)}
+              {members.length === 0 && <tr><td colSpan={4}>No memberships found.</td></tr>}
+            </tbody></table></div>
+          </section>}
+          {owner && <div className="up-grid">
+            <section className="up-panel">
+              <h3><UserPlus size={18} /> Create pending invitation</h3>
+              <p className="up-muted">This stores an invitation record only. It does not email the person or create a login.</p>
+              <form className="up-form" onSubmit={invite}>
+                <label>Email address<input type="email" required maxLength={254} value={email} onChange={event => setEmail(event.target.value)} placeholder="person@example.com" /></label>
+                <label>Initial role<select value={inviteRole} onChange={event => setInviteRole(event.target.value as AssignableRole)}>{roles.map(role => <option key={role} value={role}>{role}</option>)}</select></label>
+                <button className="up-button up-primary" disabled={busy} type="submit">Create pending invitation</button>
+              </form>
+              {createdInvitation && <div className="up-invitation"><strong>Last created invitation:</strong><code>{createdInvitation.invitation_id}</code><span>Status: {createdInvitation.status}</span><button className="up-button up-secondary" type="button" onClick={() => setRevokeId(createdInvitation.invitation_id)}>Use ID to revoke</button></div>}
+            </section>
+            <section className="up-panel">
+              <h3>Revoke pending invitation</h3>
+              <p className="up-muted">Invitation listing is not available in the current backend. Enter an invitation ID returned when it was created.</p>
+              <form className="up-form" onSubmit={revoke}>
+                <label>Invitation ID<input required type="text" value={revokeId} onChange={event => setRevokeId(event.target.value)} placeholder="Invitation UUID" pattern="[0-9a-fA-F-]{36}" /></label>
+                <button className="up-button up-danger" disabled={busy} type="submit">Revoke invitation</button>
+              </form>
+            </section>
+          </div>}
+          {owner && <section className="up-panel">
+            <h3>Manage selected membership</h3>
+            {!selected ? <p className="up-muted">Select a non-Owner membership from the table above.</p> : selected.role === 'owner' ? <p>Owner membership is protected and cannot be modified.</p> : <>
+              <p className="up-mono">{selected.id}</p>
+              <div className="up-controls"><label>Role<select value={roleChoice} onChange={event => setRoleChoice(event.target.value as AssignableRole)}>{roles.map(role => <option key={role} value={role}>{role}</option>)}</select></label><button type="button" className="up-button up-primary" disabled={busy} onClick={changeRole}>Save role</button><button type="button" className="up-button up-secondary" disabled={busy} onClick={changeActive}>{selected.is_active ? 'Suspend membership' : 'Reactivate membership'}</button></div>
+              <div className="up-divider" />
+              <h4>Module view access</h4><p className="up-muted">Write and approval permissions remain disabled by the backend until enforcement is implemented across ERP modules.</p>
+              <div className="up-controls"><label>Module<select value={selectedModule} onChange={event => setSelectedModule(event.target.value as ModuleKey)}>{modules.map(module => <option key={module.key} value={module.key}>{module.label}</option>)}</select></label><label className="up-checkbox"><input type="checkbox" checked={viewAllowed} onChange={event => setViewAllowed(event.target.checked)} /> Allow viewing</label><button type="button" className="up-button up-primary" disabled={busy} onClick={saveViewPermission}>Save view permission</button></div>
+            </>}
+          </section>}
+          <div className="up-notice">Security note: these controls use the authenticated backend. Actual access to each ERP module must be enforced by its API; a visible permission setting alone does not grant or deny backend access.</div>
+        </>
+      )}
+    </div>
+  )
+}
