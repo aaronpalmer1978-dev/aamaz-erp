@@ -11,6 +11,7 @@ type ModuleKey = 'dashboard' | 'sales_markets' | 'production' | 'inventory_produ
 type Membership = { id: string; business_id: string; user_id: string; role: Role; is_active: boolean; created_at?: string; updated_at?: string }
 type PermissionsResponse = { role: Role; permissions: Record<ModuleKey, PermissionFlags> }
 type UsersResponse = { users: Membership[] }
+type CurrentBusinessResponse = { memberships: { business_id: string; role: Role; is_active: boolean }[] }
 type InvitationResponse = { invitation_id: string; status: string }
 type Invitation = { id: string; email: string; proposed_role: AssignableRole; status: 'pending' | 'accepted' | 'revoked' | 'expired'; created_at: string; expires_at: string; accepted_at: string | null }
 type InvitationsResponse = { invitations: Invitation[]; limit: number }
@@ -54,6 +55,7 @@ async function api<T>(path: string, method = 'GET', body?: unknown): Promise<T> 
 
 export default function UsersPermissions({ business }: { business: BusinessContext }) {
   const [members, setMembers] = useState<Membership[]>([])
+  const [membershipCount, setMembershipCount] = useState<number | null>(null)
   const [mine, setMine] = useState<PermissionsResponse | null>(null)
   const [loading, setLoading] = useState(true)
   const [busy, setBusy] = useState(false)
@@ -68,6 +70,10 @@ export default function UsersPermissions({ business }: { business: BusinessConte
   const [viewAllowed, setViewAllowed] = useState(true)
   const [roleChoice, setRoleChoice] = useState<AssignableRole>('staff')
   const owner = mine?.role === 'owner' && business.role === 'owner'
+  const canViewUserList = mine?.role === 'owner' || mine?.role === 'admin'
+  const displayedMembershipCount = canViewUserList
+    ? members.filter(member => member.is_active).length
+    : membershipCount
   const selected = members.find(m => m.id === selectedId)
   const manageable = owner && !!selected && selected.role !== 'owner'
   const root = `/api/business/${business.id}`
@@ -76,8 +82,12 @@ export default function UsersPermissions({ business }: { business: BusinessConte
     setLoading(true)
     setError('')
     try {
-      const permissions = await api<PermissionsResponse>(`${root}/permissions/me`)
+      const [permissions, currentBusiness] = await Promise.all([
+        api<PermissionsResponse>(`${root}/permissions/me`),
+        api<CurrentBusinessResponse>('/api/business/current'),
+      ])
       setMine(permissions)
+      setMembershipCount(currentBusiness.memberships.filter(m => m.business_id === business.id && m.is_active).length)
       if (permissions.role === 'owner' || permissions.role === 'admin') {
         const result = await api<UsersResponse>(`${root}/users`)
         setMembers(result.users)
@@ -92,11 +102,12 @@ export default function UsersPermissions({ business }: { business: BusinessConte
         setInvitations([])
       }
     } catch (caught) {
+      setMembershipCount(null)
       setError(caught instanceof Error ? caught.message : 'Unable to load users')
     } finally {
       setLoading(false)
     }
-  }, [root])
+  }, [root, business.id])
 
   useEffect(() => { void reload() }, [reload])
   useEffect(() => {
@@ -164,7 +175,7 @@ export default function UsersPermissions({ business }: { business: BusinessConte
       {success && <div className="up-notice up-success" role="status"><CheckCircle2 size={18} /> {success}</div>}
       {loading ? <p>Loading business access...</p> : (
         <>
-          <div className="up-summary"><span>Signed-in role: <strong>{mine?.role ?? 'Unknown'}</strong></span><span>Business memberships: <strong>{members.length}</strong></span></div>
+          <div className="up-summary"><span>Signed-in role: <strong>{mine?.role ?? 'Unknown'}</strong></span><span>{canViewUserList ? 'Active business memberships' : 'Your active business memberships'}: <strong>{displayedMembershipCount ?? 'Unavailable'}</strong></span></div>
           {mine?.role !== 'owner' && mine?.role !== 'admin' && <div className="up-notice">You do not have permission to view the user list.</div>}
           {(mine?.role === 'owner' || mine?.role === 'admin') && <section className="up-panel">
             <h3><Users size={18} /> Business users</h3>
