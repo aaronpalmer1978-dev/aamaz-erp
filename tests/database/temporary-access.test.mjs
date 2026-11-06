@@ -59,6 +59,7 @@ async function asService(sql, params = []) {
 
 const businessA = '10000000-0000-0000-0000-000000000001';
 const businessB = '10000000-0000-0000-0000-000000000002';
+const businessC = '10000000-0000-0000-0000-000000000003';
 const ownerA = '20000000-0000-0000-0000-000000000001';
 const ownerB = '20000000-0000-0000-0000-000000000002';
 const adminA = '20000000-0000-0000-0000-000000000003';
@@ -67,6 +68,7 @@ const inactiveBusinessViewer = '20000000-0000-0000-0000-000000000005';
 const inactiveMember = '20000000-0000-0000-0000-000000000006';
 const staffA = '20000000-0000-0000-0000-000000000007';
 const accountantA = '20000000-0000-0000-0000-000000000008';
+const ownerC = '20000000-0000-0000-0000-000000000009';
 const ownerMembershipA = '30000000-0000-0000-0000-000000000001';
 const ownerMembershipB = '30000000-0000-0000-0000-000000000002';
 const adminMembershipA = '30000000-0000-0000-0000-000000000003';
@@ -75,6 +77,7 @@ const inactiveBusinessMembership = '30000000-0000-0000-0000-000000000005';
 const inactiveMemberMembership = '30000000-0000-0000-0000-000000000006';
 const staffMembershipA = '30000000-0000-0000-0000-000000000007';
 const accountantMembershipA = '30000000-0000-0000-0000-000000000008';
+const ownerMembershipC = '30000000-0000-0000-0000-000000000009';
 
 function grantPayload(membershipId, overrides = {}) {
   return {
@@ -322,6 +325,105 @@ try {
   const supplierRollback = await db.query(
     "SELECT count(*)::int AS n FROM public.business_suppliers WHERE supplier_name='Synthetic Rollback Supplier'");
   check('failed supplier audit leaves no supplier row', supplierRollback.rows[0].n === 0);
+
+  await db.exec(`
+    INSERT INTO auth.users(id,email,email_confirmed_at) VALUES ('${ownerC}','owner-c@test.invalid',now());
+    INSERT INTO public.businesses(id,legal_name,is_active) VALUES ('${businessC}','Synthetic Other Active Business',true);
+    INSERT INTO public.business_memberships(id,business_id,user_id,role,is_active)
+      VALUES ('${ownerMembershipC}','${businessC}','${ownerC}','owner',true);
+  `);
+  const customerCreate = await asUser('authenticated', ownerA,
+    "INSERT INTO public.business_customers(business_id,source_customer_id,legacy_customer_id,customer_type,customer_name,business_name,email,phone,address_line_1,address_line_2,suburb,state,postcode,country) VALUES ('" +
+    businessA + "','CUS-TEST-001','LEG-CUS-001','Business','Synthetic Customer Name','Synthetic Test Company','customer@example.invalid','000-555-0134','1 Synthetic Road','Unit 2','Testville','WA','6000','Australia') RETURNING id,customer_type");
+  const customerId = customerCreate.rows[0].id;
+  const customerAudit = await db.query(
+    "SELECT actor_user_id,action,details::text AS details FROM public.business_audit_events WHERE entity_id=$1",
+    [customerId]);
+  check('active owner creates a tenant-scoped customer with transactional audit',
+    customerCreate.rows.length === 1 && customerCreate.rows[0].customer_type === 'Business'
+    && customerAudit.rows.length === 1
+    && customerAudit.rows[0].actor_user_id === ownerA
+    && customerAudit.rows[0].action === 'customer_created');
+  check('customer audit records changed fields but redacts every contact and address value',
+    customerAudit.rows[0].details.includes('customer_name')
+    && !customerAudit.rows[0].details.includes('Synthetic Customer Name')
+    && !customerAudit.rows[0].details.includes('Synthetic Test Company')
+    && !customerAudit.rows[0].details.includes('customer@example.invalid')
+    && !customerAudit.rows[0].details.includes('000-555-0134')
+    && !customerAudit.rows[0].details.includes('1 Synthetic Road')
+    && !customerAudit.rows[0].details.includes('Testville'));
+  const ownerCustomers = await asUser('authenticated', ownerA,
+    `SELECT id FROM public.business_customers WHERE business_id='${businessA}'`);
+  const staffCustomers = await asUser('authenticated', staffA,
+    `SELECT id FROM public.business_customers WHERE business_id='${businessA}'`);
+  const adminCustomers = await asUser('authenticated', adminA,
+    `SELECT id FROM public.business_customers WHERE business_id='${businessA}'`);
+  const otherBusinessCustomers = await asUser('authenticated', inactiveBusinessViewer,
+    `SELECT id FROM public.business_customers WHERE business_id='${businessA}'`);
+  check('customer contact rows are visible only to an active owner in that business',
+    ownerCustomers.rows.length === 1 && staffCustomers.rows.length === 0
+    && adminCustomers.rows.length === 0 && otherBusinessCustomers.rows.length === 0);
+  const sameSourceOtherBusiness = await asUser('authenticated', ownerC,
+    "INSERT INTO public.business_customers(business_id,source_customer_id,customer_type,customer_name) VALUES ('" +
+    businessC + "','CUS-TEST-001','Business','Other Synthetic Customer') RETURNING id");
+  const ownerACannotSeeOtherBusiness = await asUser('authenticated', ownerA,
+    `SELECT id FROM public.business_customers WHERE business_id='${businessC}'`);
+  const ownerCSeesOwnBusiness = await asUser('authenticated', ownerC,
+    `SELECT id FROM public.business_customers WHERE business_id='${businessC}'`);
+  check('duplicate source IDs remain legal across businesses while tenant RLS isolates rows',
+    sameSourceOtherBusiness.rows.length === 1 && ownerACannotSeeOtherBusiness.rows.length === 0
+    && ownerCSeesOwnBusiness.rows.length === 1);
+  await expectUserError('non-owner cannot create a customer through direct database access', 'authenticated', staffA,
+    "INSERT INTO public.business_customers(business_id,customer_type,customer_name) VALUES ('" +
+    businessA + "','Individual','Denied Synthetic Customer')", '42501');
+  await expectError('duplicate source customer ID is rejected within a business',
+    "INSERT INTO public.business_customers(business_id,source_customer_id,customer_type,customer_name) VALUES ('" +
+    businessA + "','cus-test-001','Business','Duplicate Synthetic Customer')", '23505');
+  await expectError('duplicate legacy customer ID is rejected within a business',
+    "INSERT INTO public.business_customers(business_id,legacy_customer_id,customer_type,customer_name) VALUES ('" +
+    businessA + "','LEG-CUS-001','Business','Duplicate Synthetic Customer')", '23505');
+  await expectError('customer type is restricted to the observed source values',
+    "INSERT INTO public.business_customers(business_id,customer_type,customer_name) VALUES ('" +
+    businessA + "','Consumer','Invalid Synthetic Customer')", '23514');
+  await expectUserError('customer identity and tenant cannot be changed', 'authenticated', ownerA,
+    "UPDATE public.business_customers SET business_id='" + businessB + "' WHERE id='" + customerId + "'", '42501');
+  await expectUserError('customer creation timestamp cannot be rewritten', 'authenticated', ownerA,
+    "UPDATE public.business_customers SET created_at=now() WHERE id='" + customerId + "'", '42501');
+  await asUser('authenticated', ownerA,
+    "UPDATE public.business_customers SET customer_name='Updated Synthetic Customer' WHERE id='" + customerId + "'");
+  await asUser('authenticated', ownerA,
+    "UPDATE public.business_customers SET is_active=false WHERE id='" + customerId + "'");
+  await asUser('authenticated', ownerA,
+    "UPDATE public.business_customers SET is_active=true WHERE id='" + customerId + "'");
+  const customerHistory = await db.query(
+    "SELECT action FROM public.business_audit_events WHERE entity_id=$1 ORDER BY id",
+    [customerId]);
+  check('customer edits, deactivation and reactivation create ordered audit events',
+    customerHistory.rows.map(row => row.action).join(',') === 'customer_created,customer_updated,customer_deactivated,customer_reactivated');
+  await expectUserError('authenticated owner cannot hard-delete customers', 'authenticated', ownerA,
+    "DELETE FROM public.business_customers WHERE id='" + customerId + "'", '42501');
+  const excludedCustomerColumns = await db.query(`
+    SELECT count(*)::int AS n FROM pg_attribute
+    WHERE attrelid='public.business_customers'::regclass
+      AND attname IN ('trusted_customer','notes','credit_limit','gst_rate') AND NOT attisdropped
+  `);
+  check('customer table omits unapproved trust, notes and financial fields', excludedCustomerColumns.rows[0].n === 0);
+  await db.exec(`CREATE FUNCTION public.reject_customer_audit()
+    RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN
+      IF NEW.entity_type = 'customer' THEN
+        RAISE EXCEPTION 'synthetic customer audit failure' USING ERRCODE='23514';
+      END IF;
+      RETURN NEW;
+    END; $$;
+    CREATE TRIGGER reject_customer_audit BEFORE INSERT ON public.business_audit_events
+      FOR EACH ROW EXECUTE FUNCTION public.reject_customer_audit();`);
+  await expectError('customer audit failure aborts the customer transaction',
+    "INSERT INTO public.business_customers(business_id,customer_type,customer_name) VALUES ('" +
+    businessA + "','Individual','Synthetic Rollback Customer')", '23514');
+  await db.exec('DROP TRIGGER reject_customer_audit ON public.business_audit_events; DROP FUNCTION public.reject_customer_audit();');
+  const customerRollback = await db.query(
+    "SELECT count(*)::int AS n FROM public.business_customers WHERE customer_name='Synthetic Rollback Customer'");
+  check('failed customer audit leaves no customer row', customerRollback.rows[0].n === 0);
 
   const initialGrant = grantPayload(viewerMembershipA);
   const granted = await asService(`SELECT public.aamaz_manage_temporary_access(

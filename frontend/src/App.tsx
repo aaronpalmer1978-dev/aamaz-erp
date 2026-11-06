@@ -9,12 +9,13 @@ import AuthGate, { type BusinessContext } from './components/AuthGate'
 import BusinessSettings from './components/BusinessSettings'
 import ProductCatalog from './components/ProductCatalog'
 import SupplierDirectory from './components/SupplierDirectory'
+import CustomerDirectory from './components/CustomerDirectory'
 import UsersPermissions from './components/UsersPermissions'
 import './App.css'
 
 const sections = [
   { name: 'Dashboard', icon: LayoutDashboard, items: ['Business Overview', 'Operations Overview'] },
-  { name: 'Sales & Markets', icon: ShoppingCart, items: ['Customer Orders', 'Market POS', 'Invoices & Payments', 'Market Reconciliation'] },
+  { name: 'Sales & Markets', icon: ShoppingCart, items: ['Customers', 'Customer Orders', 'Market POS', 'Invoices & Payments', 'Market Reconciliation'] },
   { name: 'Production', icon: Factory, items: ['Print Queue', 'Production Schedule', 'Printer Management', 'Maintenance'] },
   { name: 'Inventory & Products', icon: Package, items: ['Products & SKUs', 'Components & BOMs', 'Stock Control', 'Product Costing'] },
   { name: 'Finance & Accounting', icon: CircleDollarSign, items: ['Suppliers', 'Expenses & Purchases', 'Bank Reconciliation', 'General Ledger', 'GST & BAS', 'Financial Reports'] },
@@ -79,7 +80,7 @@ function Dashboard({ business, logout }: DashboardProps) {
           {sections.map(section => {
             const Icon = section.icon
             const isExpanded = expanded === section.name
-            const items = section.items.filter(item => item !== 'Suppliers' || business.role === 'owner')
+            const items = section.items.filter(item => !['Suppliers', 'Customers'].includes(item) || business.role === 'owner')
             return (
               <div className="nav-section" key={section.name}>
                 <button className={`nav-heading ${isExpanded ? 'selected' : ''}`} onClick={() => setExpanded(isExpanded ? '' : section.name)} aria-expanded={isExpanded}>
@@ -125,6 +126,8 @@ function Dashboard({ business, logout }: DashboardProps) {
             <ProductCatalog key={business.id} business={business} />
           ) : page === 'Suppliers' ? (
             <SupplierDirectory key={business.id} business={business} />
+          ) : page === 'Customers' ? (
+            <CustomerDirectory key={business.id} business={business} />
           ) : (
             <div className="placeholder-panel"><div className="placeholder-icon"><Package size={30} /></div><h2>{page}</h2><p>This module is planned for a future development milestone. No live business data is connected.</p><span className="planned-label">Not yet implemented</span></div>
           )}

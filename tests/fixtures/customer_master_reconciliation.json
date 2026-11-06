@@ -1,0 +1,32 @@
+{
+  "synthetic_source_row": {
+    "Customer ID": "CUS-TEST-001",
+    "Legacy Customer ID": "LEG-CUS-001",
+    "Customer Type": "Business",
+    "Customer Name": "Synthetic Customer",
+    "Business Name": "Synthetic Test Company",
+    "Email": "customer@example.invalid",
+    "Phone": "000-555-0134",
+    "Address Line 1": "1 Synthetic Road",
+    "Address Line 2": "Unit 2",
+    "Suburb": "Testville",
+    "State": "WA",
+    "Postcode": "6000",
+    "Country": "Australia"
+  },
+  "expected_api_payload": {
+    "source_customer_id": "CUS-TEST-001",
+    "legacy_customer_id": "LEG-CUS-001",
+    "customer_type": "Business",
+    "customer_name": "Synthetic Customer",
+    "business_name": "Synthetic Test Company",
+    "email": "customer@example.invalid",
+    "phone": "000-555-0134",
+    "address_line_1": "1 Synthetic Road",
+    "address_line_2": "Unit 2",
+    "suburb": "Testville",
+    "state": "WA",
+    "postcode": "6000",
+    "country": "Australia"
+  }
+}
