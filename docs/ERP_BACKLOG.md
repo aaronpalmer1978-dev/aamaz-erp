@@ -2,7 +2,17 @@
 
 Updated 7 November 2026 (Australia/Perth). Completed means implemented and validated on a feature branch, not merged, deployed, or applied to a shared database.
 
-## Active milestone
+## Current development milestone
+
+### P9a — Business audit history
+
+**Status:** In progress on `codex/business-audit-log`, following customer directory PR #8. This read-only slice will expose existing product, supplier and customer change events to business owners, with field names only and no before/after snapshots.
+
+**Acceptance criteria:** Owner-only, business-scoped audit list API and UI; tenant filter and RLS remain enforced; bounded pagination and optional entity-type filter; changed-field names only (never snapshot values); actor UUID/action/entity/time displayed; API tests cover owner authorization, tenant scoping and response redaction; frontend build and lint pass. No schema change or live data.
+
+**Why this is safe to implement now:** The table and transactional triggers already exist in migrations 012–014. This provides a useful operational review surface without creating business events or deciding stock, tax, order or accounting policy.
+
+## Completed prerequisite milestone
 
 ### M1.9 — Temporary view access and database enforcement
 
@@ -50,7 +60,7 @@ Updated 7 November 2026 (Australia/Perth). Completed means implemented and valid
 
 ### P3b — Customer directory foundation
 
-**Status:** Implementation and validation complete on `codex/customer-directory-foundation`; draft PR creation is next. This branch is stacked on supplier directory PR #6. Customer rows were not inspected. The owner-only directory covers identity/contact fields and audit; trusted-customer decisions and freeform notes are excluded.
+**Status:** Implemented and validated in commit `f37a336` on `codex/customer-directory-foundation`. Draft PR #8 is open, stacked on supplier directory PR #6; all six CI jobs passed with no base conflicts. Customer rows were not inspected. The owner-only directory covers identity/contact fields and audit; trusted-customer decisions and freeform notes are excluded.
 
 **Acceptance criteria:** Tenant-scoped customer list/search/detail/create/edit/deactivate/reactivate; owner-only API and UI; unique optional source/legacy customer IDs per business; exact observed customer type values represented without assigning operational meaning; contact/address values excluded from audit snapshots; immutable identity and transactional audit; synthetic header reconciliation fixture; API and disposable database tests for authorization, tenant isolation, duplicate identifiers and rollback; no live imports.
 
@@ -73,6 +83,8 @@ Updated 7 November 2026 (Australia/Perth). Completed means implemented and valid
 **Acceptance criteria:** Create and progress an order, reserve/fulfil items under explicit stock policy, issue an invoice with decimal-safe totals, allocate payments, handle controlled credit/refund corrections, and reconcile source and target synthetic fixtures end to end.
 
 **Dependencies/decisions:** Order status/approval transitions, stock commitment point, invoice numbering, GST inclusive/exclusive and rounding, due terms, deposits, market/cash sales and payment allocation rules.
+
+**Source discovery:** Active Orders spans order identity/type, original-order references and replacement reason; customer and shipping contact/address; product, quantity, unit price, line/order/GST totals; deposits and invoice/payment flags; status/priority/rush/required date; fulfillment, packaging, postage, tracking/dispatch; personalization/customer instructions; and external/market event references. Sampled T2 Line Total had no formula, while Y2 Fulfilment Method showed a dropdown; its validation source and all lifecycle rules remain unverified. Customer/order rows were not copied. Apply privacy/access/retention decisions before storing shipping addresses, customer instructions or personalization data.
 
 ### P5 — Production execution
 
