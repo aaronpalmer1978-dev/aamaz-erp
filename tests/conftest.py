@@ -20,11 +20,12 @@ def offline(monkeypatch):
         supabase_url='https://supabase.invalid',
         supabase_publishable_key='test-public-key',
         supabase_secret_key=None,
+        temporary_access_enabled=False,
     )
     monkeypatch.setattr(auth, 'get_settings', lambda: settings)
     # Modules import this function directly; replace each reference too.
-    import access_management, invitation_onboarding, main, user_profiles, users
-    for module in (access_management, invitation_onboarding, main, user_profiles, users):
+    import access_management, invitation_onboarding, main, temporary_access, user_profiles, users
+    for module in (access_management, invitation_onboarding, main, temporary_access, user_profiles, users):
         monkeypatch.setattr(module, 'get_settings', lambda: settings)
     main.app.dependency_overrides.clear()
     yield

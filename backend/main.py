@@ -12,12 +12,14 @@ from users import router as users_router
 from access_management import router as access_management_router
 from invitation_onboarding import router as invitation_onboarding_router
 from user_profiles import router as user_profiles_router
+from temporary_access import router as temporary_access_router
 
 app = FastAPI(title='AAMAZ ERP API', version='0.1.8.1')
 app.include_router(users_router)
 app.include_router(access_management_router)
 app.include_router(invitation_onboarding_router)
 app.include_router(user_profiles_router)
+app.include_router(temporary_access_router)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=['http://localhost:5173'],

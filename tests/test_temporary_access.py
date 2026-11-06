@@ -1,0 +1,222 @@
+"""Prototype integration checks; SQL/RLS execution is deliberately separate."""
+import asyncio
+from datetime import datetime, timedelta, timezone
+from types import SimpleNamespace
+
+import httpx
+import pytest
+from fastapi import HTTPException
+from pydantic import ValidationError
+
+import auth
+import main
+import temporary_access
+import users
+from test_security import BUSINESS, OTHER, USER, TestClient, set_context
+
+NOW = datetime(2026, 11, 6, 12, tzinfo=timezone.utc)
+
+
+def grant(**changes):
+    row = {'id': OTHER, 'grant_kind': 'permission', 'temporary_role': None,
+           'module_key': 'finance_accounting',
+           'starts_at': (NOW - timedelta(minutes=1)).isoformat(),
+           'expires_at': (NOW + timedelta(hours=1)).isoformat(), 'revoked_at': None}
+    row.update(changes)
+    return row
+
+
+def payload(**changes):
+    data = {'membership_id': OTHER, 'grant_kind': 'permission',
+            'temporary_role': None, 'module_key': 'finance_accounting',
+            'starts_at': NOW.isoformat(),
+            'expires_at': (NOW + timedelta(days=1)).isoformat(), 'reason': 'Audit review'}
+    data.update(changes)
+    return data
+
+
+def enable(monkeypatch, *, secret=None):
+    settings = auth.Settings(_env_file=None, supabase_url='https://supabase.invalid',
+                             supabase_publishable_key='test', supabase_secret_key=secret,
+                             temporary_access_enabled=True)
+    for module in (auth, temporary_access, users):
+        monkeypatch.setattr(module, 'get_settings', lambda: settings)
+
+
+@pytest.mark.parametrize('path,method', [('', 'GET'), ('', 'POST'), (f'/{OTHER}/revoke', 'POST')])
+def test_disabled_routes_fail_closed(path, method):
+    with TestClient(main.app) as client:
+        response = client.request(method, f'/api/business/{BUSINESS}/temporary-access{path}', json=payload())
+    assert response.status_code == 503
+
+
+@pytest.mark.parametrize('role', ['admin', 'manager', 'staff', 'accountant', 'read_only'])
+@pytest.mark.parametrize('path,method', [('', 'GET'), ('', 'POST'), (f'/{OTHER}/revoke', 'POST')])
+def test_management_stays_owner_only(monkeypatch, role, path, method):
+    enable(monkeypatch)
+    set_context(role)
+    with TestClient(main.app) as client:
+        response = client.request(method, f'/api/business/{BUSINESS}/temporary-access{path}', json=payload())
+    assert response.status_code == 403
+
+
+@pytest.mark.parametrize('path,method', [('', 'GET'), ('', 'POST'), (f'/{OTHER}/revoke', 'POST')])
+def test_other_business_owner_cannot_manage(monkeypatch, path, method):
+    enable(monkeypatch)
+    set_context('owner', OTHER)
+    with TestClient(main.app) as client:
+        response = client.request(method, f'/api/business/{BUSINESS}/temporary-access{path}', json=payload())
+    assert response.status_code == 403
+
+
+def test_enabled_route_requires_auth(monkeypatch):
+    enable(monkeypatch)
+    with TestClient(main.app) as client:
+        assert client.get(f'/api/business/{BUSINESS}/temporary-access').status_code == 401
+
+
+def test_default_permissions_do_not_query_missing_table(monkeypatch):
+    set_context('staff')
+    calls = []
+    async def rows(table, *args, **kwargs):
+        calls.append(table)
+        if table == 'business_memberships': return [{'id': OTHER}]
+        if table == 'business_member_permissions': return []
+        raise AssertionError('Temporary table queried while disabled')
+    monkeypatch.setattr(users, 'query_rows', rows)
+    with TestClient(main.app) as client:
+        response = client.get(f'/api/business/{BUSINESS}/permissions/me')
+    assert response.status_code == 200
+    assert response.json()['temporary_grants'] == []
+    assert calls == ['business_memberships', 'business_member_permissions']
+
+
+@pytest.mark.parametrize('changes', [
+    {'expires_at': NOW.isoformat()},
+    {'starts_at': (NOW + timedelta(seconds=1)).isoformat()},
+    {'revoked_at': NOW.isoformat()},
+    {'starts_at': 'invalid'},
+    {'starts_at': '2026-11-06T11:00:00'},
+    {'expires_at': None},
+    {'expires_at': (NOW + timedelta(days=31)).isoformat()},
+    {'module_key': 'unknown'},
+    {'module_key': []},
+    {'grant_kind': 'role', 'temporary_role': 'owner', 'module_key': None},
+    {'grant_kind': 'role', 'temporary_role': [], 'module_key': None},
+])
+def test_invalid_inactive_or_revoked_grants_add_nothing(changes):
+    permissions = users.default_permissions('read_only')
+    before = users.default_permissions('read_only')
+    assert users.apply_temporary_view_grants(permissions, [grant(**changes)], NOW) == []
+    assert permissions == before
+
+
+@pytest.mark.parametrize('row', [grant(starts_at=NOW.isoformat()),
+                                  grant(grant_kind='role', temporary_role='admin', module_key=None)])
+def test_valid_grant_only_adds_views(row):
+    permissions = users.default_permissions('read_only')
+    assert users.apply_temporary_view_grants(permissions, [row], NOW) == [row]
+    assert permissions['finance_accounting']['can_view'] is True
+    for flags in permissions.values():
+        assert all(flags[f'can_{action}'] is False for action in ('create', 'edit', 'delete', 'approve'))
+
+
+def test_expiry_restores_permanent_denial_without_scheduler():
+    row = grant()
+    permissions = users.default_permissions('read_only')
+    users.apply_temporary_view_grants(permissions, [row], NOW)
+    assert permissions['finance_accounting']['can_view'] is True
+    fresh = users.default_permissions('read_only')
+    assert users.apply_temporary_view_grants(fresh, [row], datetime.fromisoformat(row['expires_at'])) == []
+    assert fresh['finance_accounting']['can_view'] is False
+
+
+@pytest.mark.parametrize('changes', [
+    {'reason': '   '},
+    {'starts_at': '2026-11-06T12:00:00'},
+    {'expires_at': NOW.isoformat()},
+    {'expires_at': (NOW + timedelta(days=30, seconds=1)).isoformat()},
+    {'grant_kind': 'role', 'temporary_role': 'owner', 'module_key': None},
+    {'grant_kind': 'role', 'temporary_role': 'admin'},
+    {'module_key': None},
+])
+def test_bad_request_shape_or_window_rejected(changes):
+    with pytest.raises(ValidationError):
+        temporary_access.TemporaryGrant(**payload(**changes))
+
+
+def test_owner_request_passes_verified_actor_and_normalized_payload(monkeypatch):
+    enable(monkeypatch)
+    set_context('owner')
+    captured = {}
+    async def rpc(business_id, actor_id, operation, body):
+        captured.update(actor=actor_id, operation=operation, body=body, business=str(business_id))
+        return {'id': OTHER}
+    monkeypatch.setattr(temporary_access, 'temporary_rpc', rpc)
+    with TestClient(main.app) as client:
+        response = client.request('POST', f'/api/business/{BUSINESS}/temporary-access',
+                                  json=payload(reason='  Audit review  '))
+    assert response.status_code == 201
+    assert captured['actor'] == USER
+    assert captured['business'] == BUSINESS
+    assert captured['operation'] == 'grant'
+    assert captured['body']['reason'] == 'Audit review'
+
+
+def test_missing_secret_never_calls_database(monkeypatch):
+    enable(monkeypatch)
+    set_context('owner')
+    with TestClient(main.app) as client:
+        response = client.request('POST', f'/api/business/{BUSINESS}/temporary-access', json=payload())
+    assert response.status_code == 503
+
+
+@pytest.mark.parametrize('status', [200, 500])
+def test_malformed_rpc_response_is_sanitized(monkeypatch, status):
+    enable(monkeypatch, secret='test-server-key')
+    class FakeClient:
+        def __init__(self, **kwargs): pass
+        async def __aenter__(self): return self
+        async def __aexit__(self, *args): pass
+        async def post(self, *args, **kwargs):
+            return SimpleNamespace(status_code=status, json=lambda: [])
+    monkeypatch.setattr(httpx, 'AsyncClient', FakeClient)
+    with pytest.raises(HTTPException) as exc:
+        asyncio.run(temporary_access.temporary_rpc(BUSINESS, USER, 'grant', {}))
+    assert exc.value.status_code == 503
+
+
+@pytest.mark.parametrize('role', ['read_only', 'owner'])
+def test_enabled_permission_resolution_is_tenant_scoped_and_preserves_role(monkeypatch, role):
+    enable(monkeypatch)
+    set_context(role)
+    monkeypatch.setattr(users, 'datetime', SimpleNamespace(now=lambda zone: NOW,
+                                                         fromisoformat=datetime.fromisoformat))
+    observed = []
+    async def rows(table, token, params, **kwargs):
+        observed.append((table, params))
+        if table == 'business_memberships': return [{'id': OTHER}]
+        if table == 'business_member_permissions':
+            return [{'module_key': 'finance_accounting', 'can_view': False}]
+        if table == 'business_temporary_access': return [grant()]
+        raise AssertionError(table)
+    monkeypatch.setattr(users, 'query_rows', rows)
+    with TestClient(main.app) as client:
+        response = client.get(f'/api/business/{BUSINESS}/permissions/me')
+    assert response.status_code == 200
+    body = response.json()
+    assert body['role'] == role
+    assert body['permissions']['finance_accounting']['can_view'] is True
+    assert body['permissions']['finance_accounting']['can_edit'] is (role == 'owner')
+    params = observed[-1][1]
+    assert params['business_id'] == f'eq.{BUSINESS}'
+    assert params['membership_id'] == f'eq.{OTHER}'
+    assert params['revoked_at'] == 'is.null'
+
+
+def test_temporary_admin_view_does_not_authorize_settings_write(monkeypatch):
+    enable(monkeypatch)
+    set_context('read_only')
+    with TestClient(main.app) as client:
+        response = client.patch(f'/api/business/{BUSINESS}/settings', json={'invoice_prefix': 'TEST'})
+    assert response.status_code == 403
