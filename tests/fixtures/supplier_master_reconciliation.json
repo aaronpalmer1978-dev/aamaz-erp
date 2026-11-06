@@ -1,0 +1,20 @@
+{
+  "synthetic_source_row": {
+    "Supplier ID": "SUP-TEST-001",
+    "Legacy Supplier ID": "LEG-TEST-001",
+    "Supplier Name": "Synthetic Fasteners Ltd",
+    "Website": "https://supplier.example.invalid",
+    "Contact Name": "Synthetic Contact",
+    "Email": "contact@example.invalid",
+    "Phone": "000-555-0100"
+  },
+  "expected_api_payload": {
+    "source_supplier_id": "SUP-TEST-001",
+    "legacy_supplier_id": "LEG-TEST-001",
+    "supplier_name": "Synthetic Fasteners Ltd",
+    "website": "https://supplier.example.invalid",
+    "contact_name": "Synthetic Contact",
+    "email": "contact@example.invalid",
+    "phone": "000-555-0100"
+  }
+}

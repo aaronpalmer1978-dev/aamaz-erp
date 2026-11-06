@@ -248,6 +248,81 @@ try {
   await expectUserError('authenticated users cannot hard-delete products', 'authenticated', ownerA,
     "DELETE FROM public.business_products WHERE id='" + productId + "'", '42501');
 
+  const supplierCreate = await asUser('authenticated', ownerA,
+    "INSERT INTO public.business_suppliers(business_id,source_supplier_id,legacy_supplier_id,supplier_name,website,contact_name,email,phone) VALUES ('" +
+    businessA + "','SUP-TEST-001','LEG-TEST-001','Synthetic Supplier','https://supplier.example.invalid','Synthetic Contact','contact@example.invalid','000-555-0100') RETURNING id,supplier_name");
+  const supplierId = supplierCreate.rows[0].id;
+  const supplierAudit = await db.query(
+    "SELECT actor_user_id,action,details::text AS details FROM public.business_audit_events WHERE entity_id=$1",
+    [supplierId]);
+  check('active owner creates a tenant-scoped supplier with transactional audit',
+    supplierCreate.rows.length === 1 && supplierCreate.rows[0].supplier_name === 'Synthetic Supplier'
+    && supplierAudit.rows.length === 1
+    && supplierAudit.rows[0].actor_user_id === ownerA
+    && supplierAudit.rows[0].action === 'supplier_created');
+  check('supplier audit records contact field names without contact values',
+    supplierAudit.rows[0].details.includes('contact_name')
+    && !supplierAudit.rows[0].details.includes('Synthetic Contact')
+    && !supplierAudit.rows[0].details.includes('contact@example.invalid')
+    && !supplierAudit.rows[0].details.includes('000-555-0100'));
+  const ownerSuppliers = await asUser('authenticated', ownerA,
+    `SELECT id FROM public.business_suppliers WHERE business_id='${businessA}'`);
+  const staffSuppliers = await asUser('authenticated', staffA,
+    `SELECT id FROM public.business_suppliers WHERE business_id='${businessA}'`);
+  const adminSuppliers = await asUser('authenticated', adminA,
+    `SELECT id FROM public.business_suppliers WHERE business_id='${businessA}'`);
+  const otherBusinessSuppliers = await asUser('authenticated', ownerA,
+    `SELECT id FROM public.business_suppliers WHERE business_id='${businessB}'`);
+  check('supplier contact rows are visible only to an active owner in that business',
+    ownerSuppliers.rows.length === 1 && staffSuppliers.rows.length === 0
+    && adminSuppliers.rows.length === 0 && otherBusinessSuppliers.rows.length === 0);
+  await expectUserError('non-owner cannot create a supplier through direct database access', 'authenticated', staffA,
+    "INSERT INTO public.business_suppliers(business_id,supplier_name) VALUES ('" +
+    businessA + "','Denied Synthetic Supplier')", '42501');
+  await expectError('duplicate source supplier ID is rejected within a business',
+    "INSERT INTO public.business_suppliers(business_id,source_supplier_id,supplier_name) VALUES ('" +
+    businessA + "','sup-test-001','Duplicate Synthetic Supplier')", '23505');
+  await expectError('duplicate legacy supplier ID is rejected within a business',
+    "INSERT INTO public.business_suppliers(business_id,legacy_supplier_id,supplier_name) VALUES ('" +
+    businessA + "','LEG-TEST-001','Duplicate Synthetic Supplier')", '23505');
+  await expectUserError('supplier identity and tenant cannot be changed', 'authenticated', ownerA,
+    "UPDATE public.business_suppliers SET id='40000000-0000-0000-0000-000000000002' WHERE id='" +
+    supplierId + "'", '42501');
+  await expectUserError('supplier creation timestamp cannot be rewritten', 'authenticated', ownerA,
+    "UPDATE public.business_suppliers SET created_at=now() WHERE id='" + supplierId + "'", '42501');
+  await asUser('authenticated', ownerA,
+    "UPDATE public.business_suppliers SET supplier_name='Synthetic Supplier Updated' WHERE id='" + supplierId + "'");
+  await asUser('authenticated', ownerA,
+    "UPDATE public.business_suppliers SET is_active=false WHERE id='" + supplierId + "'");
+  const supplierHistory = await db.query(
+    "SELECT action FROM public.business_audit_events WHERE entity_id=$1 ORDER BY id",
+    [supplierId]);
+  check('supplier updates and deactivation create transactional audit events',
+    supplierHistory.rows.map(row => row.action).join(',') === 'supplier_created,supplier_updated,supplier_deactivated');
+  await expectUserError('authenticated owner cannot hard-delete suppliers', 'authenticated', ownerA,
+    "DELETE FROM public.business_suppliers WHERE id='" + supplierId + "'", '42501');
+  const accountNumberColumn = await db.query(`
+    SELECT count(*)::int AS n FROM pg_attribute
+    WHERE attrelid='public.business_suppliers'::regclass AND attname='account_number' AND NOT attisdropped
+  `);
+  check('supplier table does not store supplier account numbers', accountNumberColumn.rows[0].n === 0);
+  await db.exec(`CREATE FUNCTION public.reject_supplier_audit()
+    RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN
+      IF NEW.entity_type = 'supplier' THEN
+        RAISE EXCEPTION 'synthetic supplier audit failure' USING ERRCODE='23514';
+      END IF;
+      RETURN NEW;
+    END; $$;
+    CREATE TRIGGER reject_supplier_audit BEFORE INSERT ON public.business_audit_events
+      FOR EACH ROW EXECUTE FUNCTION public.reject_supplier_audit();`);
+  await expectError('supplier audit failure aborts the supplier transaction',
+    "INSERT INTO public.business_suppliers(business_id,supplier_name) VALUES ('" +
+    businessA + "','Synthetic Rollback Supplier')", '23514');
+  await db.exec('DROP TRIGGER reject_supplier_audit ON public.business_audit_events; DROP FUNCTION public.reject_supplier_audit();');
+  const supplierRollback = await db.query(
+    "SELECT count(*)::int AS n FROM public.business_suppliers WHERE supplier_name='Synthetic Rollback Supplier'");
+  check('failed supplier audit leaves no supplier row', supplierRollback.rows[0].n === 0);
+
   const initialGrant = grantPayload(viewerMembershipA);
   const granted = await asService(`SELECT public.aamaz_manage_temporary_access(
     $1::uuid,$2::uuid,'grant',$3::jsonb

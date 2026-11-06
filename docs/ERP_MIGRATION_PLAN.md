@@ -8,7 +8,7 @@ Status: plan only. No live workbook rows have been exported, transformed, upload
 | --- | --- | --- |
 | Sellable Products Master, Product Configurations, Product Configuration Dimensions/Options/Printer Rules, Configured Component Variants | business_products, product_configuration schemas | Preserve source SKU and legacy ID separately; normalize whitespace/case for matching; do not merge on name alone. Map dimensions/options as child records with stable source keys. |
 | Printable Components Master, Hardware Master, Filament Master, Packaging Master, Product BOM, Product Build Lines, Reusable Builds, Product Templates | components, BOM lines, build templates | Preserve parent/component references and source row IDs. Validate units, quantities, alternate components, yield and cost behavior before import. |
-| Suppliers, Supplier Catalogue, Stock Purchases | suppliers, supplier_items, purchase orders/lines/receipts | Normalize supplier identity; preserve supplier-specific SKU; separate order, receipt, supplier invoice and payment only after lifecycle rules are confirmed. |
+| Suppliers, Supplier Catalogue, Stock Purchases | suppliers, supplier_items, purchase orders/lines/receipts | Match with reviewed Supplier ID and Legacy Supplier ID, not name alone; preserve supplier-specific SKU. Exclude account numbers and payment credentials from trial fixtures and initial migration scope until a separate security design is approved. Separate order, receipt, supplier invoice and payment only after lifecycle rules are confirmed. |
 | Stock Movements Log, Stock Control, Stocktake Sessions/Lines, Market Stock Allocation | inventory movements, locations, stocktakes | Reconstruct balances from movement history only after movement sign, unit, location, adjustment and costing rules are reconciled. Never load both opening balance and full historical movements without a cutover design. |
 | Customer Details, Online Order Intake, Active/Completed Orders, Market Sales/Batches, Order Activity Log, Fulfilments | customers, orders/lines, order events, fulfilments | Match customers using reviewed identifiers; preserve guest/cash-market sales without manufacturing customer identities. Deduplicate orders using source IDs, not dates/amounts alone. |
 | Invoices/Lines/Payments, Credit Notes/Lines, Refunds, Customer Credit Ledger, Payment Reconciliation | invoices, receipts, credits/refunds, allocations | Keep invoice, payment, refund and credit as separate source events. Reconcile document totals and payment allocations; do not post opening balances as both documents and balances. |
@@ -17,10 +17,13 @@ Status: plan only. No live workbook rows have been exported, transformed, upload
 
 The first product-master slice maps only the observed `SKU`, `Legacy SKU`, `Product Name` and `Category` headers. The app stores canonical uppercase SKU plus legacy SKU separately and rejects duplicate canonical SKUs within one business. Live duplicate reconciliation and category validation remain migration-time decisions; no workbook rows or values have been imported.
 
+The supplier-directory foundation maps only observed Supplier ID, Legacy Supplier ID, Supplier Name, Website, Contact Name, Email, Phone and Active? structure. It uses synthetic fixtures and is owner-only. Account numbers, tax, payment and purchasing events are excluded; source duplicate reconciliation remains a reviewed migration task.
+
 ## Cleaning and duplicate handling
 
 1. Create an approved source inventory with workbook ID, tab, row key, extraction timestamp and source version. Keep raw exports outside GitHub and restrict local access.
 2. Work only with sanitized fixtures until the live migration is approved. Remove direct identifiers and values not required to test mappings.
+   - For supplier development, use synthetic names and contact details. Never put workbook supplier contact or account-number values into GitHub, tests, or development fixtures.
 3. Normalize whitespace, Unicode, case-folded comparison keys and date/time zones in a staging layer while preserving original values for review.
 4. Detect duplicate SKUs, supplier/customer names, invoice numbers, order IDs, payments and movement IDs within and across tabs. Do not auto-merge ambiguous matches; produce a review queue with candidate keys and provenance.
 5. Validate required fields, foreign references, allowed status transitions, numeric precision, date ordering and document totals. Do not repair formula errors by silently choosing the displayed value.
