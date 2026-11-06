@@ -12,6 +12,8 @@ type Membership = { id: string; business_id: string; user_id: string; role: Role
 type PermissionsResponse = { role: Role; permissions: Record<ModuleKey, PermissionFlags> }
 type UsersResponse = { users: Membership[] }
 type InvitationResponse = { invitation_id: string; status: string }
+type Invitation = { id: string; email: string; proposed_role: AssignableRole; status: 'pending' | 'accepted' | 'revoked' | 'expired'; created_at: string; expires_at: string; accepted_at: string | null }
+type InvitationsResponse = { invitations: Invitation[]; limit: number }
 
 const BASE = 'http://127.0.0.1:8000'
 const roles: AssignableRole[] = ['admin', 'manager', 'staff', 'accountant', 'read_only']
@@ -59,8 +61,8 @@ export default function UsersPermissions({ business }: { business: BusinessConte
   const [success, setSuccess] = useState('')
   const [email, setEmail] = useState('')
   const [inviteRole, setInviteRole] = useState<AssignableRole>('staff')
+  const [invitations, setInvitations] = useState<Invitation[]>([])
   const [createdInvitation, setCreatedInvitation] = useState<InvitationResponse | null>(null)
-  const [revokeId, setRevokeId] = useState('')
   const [selectedId, setSelectedId] = useState('')
   const [selectedModule, setSelectedModule] = useState<ModuleKey>('dashboard')
   const [viewAllowed, setViewAllowed] = useState(true)
@@ -79,8 +81,15 @@ export default function UsersPermissions({ business }: { business: BusinessConte
       if (permissions.role === 'owner' || permissions.role === 'admin') {
         const result = await api<UsersResponse>(`${root}/users`)
         setMembers(result.users)
+        if (permissions.role === 'owner') {
+          const listed = await api<InvitationsResponse>(`${root}/invitations`)
+          setInvitations(listed.invitations)
+        } else {
+          setInvitations([])
+        }
       } else {
         setMembers([])
+        setInvitations([])
       }
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : 'Unable to load users')
@@ -120,13 +129,12 @@ export default function UsersPermissions({ business }: { business: BusinessConte
     }, 'Pending invitation record created. No email has been sent.')
   }
 
-  function revoke(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    if (!owner || !window.confirm('Revoke this pending invitation?')) return
+  function revoke(invitation: Invitation) {
+    if (!owner || invitation.status !== 'pending' ||
+        !window.confirm(`Revoke the pending invitation for ${invitation.email}?`)) return
     void run(async () => {
-      await api(`${root}/invitations/${revokeId.trim()}/revoke`, 'POST')
-      setRevokeId('')
-      setCreatedInvitation(null)
+      await api(`${root}/invitations/${invitation.id}/revoke`, 'POST')
+      if (createdInvitation?.invitation_id === invitation.id) setCreatedInvitation(null)
     }, 'Invitation revoked.')
   }
 
@@ -175,15 +183,24 @@ export default function UsersPermissions({ business }: { business: BusinessConte
                 <label>Initial role<select value={inviteRole} onChange={event => setInviteRole(event.target.value as AssignableRole)}>{roles.map(role => <option key={role} value={role}>{role}</option>)}</select></label>
                 <button className="up-button up-primary" disabled={busy} type="submit">Create pending invitation</button>
               </form>
-              {createdInvitation && <div className="up-invitation"><strong>Last created invitation:</strong><code>{createdInvitation.invitation_id}</code><span>Status: {createdInvitation.status}</span><button className="up-button up-secondary" type="button" onClick={() => setRevokeId(createdInvitation.invitation_id)}>Use ID to revoke</button></div>}
+              {createdInvitation && <div className="up-invitation"><strong>Last created invitation:</strong><code>{createdInvitation.invitation_id}</code><span>Status: {createdInvitation.status}</span></div>}
             </section>
             <section className="up-panel">
-              <h3>Revoke pending invitation</h3>
-              <p className="up-muted">Invitation listing is not available in the current backend. Enter an invitation ID returned when it was created.</p>
-              <form className="up-form" onSubmit={revoke}>
-                <label>Invitation ID<input required type="text" value={revokeId} onChange={event => setRevokeId(event.target.value)} placeholder="Invitation UUID" pattern="[0-9a-fA-F-]{36}" /></label>
-                <button className="up-button up-danger" disabled={busy} type="submit">Revoke invitation</button>
-              </form>
+              <h3>Invitations</h3>
+              <p className="up-muted">Invitation records only — no invitation emails are sent yet. Expired dates are shown even if a record has not yet been marked expired.</p>
+              <div className="up-table-wrap"><table className="up-table"><thead><tr><th>Email</th><th>Role</th><th>Status</th><th>Expires</th><th>Action</th></tr></thead><tbody>
+                {invitations.map(invitation => {
+                  const elapsed = invitation.status === 'pending' && new Date(invitation.expires_at).getTime() <= Date.now()
+                  return <tr key={invitation.id}>
+                    <td>{invitation.email}</td><td>{invitation.proposed_role}</td>
+                    <td>{elapsed ? 'Expired (pending record)' : invitation.status}</td>
+                    <td>{new Date(invitation.expires_at).toLocaleDateString()}</td>
+                    <td><button type="button" className="up-button up-danger" disabled={busy || invitation.status !== 'pending'} onClick={() => revoke(invitation)}>Revoke</button></td>
+                  </tr>
+                })}
+                {invitations.length === 0 && <tr><td colSpan={5}>No invitation records found.</td></tr>}
+              </tbody></table></div>
+              {invitations.length >= 200 && <p className="up-muted">Showing the latest 200 invitations.</p>}
             </section>
           </div>}
           {owner && <section className="up-panel">

@@ -8,7 +8,7 @@ from uuid import UUID
 
 import httpx
 from fastapi import APIRouter, Depends, HTTPException
-from pydantic import BaseModel, ConfigDict, EmailStr, Field
+from pydantic import BaseModel, ConfigDict, EmailStr
 
 from auth import get_current_business, get_current_user, get_settings, require_business_role
 
@@ -128,3 +128,45 @@ async def change_permission(business_id: UUID, membership_id: UUID, request: Per
     require_owner(business_id, business)
     return await privileged_rpc(business_id, user['user_id'], 'permission_set',
                                 {'membership_id': str(membership_id), **request.model_dump()})
+
+
+@router.get('/invitations')
+async def list_invitations(
+    business_id: UUID,
+    user: Annotated[dict, Depends(get_current_user)],
+    business: Annotated[dict, Depends(get_current_business)],
+):
+    """Read invitation metadata under the caller's own RLS-scoped JWT.
+
+    No service-role credentials are used for this read.
+    """
+    require_owner(business_id, business)
+    settings = get_settings()
+    headers = {
+        'apikey': settings.supabase_publishable_key,
+        'Authorization': f"Bearer {user['access_token']}",
+        'Accept': 'application/json',
+    }
+    params = {
+        'business_id': f'eq.{business_id}',
+        'select': 'id,business_id,email,proposed_role,status,invited_by,accepted_by,expires_at,accepted_at,created_at,updated_at',
+        'order': 'created_at.desc',
+        'limit': '200',
+    }
+    try:
+        async with httpx.AsyncClient(timeout=15) as client:
+            response = await client.get(
+                f'{settings.supabase_url.rstrip("/")}/rest/v1/business_invitations',
+                headers=headers, params=params,
+            )
+    except httpx.HTTPError as exc:
+        raise HTTPException(status_code=503, detail='Invitation listing unavailable') from exc
+    if response.status_code >= 400:
+        raise HTTPException(status_code=503, detail='Invitation listing unavailable')
+    try:
+        result = response.json()
+    except ValueError as exc:
+        raise HTTPException(status_code=503, detail='Invalid invitation listing response') from exc
+    if not isinstance(result, list):
+        raise HTTPException(status_code=503, detail='Invalid invitation listing response')
+    return {'invitations': result, 'limit': 200}
