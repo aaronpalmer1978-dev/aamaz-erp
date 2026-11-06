@@ -1,0 +1,14 @@
+{
+  "source_archive_sha256": "20f54d722a6e85ce087df9ba34ffcde93c200b22317eab02f28e8ee87fe93116",
+  "source_remote_commit": "b269b304eef917fee1c283f3e3a6e17b30af8b94",
+  "changed_existing_files": [
+    ".gitignore",
+    "backend/access_management.py",
+    "backend/user_profiles.py"
+  ],
+  "sql_files_changed": false,
+  "source_remote_branch": "main",
+  "source_remote_repository": "aaronpalmer1978-dev/aamaz-erp",
+  "archive_matches_remote": true,
+  "remote_file_count": 40
+}

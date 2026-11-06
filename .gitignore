@@ -218,3 +218,11 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# The generic Python lib/ rule must not hide frontend source.
+!frontend/src/lib/
+!frontend/src/lib/**
+.env.*
+!.env.example
+!**/.env.example
+node_modules/
