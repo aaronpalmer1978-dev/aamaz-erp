@@ -1,25 +1,70 @@
-"""AAMAZ ERP API — Milestone 1.6."""
+"""AAMAZ ERP API — Milestone 1.7 business settings integration."""
 from typing import Annotated
+from uuid import UUID
 
-from fastapi import Depends, FastAPI
+import httpx
+from fastapi import Depends, FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
+from pydantic import BaseModel, ConfigDict, Field
 
-from auth import get_current_business, get_current_user
+from auth import get_current_business, get_current_user, get_settings, require_business_role
 
-app = FastAPI(title='AAMAZ ERP API', version='0.1.6')
-
+app = FastAPI(title='AAMAZ ERP API', version='0.1.7')
 app.add_middleware(
     CORSMiddleware,
     allow_origins=['http://localhost:5173'],
     allow_credentials=False,
-    allow_methods=['GET'],
+    allow_methods=['GET', 'PATCH', 'OPTIONS'],
     allow_headers=['Authorization', 'Content-Type'],
 )
+
+class BusinessSettingsUpdate(BaseModel):
+    model_config = ConfigDict(extra='forbid')
+    abn: str | None = Field(default=None, max_length=11, pattern=r'^\d{11}$')
+    contact_email: str | None = Field(default=None, max_length=254)
+    contact_phone: str | None = Field(default=None, max_length=40)
+    website: str | None = Field(default=None, max_length=500)
+    address_line_1: str | None = Field(default=None, max_length=200)
+    address_line_2: str | None = Field(default=None, max_length=200)
+    suburb: str | None = Field(default=None, max_length=100)
+    state_region: str | None = Field(default=None, max_length=100)
+    postcode: str | None = Field(default=None, max_length=12)
+    gst_registered: bool | None = None
+    gst_rate: float | None = Field(default=None, ge=0, le=1)
+    invoice_prefix: str | None = Field(default=None, min_length=1, max_length=20)
+    invoice_due_days: int | None = Field(default=None, ge=0, le=365)
+    invoice_notes: str | None = Field(default=None, max_length=4000)
+
+
+def supabase_headers(token: str) -> dict[str, str]:
+    return {
+        'apikey': get_settings().supabase_publishable_key,
+        'Authorization': f'Bearer {token}',
+        'Content-Type': 'application/json',
+    }
+
+
+async def settings_request(method: str, business_id: str, token: str, payload: dict | None = None) -> dict:
+    url = f'{get_settings().supabase_url.rstrip("/")}/rest/v1/business_settings'
+    params = {'business_id': f'eq.{business_id}', 'select': '*'}
+    headers = supabase_headers(token)
+    if method == 'PATCH':
+        headers['Prefer'] = 'return=representation'
+    try:
+        async with httpx.AsyncClient(timeout=10) as client:
+            response = await client.request(method, url, headers=headers, params=params, json=payload)
+            response.raise_for_status()
+            rows = response.json()
+    except (httpx.HTTPError, ValueError) as exc:
+        raise HTTPException(status_code=503, detail='Business settings service unavailable') from exc
+    if not isinstance(rows, list) or len(rows) != 1 or not isinstance(rows[0], dict):
+        raise HTTPException(status_code=404 if method == 'GET' else 409, detail='Business settings record unavailable')
+    return rows[0]
 
 
 @app.get('/api/health')
 def health_check():
-    return {'status': 'ok', 'application': 'AAMAZ ERP', 'version': '0.1.6'}
+    return {'status': 'ok', 'application': 'AAMAZ ERP', 'version': '0.1.7'}
 
 
 @app.get('/api/auth/me')
@@ -29,8 +74,28 @@ async def authenticated_user(user: Annotated[dict, Depends(get_current_user)]):
 
 @app.get('/api/business/current')
 async def current_business(business: Annotated[dict, Depends(get_current_business)]):
-    return {
-        'verified': True,
-        'user_id': business['user_id'],
-        'memberships': business['memberships'],
-    }
+    return {'verified': True, 'user_id': business['user_id'], 'memberships': business['memberships']}
+
+
+@app.get('/api/business/{business_id}/settings')
+async def read_business_settings(
+    business_id: UUID,
+    user: Annotated[dict, Depends(get_current_user)],
+    business: Annotated[dict, Depends(get_current_business)],
+):
+    require_business_role(str(business_id), {'owner', 'admin', 'staff', 'accountant'}, business)
+    return await settings_request('GET', str(business_id), user['access_token'])
+
+
+@app.patch('/api/business/{business_id}/settings')
+async def update_business_settings(
+    business_id: UUID,
+    changes: BusinessSettingsUpdate,
+    user: Annotated[dict, Depends(get_current_user)],
+    business: Annotated[dict, Depends(get_current_business)],
+):
+    require_business_role(str(business_id), {'owner', 'admin'}, business)
+    payload = changes.model_dump(exclude_unset=True)
+    if not payload:
+        raise HTTPException(status_code=400, detail='No settings changes supplied')
+    return await settings_request('PATCH', str(business_id), user['access_token'], payload)
