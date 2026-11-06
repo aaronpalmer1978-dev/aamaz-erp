@@ -6,7 +6,7 @@ Updated 7 November 2026 (Australia/Perth). Completed means implemented and valid
 
 ### P9a — Business audit history
 
-**Status:** In progress on `codex/business-audit-log`, following customer directory PR #8. This read-only slice will expose existing product, supplier and customer change events to business owners, with field names only and no before/after snapshots.
+**Status:** Implemented and locally validated on `codex/business-audit-log`, following customer directory PR #8; commit and draft PR are the next handoff steps. This read-only slice exposes existing product, supplier and customer change events to business owners, with field names only and no before/after snapshots.
 
 **Acceptance criteria:** Owner-only, business-scoped audit list API and UI; tenant filter and RLS remain enforced; bounded pagination and optional entity-type filter; changed-field names only (never snapshot values); actor UUID/action/entity/time displayed; API tests cover owner authorization, tenant scoping and response redaction; frontend build and lint pass. No schema change or live data.
 
@@ -48,6 +48,8 @@ Updated 7 November 2026 (Australia/Perth). Completed means implemented and valid
 
 **Blockers:** Spreadsheet movement quantity/sign, location, adjustment, approval, negative-stock and valuation rules not yet established. Do not invent them.
 
+**Handover claims to verify:** Stock Control is authoritative; market POS deducts when posted; online/manual orders reserve and deduct at fulfilment; packaging deducts when packed; stocktakes post selected variances once and leave uncounted lines unchanged. These candidate rules are recorded in ERP_HANDOVER_RECONCILIATION.md and remain disabled until verified against source scripts/behavior or confirmed by the business.
+
 **Source discovery:** Header review confirms `Stock Movements Log` carries movement type, signed `Qty Change`, `Qty Before/After`, stock unit, standard/actual cost at time, value change, source/reference IDs, channel and market/order/production/purchase links. In one visible row, `Qty Change`, `Qty Before` and `Qty After` were stored values rather than visible formulas; positive and negative changes are present, but their relationship to movement types is unknown. `Stocktake Sessions` includes type/status/approver/timestamp; `Stocktake Lines` includes starting/posting system quantity, counted/physical quantity, variance, adjustment movement IDs, line status and variance explanation. These are structural observations only: formulas, lookup values, sign convention, posting transitions, location semantics, valuation and approval rules remain unverified.
 
 ### P3a — Supplier directory foundation
@@ -83,6 +85,8 @@ Updated 7 November 2026 (Australia/Perth). Completed means implemented and valid
 **Acceptance criteria:** Create and progress an order, reserve/fulfil items under explicit stock policy, issue an invoice with decimal-safe totals, allocate payments, handle controlled credit/refund corrections, and reconcile source and target synthetic fixtures end to end.
 
 **Dependencies/decisions:** Order status/approval transitions, stock commitment point, invoice numbering, GST inclusive/exclusive and rounding, due terms, deposits, market/cash sales and payment allocation rules.
+
+**Handover claims to verify:** One invoice per order; reviewed approval gate for invoice email; trusted-customer printing before payment. These affect payments, communications and security. They remain unimplemented until verified and authorized. Do not email customers or bypass payment controls based only on the handover.
 
 **Source discovery:** Active Orders spans order identity/type, original-order references and replacement reason; customer and shipping contact/address; product, quantity, unit price, line/order/GST totals; deposits and invoice/payment flags; status/priority/rush/required date; fulfillment, packaging, postage, tracking/dispatch; personalization/customer instructions; and external/market event references. Sampled T2 Line Total had no formula, while Y2 Fulfilment Method showed a dropdown; its validation source and all lifecycle rules remain unverified. Customer/order rows were not copied. Apply privacy/access/retention decisions before storing shipping addresses, customer instructions or personalization data.
 

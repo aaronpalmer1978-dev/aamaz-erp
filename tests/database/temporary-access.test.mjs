@@ -332,6 +332,10 @@ try {
     INSERT INTO public.business_memberships(id,business_id,user_id,role,is_active)
       VALUES ('${ownerMembershipC}','${businessC}','${ownerC}','owner',true);
   `);
+  const crossBusinessAudit = await asUser('authenticated', ownerC,
+    `SELECT id FROM public.business_audit_events WHERE entity_id='${productId}'`);
+  check('business audit RLS hides another tenant event from a different owner',
+    crossBusinessAudit.rows.length === 0);
   const customerCreate = await asUser('authenticated', ownerA,
     "INSERT INTO public.business_customers(business_id,source_customer_id,legacy_customer_id,customer_type,customer_name,business_name,email,phone,address_line_1,address_line_2,suburb,state,postcode,country) VALUES ('" +
     businessA + "','CUS-TEST-001','LEG-CUS-001','Business','Synthetic Customer Name','Synthetic Test Company','customer@example.invalid','000-555-0134','1 Synthetic Road','Unit 2','Testville','WA','6000','Australia') RETURNING id,customer_type");

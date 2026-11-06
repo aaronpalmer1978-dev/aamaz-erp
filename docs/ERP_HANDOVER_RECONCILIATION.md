@@ -1,0 +1,27 @@
+# Handover claims and verification register
+
+Updated 7 November 2026 (Australia/Perth). Source: user-provided `AAMAZ_Codex_Master_Handover.md`. The handover identifies itself as requirements and historical context, not proof of current functionality. Claims below guide discovery; they do not authorize live changes, script execution, data export/import, shared Supabase work or production release.
+
+## Candidate business rules
+
+| Area | Handover claim | Current evidence | Status and next check |
+| --- | --- | --- | --- |
+| Inventory source of truth | Stock Control is the authoritative balance; Stock Movements Log is the audit ledger. | Both tabs and movement quantity/balance fields are observed. Sampled quantities are stored values; movement signs and calculations are not reconciled. | Partially observed. Inspect formulas/scripts and reconcile movement-type/sign pairs before inventory posting. |
+| Market sales | Market POS deducts stock when posted; Market Sales feeds Sales History. | Source tabs exist. Posting controls and formulas have not been verified. | Unverified. Inspect read-only script source and representative sanitized flow before implementation. |
+| Online/manual orders | Reserve stock at order time and deduct at fulfilment; deduct packaging when Packed. | Active Orders contains payment/status, packaging, fulfilment and print-queue fields. No status transition or movement link has been verified. | Unverified. Keep order posting, reservations and packaging deductions disabled. |
+| Invoice behavior | One invoice per Order ID; a reviewed checkbox gates invoice email. | Active Orders includes Invoice ID and Allow Invoice? headers; no formula, email script or invoice rule has been inspected. | Unverified. Do not send emails or enforce cardinality until source logic and business intent are confirmed. |
+| Trusted customer | Approved trusted customers may print before payment. | Customer Details has Trusted Customer?; Active Orders has Trusted Customer Override?. Their permissions and consequences are unknown. | Unverified and security-sensitive. Current customer API excludes trust fields; do not implement print/payment bypass. |
+| Product identity | AAZ sellable SKUs, CMP/FIL/TPL/VAR families, shared physical TPL stock and category rules. | Product-related tabs are inventoried; only the Sellable Products Master header subset has been mapped. | Unverified. Build reviewed identifier/variant mapping before BOM or stock work. |
+| BOM and production | BOM yield, plates/runs, colours, hardware conversion, printer compatibility and queue scheduling have specific rules. | The handover supplies printer and scheduling details; current workbook header discovery confirms production tabs but not formulas or constraints. | Candidate requirements only. Validate current hardware, source tables and scripts; do not hard-code stale settings. |
+| Costing | Listed material, electricity, printer draw and labour rates are configurable defaults; user chooses RRP. | No pricing/cost model or source reconciliation is implemented in this repo. | Unverified financial assumptions. Confirm rates, GST treatment, costing basis and margin/markup meaning before use. |
+| GST and accounting | The handover says GST is generally 10% and displayed prices are inclusive; it also requires balanced journals and no duplicate revenue. | No accounting ledger or tax calculation exists. Workbook labels alone do not establish tax treatment. | Journal integrity and no-double-counting are accepted design constraints; GST registration, tax codes, inclusive/exclusive treatment and reporting require business/accountant confirmation. Keep posting disabled. |
+| Social integration | The social workbook is separate; only approved, validated, idempotent evidence may flow to ERP; social must not create sales, stock or production events. | The workbook export contract is inventoried. An Apps Script project for Social Intelligence is visible, but source, triggers and integration have not been audited or executed. | Strong candidate boundary; verify exact approval contract and importer behavior before building sync. |
+| Maintenance and backups | A separate maintenance workbook and scheduled backup/recovery scripts exist. | The handover mentions a third workbook; it was not among the two requested source workbooks and has not been inspected in this session. | Not reviewed. Do not open, run, edit or rely on those scripts without a separate scoped request. |
+
+## Source and implementation boundaries
+
+- The exact workbook tab inventories, sampled headers, formula/validation limits and existing social Apps Script inventory are in `ERP_WORKBOOK_DISCOVERY.md`.
+- The user-requested source workbooks remain read-only. No live row values, raw exports or customer/supplier details are in fixtures or this repository.
+- The currently accessible Social Intelligence Apps Script project is separate from ERP Master. No ERP Master-bound project has been confirmed. Do not execute any script; inspect source and trigger metadata only when available.
+- The handover's claimed operational rules can supersede generic assumptions only after matching them to the current workbook/script behavior or receiving direct business confirmation. Preserve unresolved differences as decisions.
+- No data migration, live email, payment, stock mutation, ATO/bank integration, shared schema change, deployment or main-branch merge is authorized by this handover.
