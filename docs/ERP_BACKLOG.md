@@ -6,7 +6,7 @@ Updated 7 November 2026 (Australia/Perth). Completed means implemented and valid
 
 ### M1.9 — Temporary view access and database enforcement
 
-**Status:** Implemented on codex/milestone-1-9-db-enforcement; isolated validation passes; review draft not yet opened. Feature flag remains false by default.
+**Status:** Implemented and validated in commit 799a1b4 on codex/milestone-1-9-db-enforcement; draft PR #3 is stacked on draft PR #2. Feature flag remains false by default.
 
 **Acceptance criteria**
 

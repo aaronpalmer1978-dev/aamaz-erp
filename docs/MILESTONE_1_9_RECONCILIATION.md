@@ -1,6 +1,6 @@
 # Milestone 1.9 isolated security reconciliation
 
-Date: 7 November 2026 (Australia/Perth). Branch: codex/milestone-1-9-db-enforcement. The original dirty checkout was preserved; implementation is isolated in a feature worktree. Shared/production Supabase was not contacted or modified.
+Date: 7 November 2026 (Australia/Perth). Branch: codex/milestone-1-9-db-enforcement. Commit: 799a1b4. Draft PR: https://github.com/aaronpalmer1978-dev/aamaz-erp/pull/3, stacked on PR #2. The original dirty checkout was preserved; implementation is isolated in a feature worktree. Shared/production Supabase was not contacted or modified.
 
 ## Findings addressed
 
