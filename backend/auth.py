@@ -14,6 +14,7 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 class Settings(BaseSettings):
     supabase_url: str
     supabase_publishable_key: str
+    supabase_secret_key: str | None = None
     model_config = SettingsConfigDict(env_file='.env', extra='ignore')
 
 
@@ -105,7 +106,7 @@ async def get_current_business(
         for m in memberships
         if isinstance(m, dict)
         and m.get('business_id') in active_ids
-        and m.get('role') in {'owner', 'admin', 'staff', 'accountant'}
+        and m.get('role') in {'owner', 'admin', 'manager', 'staff', 'accountant', 'read_only'}
         and m.get('is_active') is True
     ]
     if not verified:

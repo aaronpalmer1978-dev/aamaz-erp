@@ -8,8 +8,10 @@ from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, ConfigDict, Field
 
 from auth import get_current_business, get_current_user, get_settings, require_business_role
+from users import router as users_router
 
-app = FastAPI(title='AAMAZ ERP API', version='0.1.7')
+app = FastAPI(title='AAMAZ ERP API', version='0.1.8')
+app.include_router(users_router)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=['http://localhost:5173'],
@@ -64,7 +66,7 @@ async def settings_request(method: str, business_id: str, token: str, payload: d
 
 @app.get('/api/health')
 def health_check():
-    return {'status': 'ok', 'application': 'AAMAZ ERP', 'version': '0.1.7'}
+    return {'status': 'ok', 'application': 'AAMAZ ERP', 'version': '0.1.8'}
 
 
 @app.get('/api/auth/me')
