@@ -15,6 +15,8 @@ Status: plan only. No live workbook rows have been exported, transformed, upload
 | Finance Activity Log, Account Statements, Production Cost Approvals | accounting evidence and approved journals | Map only after chart of accounts, tax treatment, accrual basis and correction policy are approved. Retain source references and attachment/evidence identifiers. |
 | Social Import Log, approved export records, ERP Export and Export Contract | social import batches, products/posts/campaign links, review/audit events | Import only contract-valid approved rows; retain batch/record IDs and source hash. Never import raw social exports or unreviewed sentiment as ERP facts. |
 
+The first product-master slice maps only the observed `SKU`, `Legacy SKU`, `Product Name` and `Category` headers. The app stores canonical uppercase SKU plus legacy SKU separately and rejects duplicate canonical SKUs within one business. Live duplicate reconciliation and category validation remain migration-time decisions; no workbook rows or values have been imported.
+
 ## Cleaning and duplicate handling
 
 1. Create an approved source inventory with workbook ID, tab, row key, extraction timestamp and source version. Keep raw exports outside GitHub and restrict local access.

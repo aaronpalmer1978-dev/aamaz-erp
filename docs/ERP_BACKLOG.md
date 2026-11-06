@@ -24,17 +24,21 @@ Updated 7 November 2026 (Australia/Perth). Completed means implemented and valid
 
 ### P1 — Product master and configuration foundation
 
+**Status:** Product identity CRUD, tenant RLS, audit history, API tests, database boundary tests, a synthetic workbook reconciliation fixture, and the owner-facing catalogue are implemented and validated on `codex/product-master-foundation`. Draft PR #5 is stacked on PR #3. Its six CI jobs passed. SKU is trimmed and uppercased and unique case-insensitively per business. Product writes are owner-only under the current permission defaults; archive is soft and products cannot be hard-deleted. Prices, tax, stock quantities and live imports are excluded.
+
 **Why next:** Product SKUs and configuration/BOM keys precede stock, purchasing, production and sales. Spreadsheet structures expose stable SKU/name/category and parent/build identifiers. Avoid money/tax fields until costing and GST rules are approved.
 
-**Acceptance criteria:** Business-scoped product records; unique normalized SKU within one business; tenant RLS; authenticated list/search/detail; safe owner-controlled create/edit/archive; useful audit history; field validation; API and database tests; usable UI; synthetic fixture reconciliation against the agreed product mapping. No live spreadsheet import.
+**Acceptance criteria:** Business-scoped product records; unique normalized SKU within one business; tenant RLS; authenticated list/search/detail; safe owner-controlled create/edit/archive; useful audit history; field validation; API and database tests; usable UI; synthetic fixture reconciliation against the observed `SKU`, `Legacy SKU`, `Product Name` and `Category` source headers. No live spreadsheet import.
 
-**Dependencies/decisions:** Confirm authoritative SKU and product-active semantics, duplicate policy, category lists and whether non-owner users may create/edit products. Before broader configuration/BOM, validate component units, quantity and reusable-build behavior.
+**Dependencies/decisions:** For live migration, confirm authoritative SKU matching, duplicate conflicts, category lists and whether non-owner users may create/edit products. App records use case-insensitive SKU uniqueness and soft archive; archived SKUs remain reserved. Before broader configuration/BOM, validate component units, quantity and reusable-build behavior.
 
 ### P2 — Inventory movement and stocktake vertical slice
 
 **Acceptance criteria:** One business-scoped SKU/location can be counted, movements are immutable/referenced, stock-on-hand is reproducible from movements, corrections use linked reversal/adjustment events, and reconciliation tests cover concurrent updates and count differences.
 
 **Blockers:** Spreadsheet movement quantity/sign, location, adjustment, approval, negative-stock and valuation rules not yet established. Do not invent them.
+
+**Source discovery:** Header review confirms `Stock Movements Log` carries movement type, signed `Qty Change`, `Qty Before/After`, stock unit, standard/actual cost at time, value change, source/reference IDs, channel and market/order/production/purchase links. `Stocktake Sessions` includes type/status/approver/timestamp; `Stocktake Lines` includes starting/posting system quantity, counted/physical quantity, variance, adjustment movement IDs, line status and variance explanation. These are structural observations only: formulas, lookup values, sign convention, posting transitions, location semantics, valuation and approval rules remain unverified.
 
 ### P3 — Purchasing and receiving
 
