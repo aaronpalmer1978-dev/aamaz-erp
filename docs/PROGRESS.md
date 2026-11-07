@@ -62,8 +62,15 @@ Updated 7 November 2026 (Australia/Perth).
 - GST rate and inclusive retail display are confirmed in the supplied rules; GST classification, attribution, rounding, accounting basis/chart, invoice numbering, period close, approval thresholds and opening balances still need business/accountant decisions.
 - Workbook formula/validation inspection remains sampled, not exhaustive. Hidden backup tab contents remain uninspected because the UI exposes them through an unhide action. The complete provided Apps Script source ZIP has been audited as text only; installed triggers and deployed-source correspondence were not verified. No script has been run.
 
+## 7 November 2026 — supplied source audit revalidated
+
+- The user supplied `AAMAZ_All_AppsScript_Source.zip`. Its SHA-256 (`E324FE12E2EA36FDF6D2EF76937503E0D72B4A85777EDE8F7AF6AE9555300F72`) exactly matches the 92-file archive inventoried in `ERP_SCRIPT_AUDIT.md` (73 Master ERP, 16 Social Intelligence, 3 Maintenance). The source was not executed, the live Sheets were not changed, and the raw ZIP remains outside Git.
+- Reviewed the existing findings and transaction matrix against the owner-pasted Stock, Sales & Accounting rules. The audit distinguishes observed script behavior from target requirements and unresolved policy. Updated the development sequence because stocktake and order fulfilment are implemented on draft PRs #11–#13; the P2a/P2b inventory-control increments are complete on that unmerged draft stack, while the overall stock workflow remains incomplete.
+- Current safe gate: market POS must not post stock until the market posting role/approval rule is decided. Financial posting remains disabled pending accountant/business decisions. Workbook formulas, hidden tabs, installed triggers and deployed-source correspondence are not established by this source archive.
+- No code, migration or runtime behavior changed in this audit refresh. Working branch remains `codex/stocktake-approval`; documentation is the only modified content.
+
 ## Next actions
 
-1. PR #12 is open as a draft stacked on #11. Verify its checks after GitHub finishes; keep both drafts.
-2. Continue with market POS stock posting after the owner approves its role/approval matrix; the confirmed event is sale post and the confirmed shortage rule blocks negative stock. Keep settlement, invoice, payment, GST/BAS and accounting postings disabled pending remaining decisions.
-4. Keep the original checkout and preservation archive untouched. Never import live workbook rows, apply shared schema changes, deploy, or merge without explicit approval.
+1. Keep PRs #11–#13 as drafts; the latest PR #13 head previously showed all six CI checks passing. Refresh the live status before any handoff.
+2. Continue with market POS stock posting only after the owner approves its role/approval matrix. Keep settlement, invoice, payment, GST/BAS and accounting postings disabled pending their decisions.
+3. Preserve the original checkout and preservation archive. Never import live workbook rows, apply shared schema changes, deploy, or merge without explicit approval.
