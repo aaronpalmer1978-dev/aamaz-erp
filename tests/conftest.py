@@ -40,8 +40,8 @@ def offline(monkeypatch):
     )
     monkeypatch.setattr(auth, 'get_settings', lambda: settings)
     # Modules import this function directly; replace each reference too.
-    import access_management, inventory, invitation_onboarding, main, products, sales, temporary_access, user_profiles, users
-    for module in (access_management, inventory, invitation_onboarding, main, products, sales, temporary_access, user_profiles, users):
+    import access_management, accounting, inventory, invitation_onboarding, main, products, sales, temporary_access, user_profiles, users
+    for module in (access_management, accounting, inventory, invitation_onboarding, main, products, sales, temporary_access, user_profiles, users):
         monkeypatch.setattr(module, 'get_settings', lambda: settings)
     main.app.dependency_overrides.clear()
     yield
