@@ -23,10 +23,17 @@ type SalesOrder = {
   customer: Customer | null
   lines: OrderLine[]
 }
-type OrderResponse = { orders: SalesOrder[]; limit: number }
+type OrderCursor = { created_at: string; id: string }
+type OrderResponse = {
+  orders: SalesOrder[]
+  limit: number
+  has_more: boolean
+  next_cursor: OrderCursor | null
+}
 type InventoryStatus = { business_id: string; posting_enabled: boolean }
 
 const BASE = 'http://127.0.0.1:8000'
+const ORDER_PAGE_SIZE = 10
 
 async function api<T>(path: string, body?: Record<string, unknown>): Promise<T> {
   const { data, error } = await supabase.auth.getSession()
@@ -44,6 +51,15 @@ async function api<T>(path: string, body?: Record<string, unknown>): Promise<T> 
   return result as T
 }
 
+async function orderPage(root: string, cursor: OrderCursor | null, limit = ORDER_PAGE_SIZE) {
+  const params = new URLSearchParams({ limit: String(limit) })
+  if (cursor) {
+    params.set('before_created_at', cursor.created_at)
+    params.set('before_id', cursor.id)
+  }
+  return api<OrderResponse>(`${root}/sales/orders?${params}`)
+}
+
 function milli(value: string): number {
   return Math.round(Number(value) * 1000)
 }
@@ -58,6 +74,8 @@ function outstanding(line: OrderLine): number {
 
 export default function SalesOrders({ business }: { business: BusinessContext }) {
   const [orders, setOrders] = useState<SalesOrder[]>([])
+  const [nextCursor, setNextCursor] = useState<OrderCursor | null>(null)
+  const [hasMoreOrders, setHasMoreOrders] = useState(false)
   const [customers, setCustomers] = useState<Customer[]>([])
   const [products, setProducts] = useState<Product[]>([])
   const [postingEnabled, setPostingEnabled] = useState(false)
@@ -67,6 +85,7 @@ export default function SalesOrders({ business }: { business: BusinessContext })
   const [channel, setChannel] = useState('manual')
   const [cancelReasons, setCancelReasons] = useState<Record<string, string>>({})
   const [loading, setLoading] = useState(true)
+  const [loadingMore, setLoadingMore] = useState(false)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
@@ -74,13 +93,40 @@ export default function SalesOrders({ business }: { business: BusinessContext })
   const root = '/api/business/' + business.id
 
   const refresh = useCallback(async () => {
-    const [orderResult, statusResult] = await Promise.all([
-      api<OrderResponse>(root + '/sales/orders'),
-      api<InventoryStatus>(root + '/inventory/status'),
-    ])
-    setOrders(orderResult.orders)
+    const statusResult = await api<InventoryStatus>(root + '/inventory/status')
+    let loaded: SalesOrder[] = []
+    let cursor: OrderCursor | null = null
+    let hasMore = false
+    const targetCount = Math.max(ORDER_PAGE_SIZE, orders.length)
+    do {
+      const pageLimit = Math.min(ORDER_PAGE_SIZE, targetCount - loaded.length)
+      const page = await orderPage(root, cursor, pageLimit)
+      loaded = [...loaded, ...page.orders]
+      cursor = page.next_cursor
+      hasMore = page.has_more
+      if (!hasMore || page.orders.length === 0) break
+    } while (loaded.length < targetCount)
+    setOrders(loaded)
+    setNextCursor(cursor)
+    setHasMoreOrders(hasMore)
     setPostingEnabled(statusResult.posting_enabled)
-  }, [root])
+  }, [orders.length, root])
+
+  async function loadMoreOrders() {
+    if (!nextCursor || !hasMoreOrders || loadingMore || saving) return
+    setLoadingMore(true)
+    setError('')
+    try {
+      const page = await orderPage(root, nextCursor)
+      setOrders(current => [...current, ...page.orders])
+      setNextCursor(page.next_cursor)
+      setHasMoreOrders(page.has_more)
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : 'Unable to load older orders.')
+    } finally {
+      setLoadingMore(false)
+    }
+  }
 
   useEffect(() => {
     let current = true
@@ -92,7 +138,7 @@ export default function SalesOrders({ business }: { business: BusinessContext })
             .eq('business_id', business.id).eq('is_active', true).order('customer_name').limit(200),
           supabase.from('business_products').select('id,sku,product_name,is_active')
             .eq('business_id', business.id).eq('is_active', true).order('sku').limit(500),
-          api<OrderResponse>(root + '/sales/orders'),
+          orderPage(root, null),
           api<InventoryStatus>(root + '/inventory/status'),
         ])
         if (!current) return
@@ -101,6 +147,8 @@ export default function SalesOrders({ business }: { business: BusinessContext })
         setCustomers(customerResult.data ?? [])
         setProducts(productResult.data ?? [])
         setOrders(orderResult.orders)
+        setNextCursor(orderResult.next_cursor)
+        setHasMoreOrders(orderResult.has_more)
         setPostingEnabled(statusResult.posting_enabled)
         setCustomerId(customerResult.data?.[0]?.id ?? '')
         setProductId(productResult.data?.[0]?.id ?? '')
@@ -216,14 +264,14 @@ export default function SalesOrders({ business }: { business: BusinessContext })
           <label>Quantity
             <input type="number" min="0.001" step="0.001" value={orderQuantity} onChange={event => setOrderQuantity(event.target.value)} required />
           </label>
-          <button type="submit" disabled={saving || !customers.length || !products.length}>Capture order</button>
+          <button type="submit" disabled={saving || loadingMore || !customers.length || !products.length}>Capture order</button>
           {!customers.length && <small>Add an active customer before creating an order.</small>}
           {!products.length && <small>Add an active product before creating an order.</small>}
         </form>
       ) : <div className="sales-orders-note">Only business owners can capture orders in this milestone. Admins need explicit sales approval for stock actions.</div>}
 
       <div className="sales-orders-list">
-        <div className="sales-order-list-heading"><div><h3>Recent orders</h3><p>Last 100 order records for {business.name}.</p></div></div>
+        <div className="sales-order-list-heading"><div><h3>Recent orders</h3><p>Showing {orders.length} order records for {business.name}, newest first.</p></div></div>
         {loading ? <p className="sales-orders-empty">Loading customer orders…</p> : orders.length === 0 ?
           <p className="sales-orders-empty">No customer orders have been captured.</p> :
           orders.map(order => {
@@ -245,12 +293,15 @@ export default function SalesOrders({ business }: { business: BusinessContext })
                 <input value={cancelReasons[order.id] ?? ''} onChange={event => setCancelReasons(current => ({ ...current, [order.id]: event.target.value }))} maxLength={500} />
               </label>}
               <div className="sales-order-actions">
-                {canReserve && <button disabled={saving || !postingEnabled} onClick={() => void reserve(order)}>Reserve stock</button>}
-                {canFulfil && <button disabled={saving || !postingEnabled || !order.lines.some(line => outstanding(line) > 0)} onClick={() => void fulfil(order)}>Fulfil reserved units</button>}
-                {canCancel && <button className="secondary" disabled={saving} onClick={() => void cancel(order)}>Cancel order</button>}
+                {canReserve && <button disabled={saving || loadingMore || !postingEnabled} onClick={() => void reserve(order)}>Reserve stock</button>}
+                {canFulfil && <button disabled={saving || loadingMore || !postingEnabled || !order.lines.some(line => outstanding(line) > 0)} onClick={() => void fulfil(order)}>Fulfil reserved units</button>}
+                {canCancel && <button className="secondary" disabled={saving || loadingMore} onClick={() => void cancel(order)}>Cancel order</button>}
               </div>
             </article>
           })}
+        {hasMoreOrders && <button className="sales-load-more" type="button" onClick={() => void loadMoreOrders()} disabled={loadingMore || saving}>
+          {loadingMore ? 'Loading older orders…' : 'Load older orders'}
+        </button>}
       </div>
     </section>
   )
