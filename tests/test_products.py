@@ -66,11 +66,47 @@ def test_staff_search_is_tenant_filtered_and_only_returns_active_by_default(monk
     with TestClient(main.app) as client:
         response = client.get(f'/api/business/{BUSINESS}/products?q=AAZ-00')
     assert response.status_code == 200
-    assert response.json() == {'products': [], 'limit': 100}
+    assert response.json() == {'products': [], 'limit': 100, 'offset': 0}
     assert captured['business_id'] == BUSINESS
     assert captured['params']['is_active'] == 'eq.true'
     assert captured['params']['or'] == '(sku.ilike.*AAZ-00*,product_name.ilike.*AAZ-00*)'
     assert captured['params']['order'] == 'sku.asc'
+
+
+def test_product_list_supports_bounded_business_scoped_pagination(monkeypatch):
+    set_context('staff')
+    product_rows(monkeypatch)
+    captured = {}
+
+    async def request(method, business_id, token, **kwargs):
+        captured.update(method=method, business_id=str(business_id), token=token, **kwargs)
+        return []
+
+    monkeypatch.setattr(products, 'product_request', request)
+    with TestClient(main.app) as client:
+        response = client.get(f'/api/business/{BUSINESS}/products?limit=500&offset=500')
+
+    assert response.status_code == 200
+    assert response.json() == {'products': [], 'limit': 500, 'offset': 500}
+    assert captured['params']['limit'] == '500'
+    assert captured['params']['offset'] == '500'
+    assert captured['business_id'] == BUSINESS
+
+
+def test_product_list_rejects_unbounded_pagination(monkeypatch):
+    set_context('staff')
+    product_rows(monkeypatch)
+
+    async def unexpected(*args, **kwargs):
+        raise AssertionError('Invalid pagination must be rejected before querying products')
+
+    monkeypatch.setattr(products, 'product_request', unexpected)
+    with TestClient(main.app) as client:
+        too_many = client.get(f'/api/business/{BUSINESS}/products?limit=501')
+        negative = client.get(f'/api/business/{BUSINESS}/products?offset=-1')
+
+    assert too_many.status_code == 422
+    assert negative.status_code == 422
 
 
 def test_explicit_product_view_deny_blocks_api_before_resource_query(monkeypatch):
