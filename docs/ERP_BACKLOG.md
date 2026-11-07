@@ -4,9 +4,19 @@ Updated 7 November 2026 (Australia/Perth). Completed means implemented and valid
 
 ## Current development milestone
 
+### P2b — Admin-reviewed stocktake and stale-count protection
+
+**Status:** Implemented and validated in commit `02391be` on `codex/stocktake-approval`; [draft PR #13](https://github.com/aaronpalmer1978-dev/aamaz-erp/pull/13) is open stacked on customer-order stock lifecycle PR #12. Stocktake counts do not post. Owners/Admins can create a session and save counts; only an exact `admin` role with inventory approval permission can review, post, close or cancel. Posting remains behind the existing default-off inventory gate, and no authenticated setting path enables it.
+
+**Acceptance criteria:** Select only the products being counted; preserve blank as uncounted and zero as a real count; record the stock balance revision at count time; block stale review and stale posting until recount and fresh Admin approval; post only selected nonzero variances; prevent negative stock and bypasses through direct table writes; write immutable source-linked movements, append-only events and audit in one transaction; enforce tenant isolation, role and module actions in both API and database; test idempotency, rollback and movement-ledger reconciliation using synthetic data.
+
+**Validation:** Python 151 passed; disposable PostgreSQL WASM suite 151 assertions passed, including migration application, Admin/owner boundaries, tenant isolation, stale-count rejection, disabled-gate enforcement, audit rollback, idempotent posting and exact balance-to-ledger reconciliation; TypeScript/Vite build passed; lint exited 0 with five pre-existing warnings outside Stocktakes; `git diff --check` passed. No full Supabase/PostgREST deployment, shared schema change or concurrent live-session test was performed.
+
+**Dependencies/decisions:** Inventory posting stays disabled by default. The UI requires explicit product selection because the business has not confirmed which active products are stock-tracked. The owner confirmed that market stock reduces at POS sale post and that negative stock is blocked. The role/approval matrix for market stock posting remains unspecified; keep that posting unavailable until the authorization rule is approved. Tender, settlement and financial reconciliation stay separate. Keep invoice, payment, GST and accounting postings disabled pending accountant decisions.
+
 ### P4a — Quantity-only sales orders and stock fulfilment
 
-**Status:** Implemented on `codex/sales-stock-lifecycle`, based on `codex/inventory-foundation` commit `49040e1`. The migration/API/UI/test changes are being validated for draft PR #12. This slice captures customer orders without prices, reserves available stock without reducing on-hand, fulfils whole or partial quantities exactly once, and releases outstanding reservations on cancellation. Stock posting remains disabled by default for all businesses; no authenticated path enables it.
+**Status:** Implemented and validated on `codex/sales-stock-lifecycle`, based on `codex/inventory-foundation` commit `49040e1`; draft PR #12 is open. This slice captures customer orders without prices, reserves available stock without reducing on-hand, fulfils whole or partial quantities exactly once, and releases outstanding reservations on cancellation. Stock posting remains disabled by default for all businesses; no authenticated path enables it.
 
 **Acceptance criteria:** Customer and product must belong to the active business; orders and lines are quantity-only; reserve checks available stock under a row lock; reservations remain separate from on-hand; fulfilment reduces on-hand and writes source-linked movement, reservation event and audit atomically; cancellation releases only unfulfilled reservations and cannot restock fulfilled goods; every command is idempotent; direct table writes are denied; API permissions and database RPCs enforce the same business/module boundaries; UI exposes capture/review/reserve/fulfil/cancel.
 
@@ -14,7 +24,7 @@ Updated 7 November 2026 (Australia/Perth). Completed means implemented and valid
 
 **Intentional limits and decisions:** No order price, GST, invoice, payment, refund, shipping/address snapshot, production queue, market POS or accounting journal is created. The current role boundary allows owner/Admin only, and Admin requires explicit `sales_markets` action grants; the UI only exposes capture to owners because customer contact access is owner-only. Confirm whether this is the intended staff workflow. The `online` channel is currently an internally captured order type, not a public web checkout integration.
 
-**Next:** Complete P2b stocktake selected-line/Admin approval first, then market sale posting; then continue the sales invoice/payment lifecycle only after the accounting questions in C1–C5 are resolved. Keep all posting gates off outside disposable tests.
+**Next:** Implement market POS stock deduction as one idempotent transaction after the owner/admin authorization rule is approved. The event boundary is sale post and shortage behavior is no negative stock. Keep the posting gate off meanwhile; tender/settlement and invoice/payment accounting remain disabled until their policies are approved.
 
 ## Completed earlier milestone
 
@@ -58,7 +68,7 @@ Updated 7 November 2026 (Australia/Perth). Completed means implemented and valid
 
 ### P2 — Inventory movement and stocktake vertical slice
 
-**Status:** P2a is implemented on `codex/inventory-foundation`; P4a now implements quantity-only customer order reservations, fulfilment and cancellation on the stacked `codex/sales-stock-lifecycle` branch. Both migrations remain unapplied to shared Supabase and their gates stay off by default. P2b remains open for selected-line Admin stocktakes, market sale posting, packaging use and future locations/transfers. Sales stock reservation/fulfilment is committed in `0c89923` and open as draft PR #12, stacked on inventory PR #11. No live balances or postings are authorized.
+**Status:** P2a inventory controls and P2b Admin-reviewed stocktake are implemented on feature branches; P4a adds quantity-only customer-order reservation, fulfilment and cancellation. Draft PR #13 (stocktake) is stacked on PR #12 (sales stock lifecycle), which is stacked on PR #11 (inventory foundation). All migrations remain unapplied to shared Supabase and inventory posting stays default-off. Market POS stock deduction, packaging use and locations/transfers remain open. No live balances or postings are authorized.
 
 **P2a validation:** Python 136 passed; disposable PostgreSQL WASM suite 106 assertions passed; frontend TypeScript/Vite build passed; lint exited 0 with the existing five warnings in unrelated components and none in `StockControl`. Coverage includes disabled-by-default settings for existing/new businesses, API and RLS tenant boundaries, explicit admin approval, idempotent adjustments, negative-stock rejection, linked one-time reversals, movement-to-balance reconciliation, and audit-failure rollback. Posting was enabled only for synthetic businesses inside the disposable test database; no migration was applied to shared Supabase.
 
@@ -68,7 +78,7 @@ Updated 7 November 2026 (Australia/Perth). Completed means implemented and valid
 
 **Source conflicts and decisions:** Market source delays stock deduction until a separate reconciliation; order flows have no physical reservation or fulfilment deduction; stocktake posts every counted line without a visible Admin approval/selected-line control; production completion posts output but does not pass material consumption to stock. The new ERP will use the owner-supplied target. Locations, reservation expiry/backorders, count timing and valuation journal treatment remain open; do not create a financial stock valuation posting until accounting policies are approved.
 
-**Next P2b acceptance:** The reservation, fulfilment and cancellation criteria are met by P4a. Next, save stocktake progress without posting, distinguish blank from zero, review and select variances, require Admin approval, reconcile movements since count, post once to Stock Control and close; market sale posting must deduct once at sale posting and keep tender/settlement separate. Continue to keep all production gates default-off and use synthetic test data only.
+**Next P2 acceptance:** Reservation, fulfilment, cancellation and Admin-reviewed stocktakes are implemented. Market sale stock deduction at sale-post is confirmed, but the role/approval matrix is unresolved; keep it disabled until the owner approves that rule. Then implement packaging use at Packed and production material consumption only after source event semantics and authorization are reviewed. Keep all posting gates default-off and use synthetic test data only.
 ### P3a — Supplier directory foundation
 
 **Status:** Implemented and validated in commit `c99f7b9` on `codex/supplier-directory-foundation`. Draft PR #6 is open and stacked on PR #5. Owner-only supplier identity/contact CRUD, soft deactivation, tenant RLS and transactional audit are included. Contact values are omitted from audit snapshots. Supplier account numbers, payment details, tax fields and purchasing events are not stored.
