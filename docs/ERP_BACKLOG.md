@@ -4,6 +4,8 @@ Updated 7 November 2026 (Australia/Perth). Completed means implemented and valid
 
 ## Current development milestone
 
+The active feature branch is `codex/operational-audit-history`; draft PR [#14](https://github.com/aaronpalmer1978-dev/aamaz-erp/pull/14) is stacked on the stocktake PR #13. This is a read-only audit-history increment and does not alter stock posting, financial posting, or database schema. The source audit, consolidated [transaction-rule matrix](ERP_TRANSACTION_RULE_MATRIX.md), and [gap analysis/development sequence](ERP_SCRIPT_AUDIT.md#consolidated-gap-analysis-and-development-order) are recorded before the next functional milestone.
+
 ### P2b — Admin-reviewed stocktake and stale-count protection
 
 **Status:** Implemented and validated in commit `02391be` on `codex/stocktake-approval`; [draft PR #13](https://github.com/aaronpalmer1978-dev/aamaz-erp/pull/13) is open stacked on customer-order stock lifecycle PR #12. Stocktake counts do not post. Owners/Admins can create a session and save counts; only an exact `admin` role with inventory approval permission can review, post, close or cancel. Posting remains behind the existing default-off inventory gate, and no authenticated setting path enables it.
@@ -24,7 +26,7 @@ Updated 7 November 2026 (Australia/Perth). Completed means implemented and valid
 
 **Intentional limits and decisions:** No order price, GST, invoice, payment, refund, shipping/address snapshot, production queue, market POS or accounting journal is created. The current role boundary allows owner/Admin only, and Admin requires explicit `sales_markets` action grants; the UI only exposes capture to owners because customer contact access is owner-only. Confirm whether this is the intended staff workflow. The `online` channel is currently an internally captured order type, not a public web checkout integration.
 
-**Next:** Implement market POS stock deduction as one idempotent transaction after the owner/admin authorization rule is approved. The event boundary is sale post and shortage behavior is no negative stock. Keep the posting gate off meanwhile; tender/settlement and invoice/payment accounting remain disabled until their policies are approved.
+**Next:** Begin with the non-posting canonical product-configuration/recipe catalog in the matrix plan. Reconcile Product Build Lines versus Product BOM using synthetic fixtures, add explicit units/conversions and validation, and keep recipes from creating stock or money events. Market POS stock posting remains gated until the posting role/approval rule is approved; tender/settlement and invoice/payment accounting remain disabled until their policies are approved.
 
 ## Completed earlier milestone
 
@@ -35,6 +37,18 @@ Updated 7 November 2026 (Australia/Perth). Completed means implemented and valid
 **Acceptance criteria:** Owner-only, business-scoped audit list API and UI; tenant filter and RLS remain enforced; bounded pagination and optional entity-type filter; changed-field names only (never snapshot values); actor UUID/action/entity/time displayed; API tests cover owner authorization, tenant scoping and response redaction; frontend build and lint pass. No schema change or live data.
 
 **Why implemented:** It reuses transactional audit events from migrations 012–014 without creating financial or stock postings.
+
+### P9b — Operational audit history
+
+**Status:** Implemented in commit `b66541c` on `codex/operational-audit-history`; draft PR [#14](https://github.com/aaronpalmer1978-dev/aamaz-erp/pull/14) is stacked on PR #13. The owner-only business audit view can filter existing transactional records for stock movements, sales orders and stocktakes alongside products, suppliers and customers. No schema or posting behavior changed.
+
+**Acceptance criteria:** Keep the active-business and owner/Administration view checks; filter only the allowlisted event types; expose event actor, action, entity ID and timestamp while never returning audit detail values; reject unsupported entity filters; retain bounded pagination; verify each new event filter and redaction with synthetic API fixtures and run the regression suite/build/lint.
+
+**Validation:** Full Python suite 152 passed; disposable PostgreSQL WASM suite 151 assertions passed on synthetic data; frontend build passed; lint exited 0 with the five existing findings outside the audit view. No live data or shared database was used.
+
+**CI:** When checked after opening PR #14, four checks had succeeded and two were still in progress. Refresh the PR checks before treating remote CI as complete.
+
+**Limits:** Existing transaction records use `stock_movement`, `sales_order` and `stocktake` entity types. This adds a read-only index to those events; it does not prove a full production workflow or replace module-specific ledgers.
 
 ## Completed prerequisite milestone
 
@@ -119,11 +133,23 @@ Updated 7 November 2026 (Australia/Perth). Completed means implemented and valid
 
 **Source discovery:** Active Orders spans order identity/type, original-order references and replacement reason; customer and shipping contact/address; product, quantity, unit price, line/order/GST totals; deposits and invoice/payment flags; status/priority/rush/required date; fulfillment, packaging, postage, tracking/dispatch; personalization/customer instructions; and external/market event references. Sampled T2 Line Total had no formula, while Y2 Fulfilment Method showed a dropdown; its validation source and all lifecycle rules remain unverified. Customer/order rows were not copied. Apply privacy/access/retention decisions before storing shipping addresses, customer instructions or personalization data.
 
+### P4b — Product configuration and recipe catalog (non-posting)
+
+**Status:** Planned as the next non-posting functional milestone after the Apps Script audit. No recipe schema or migration has been added. The complete transaction matrix and development sequence are in [ERP_TRANSACTION_RULE_MATRIX.md](ERP_TRANSACTION_RULE_MATRIX.md).
+
+**Acceptance criteria:** One canonical, versioned recipe representation for sellable products, printable components, hardware and nested builds; explicit quantity units/conversions and required/optional state; positive-quantity and reference validation; duplicate-line handling; self/cycle rejection; safe retirement/version history; tenant isolation, server/API authorization and transactional audit; synthetic fixture reconciliation against both Product Build Lines and Product BOM; no stock or money postings from recipe edits.
+
+**Source findings:** Product Build Lines has `PRINT`, `HARDWARE`, and `BUILD` rows but no line-level unit/conversion field. The production queue expands printable components, omits hardware from print requirements, and falls back to Product BOM. A legacy resolver converts missing/zero/negative quantities to one; the replacement must reject invalid populated rows.
+
+**Dependencies/decisions:** Confirm child item identity/base units and purchase-pack conversion; whether reusable builds represent physical stock or recipes only; how required/optional lines, build yield and material profiles work. Keep legacy mapping unresolved and non-posting until confirmed. Editor/planner access must follow the confirmed product-configuration permission policy; do not copy source workbook sharing as authorization.
+
 ### P5 — Production execution
 
 **Acceptance criteria:** Approved BOM/build requirement creates a work order, schedule/material assignment, output/scrap movements and completion audit; capacity/material checks and synthetic reconciliation included.
 
-**Dependencies/decisions:** BOM units/yield, reusable builds, printer/material compatibility, scrap/rework handling and labor/energy capitalization. The Apps Script supports schedule and output logs but its completion path does not post material consumption. Record estimated production cost separately from actual stock valuation.
+**Source discovery:** `Product Build Lines` stores parent SKU, line number, `PRINT`/`HARDWARE`/`BUILD` type, child SKU, quantity, required flag and notes; it has no line-level unit or conversion column. Reusable builds validate positive quantities, consolidate duplicate type/SKU lines, reject self/circular references and require active nested builds. Production queue expands printable components and nested builds, ignores hardware for print-job requirements, and falls back from Product Build Lines to Product BOM. A legacy resolver changes missing/zero/negative quantities to one; do not copy that behavior. The completed-job call path does not prove component/material stock consumption.
+
+**Dependencies/decisions:** Establish one canonical, versioned BOM source; reconcile Product Build Lines versus Product BOM; confirm product/item identities, base units, pack conversion, build yield, material profile mapping, and whether reusable builds are physical stock or recipe-only. Confirm when component/material consumption occurs for completed, failed or partial prints and who may authorize the work order. The Apps Script supports schedule and output logs but its completion path does not post material consumption. Record estimated production cost separately from actual stock valuation; keep all recipe work non-posting until these inputs are established.
 
 ### P6 — Accounting core
 

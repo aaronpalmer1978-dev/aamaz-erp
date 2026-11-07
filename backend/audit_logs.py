@@ -9,7 +9,9 @@ from auth import get_current_business, get_current_user, require_business_role
 from users import query_rows, require_module_view
 
 router = APIRouter(prefix='/api/business/{business_id}', tags=['Audit'])
-EntityType = Literal['product', 'supplier', 'customer']
+EntityType = Literal[
+    'product', 'supplier', 'customer', 'stock_movement', 'sales_order', 'stocktake'
+]
 FIELD_NAME = re.compile(r'^[a-z][a-z0-9_]{0,79}$')
 
 

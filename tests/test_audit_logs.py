@@ -128,3 +128,56 @@ def test_audit_log_rejects_unknown_entity_types_and_unbounded_pagination():
     assert invalid_type.status_code == 422
     assert invalid_limit.status_code == 422
     assert invalid_offset.status_code == 422
+
+
+def test_business_audit_log_filters_operational_events_without_exposing_details(monkeypatch):
+    set_context('owner')
+    module_checks = []
+    captured = []
+
+    async def require_view(business_id, user, business, module_key):
+        module_checks.append(module_key)
+
+    async def query_rows(table, token, params, **kwargs):
+        captured.append(params)
+        entity_type = params['entity_type'].removeprefix('eq.')
+        return [{
+            'id': len(captured),
+            'actor_user_id': 'synthetic-actor-id',
+            'entity_type': entity_type,
+            'entity_id': 'synthetic-entity-id',
+            'action': f'{entity_type}_event_recorded',
+            'details': {
+                'product_id': 'synthetic-product-id',
+                'quantity_delta': 5,
+                'before_quantity': 10,
+                'after_quantity': 15,
+                'reason': 'synthetic private reason',
+                'customer_id': 'synthetic-customer-id',
+                'details': {'email': 'synthetic@example.invalid'},
+            },
+            'created_at': '2026-11-07T08:00:00Z',
+        }]
+
+    monkeypatch.setattr(audit_logs, 'require_module_view', require_view)
+    monkeypatch.setattr(audit_logs, 'query_rows', query_rows)
+    event_types = ('stock_movement', 'sales_order', 'stocktake')
+    with TestClient(main.app) as client:
+        responses = [
+            client.get(f'/api/business/{BUSINESS}/audit-log?entity_type={entity_type}')
+            for entity_type in event_types
+        ]
+
+    assert module_checks == ['administration'] * len(event_types)
+    assert [params['entity_type'] for params in captured] == [
+        f'eq.{entity_type}' for entity_type in event_types
+    ]
+    for response, entity_type in zip(responses, event_types):
+        assert response.status_code == 200
+        event = response.json()['events'][0]
+        assert event['entity_type'] == entity_type
+        assert event['changed_fields'] == []
+        assert 'synthetic private reason' not in response.text
+        assert 'synthetic@example.invalid' not in response.text
+        assert 'quantity_delta' not in response.text
+        assert 'product_id' not in response.text
