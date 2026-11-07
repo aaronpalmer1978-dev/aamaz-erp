@@ -36,6 +36,16 @@ Updated 7 November 2026 (Australia/Perth). Completed means implemented and valid
 
 **Why implemented:** It reuses transactional audit events from migrations 012–014 without creating financial or stock postings.
 
+### P9b — Operational audit history
+
+**Status:** Implemented on `codex/operational-audit-history`, based on the current stocktake draft stack. The owner-only business audit view can now filter the existing transactional records for stock movements, sales orders and stocktakes alongside products, suppliers and customers. No schema or posting behavior changed.
+
+**Acceptance criteria:** Keep the active-business and owner/Administration view checks; filter only the allowlisted event types; expose event actor, action, entity ID and timestamp while never returning audit detail values; reject unsupported entity filters; retain bounded pagination; verify each new event filter and redaction with synthetic API fixtures and run the regression suite/build/lint.
+
+**Validation:** Full Python suite 152 passed; disposable PostgreSQL WASM suite 151 assertions passed on synthetic data; frontend build passed; lint exited 0 with the five existing findings outside the audit view. No live data or shared database was used.
+
+**Limits:** Existing transaction records use `stock_movement`, `sales_order` and `stocktake` entity types. This adds a read-only index to those events; it does not prove a full production workflow or replace module-specific ledgers.
+
 ## Completed prerequisite milestone
 
 ### M1.9 — Temporary view access and database enforcement

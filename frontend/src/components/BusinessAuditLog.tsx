@@ -4,7 +4,7 @@ import type { BusinessContext } from './AuthGate'
 import { supabase } from '../lib/supabase'
 import './BusinessAuditLog.css'
 
-type EntityType = 'product' | 'supplier' | 'customer'
+type EntityType = 'product' | 'supplier' | 'customer' | 'stock_movement' | 'sales_order' | 'stocktake'
 type AuditEvent = {
   id: number
   actor_user_id: string | null
@@ -19,7 +19,14 @@ type Filter = '' | EntityType
 
 const BASE = 'http://127.0.0.1:8000'
 const PAGE_SIZE = 50
-const labels: Record<EntityType, string> = { product: 'Product', supplier: 'Supplier', customer: 'Customer' }
+const labels: Record<EntityType, string> = {
+  product: 'Product',
+  supplier: 'Supplier',
+  customer: 'Customer',
+  stock_movement: 'Stock movement',
+  sales_order: 'Sales order',
+  stocktake: 'Stocktake',
+}
 
 async function api<T>(path: string): Promise<T> {
   const { data, error } = await supabase.auth.getSession()
@@ -88,7 +95,7 @@ export default function BusinessAuditLog({ business }: { business: BusinessConte
         <div>
           <p className="bal-eyebrow">ADMINISTRATION / BUSINESS HISTORY</p>
           <h2 id="bal-title">Business audit log</h2>
-          <p className="bal-muted">Recent product, supplier and customer changes for {business.name}.</p>
+          <p className="bal-muted">Recent product, supplier, customer, stock, order and stocktake history for {business.name}.</p>
         </div>
         <div className="bal-badge"><History size={16} /> Owner access</div>
       </header>
@@ -101,6 +108,9 @@ export default function BusinessAuditLog({ business }: { business: BusinessConte
             <option value="product">Products</option>
             <option value="supplier">Suppliers</option>
             <option value="customer">Customers</option>
+            <option value="stock_movement">Stock movements</option>
+            <option value="sales_order">Sales orders</option>
+            <option value="stocktake">Stocktakes</option>
           </select>
           <button className="bal-button" type="button" onClick={() => setRefreshVersion(current => current + 1)} disabled={loading}>
             <RefreshCw size={15} /> Refresh
