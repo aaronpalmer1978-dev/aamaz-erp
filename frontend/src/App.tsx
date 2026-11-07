@@ -18,6 +18,7 @@ import ProductRecipes from './components/ProductRecipes'
 import AccountingDrafts from './components/AccountingDrafts'
 import SupplierProductCatalog from './components/SupplierProductCatalog'
 import StockBarcodeLabels from './components/StockBarcodeLabels'
+import BusinessRates from './components/BusinessRates'
 import './App.css'
 
 const sections = [
@@ -27,7 +28,7 @@ const sections = [
   { name: 'Inventory & Products', icon: Package, items: ['Products & SKUs', 'Print Stock Barcodes', 'Components & BOMs', 'Stock Control', 'Product Costing'] },
   { name: 'Finance & Accounting', icon: CircleDollarSign, items: ['Suppliers', 'Supplier Product Catalog', 'Expenses & Purchases', 'Bank Reconciliation', 'General Ledger', 'GST & BAS', 'Financial Reports'] },
   { name: 'Business Intelligence', icon: BarChart3, items: ['Sales Trending', 'Demand Forecasting', 'Social Intelligence'] },
-  { name: 'Administration', icon: Settings, items: ['Users & Permissions', 'Business Settings', 'Audit Logs', 'Data Import & Export'] },
+  { name: 'Administration', icon: Settings, items: ['Users & Permissions', 'Business Settings', 'Rates & Assumptions', 'Audit Logs', 'Data Import & Export'] },
 ]
 
 type Health = { status: string; application: string; version: string }
@@ -127,6 +128,8 @@ function Dashboard({ business, logout }: DashboardProps) {
             </>
           ) : page === 'Business Settings' ? (
             <BusinessSettings business={business} />
+          ) : page === 'Rates & Assumptions' ? (
+            <BusinessRates key={business.id} business={business} />
           ) : page === 'Users & Permissions' ? (
             <UsersPermissions business={business} />
           ) : page === 'Products & SKUs' ? (

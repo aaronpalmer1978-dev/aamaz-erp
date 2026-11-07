@@ -17,7 +17,6 @@ type SettingsRecord = {
   state_region: string | null
   postcode: string | null
   gst_registered: boolean
-  gst_rate: number
   invoice_prefix: string
   invoice_due_days: number
   invoice_notes: string | null
@@ -332,21 +331,11 @@ export default function BusinessSettings({
             />
             <span>Registered for GST</span>
           </label>
-
-          <label className="bs-field">
-            <span>GST rate (%)</span>
-            <input
-              type="number"
-              min="0"
-              max="100"
-              step="0.01"
-              value={Number((form.gst_rate * 100).toFixed(4))}
-              disabled={!canEdit || saving}
-              onChange={event =>
-                change('gst_rate', Number(event.target.value) / 100)
-              }
-            />
-          </label>
+          <p className="bs-info bs-wide">
+            Manage GST rate history in Rates &amp; Assumptions. GST-free,
+            input-taxed and out-of-scope classifications remain separate.
+            Changing a rate here does not calculate tax or post accounting.
+          </p>
 
           <label className="bs-field">
             <span>Invoice prefix</span>
