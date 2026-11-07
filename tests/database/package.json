@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "node temporary-access.test.mjs"
+    "test": "node temporary-access.test.mjs && node product-recipes.test.mjs"
   },
   "devDependencies": {
     "@electric-sql/pglite": "0.5.15"

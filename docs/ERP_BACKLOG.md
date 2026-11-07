@@ -4,7 +4,7 @@ Updated 7 November 2026 (Australia/Perth). Completed means implemented and valid
 
 ## Current development milestone
 
-The active feature branch is `codex/operational-audit-history`; draft PR [#14](https://github.com/aaronpalmer1978-dev/aamaz-erp/pull/14) is stacked on the stocktake PR #13. This is a read-only audit-history increment and does not alter stock posting, financial posting, or database schema. The source audit, consolidated [transaction-rule matrix](ERP_TRANSACTION_RULE_MATRIX.md), and [gap analysis/development sequence](ERP_SCRIPT_AUDIT.md#consolidated-gap-analysis-and-development-order) are recorded before the next functional milestone.
+The active feature branch is `codex/product-recipe-foundation`, based on `codex/operational-audit-history`; draft PR #14 contains the source-audit handoff. P4b adds a non-posting recipe catalog only. The source audit, consolidated [transaction-rule matrix](ERP_TRANSACTION_RULE_MATRIX.md), and [gap analysis/development sequence](ERP_SCRIPT_AUDIT.md#consolidated-gap-analysis-and-development-order) were committed before implementation.
 
 ### P2b — Admin-reviewed stocktake and stale-count protection
 
@@ -135,13 +135,17 @@ The active feature branch is `codex/operational-audit-history`; draft PR [#14](h
 
 ### P4b — Product configuration and recipe catalog (non-posting)
 
-**Status:** Planned as the next non-posting functional milestone after the Apps Script audit. No recipe schema or migration has been added. The complete transaction matrix and development sequence are in [ERP_TRANSACTION_RULE_MATRIX.md](ERP_TRANSACTION_RULE_MATRIX.md).
+**Status:** Implemented and locally validated on `codex/product-recipe-foundation`; draft PR is being prepared. Migration 018 adds immutable, tenant-scoped recipe revisions and lines; API and UI create/read draft versions; no source rows are imported and there is no production/stock/cost/accounting posting path. The complete transaction matrix and development sequence are in [ERP_TRANSACTION_RULE_MATRIX.md](ERP_TRANSACTION_RULE_MATRIX.md).
 
 **Acceptance criteria:** One canonical, versioned recipe representation for sellable products, printable components, hardware and nested builds; explicit quantity units/conversions and required/optional state; positive-quantity and reference validation; duplicate-line handling; self/cycle rejection; safe retirement/version history; tenant isolation, server/API authorization and transactional audit; synthetic fixture reconciliation against both Product Build Lines and Product BOM; no stock or money postings from recipe edits.
 
-**Source findings:** Product Build Lines has `PRINT`, `HARDWARE`, and `BUILD` rows but no line-level unit/conversion field. The production queue expands printable components, omits hardware from print requirements, and falls back to Product BOM. A legacy resolver converts missing/zero/negative quantities to one; the replacement must reject invalid populated rows.
+**Source findings:** The code-defined minimum headers for Product Build Lines and Product BOM match: Parent SKU, Line Number, Line Type, Child SKU, Qty, Required? and Notes. Workbook rows may include additional legacy identifiers. Neither minimum schema contains a line-level unit/conversion; sellable product BOM also supports `PACKAGING`. The production queue expands printable components, omits hardware from print requirements, and falls back to Product BOM. A legacy resolver converts missing/zero/negative quantities to one; the replacement must reject invalid populated rows.
 
 **Dependencies/decisions:** Confirm child item identity/base units and purchase-pack conversion; whether reusable builds represent physical stock or recipes only; how required/optional lines, build yield and material profiles work. Keep legacy mapping unresolved and non-posting until confirmed. Editor/planner access must follow the confirmed product-configuration permission policy; do not copy source workbook sharing as authorization.
+
+**Validation:** Full Python regression suite: 157 passed. Disposable PostgreSQL WASM suite: 152 existing assertions plus 21 recipe assertions passed, including migration application, tenant RLS, direct-write denial, immutability, idempotent revisions, precision/unit validation, duplicate handling, cycle rejection, audit rollback and no stock movement. Frontend TypeScript/Vite build passed. Lint exited 0 with five pre-existing warnings in unrelated components; no new recipe warning. No shared Supabase migration or live workbook write occurred.
+
+**Access behavior:** API and database use the existing `inventory_products` view/create actions; the UI exposes recipe editing to owners. No new staff or admin grant was added. Confirm any broader product-configuration role before granting it.
 
 ### P5 — Production execution
 
