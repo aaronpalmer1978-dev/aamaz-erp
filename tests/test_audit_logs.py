@@ -161,7 +161,7 @@ def test_business_audit_log_filters_operational_events_without_exposing_details(
 
     monkeypatch.setattr(audit_logs, 'require_module_view', require_view)
     monkeypatch.setattr(audit_logs, 'query_rows', query_rows)
-    event_types = ('stock_movement', 'sales_order', 'stocktake')
+    event_types = ('stock_movement', 'sales_order', 'stocktake', 'product_recipe')
     with TestClient(main.app) as client:
         responses = [
             client.get(f'/api/business/{BUSINESS}/audit-log?entity_type={entity_type}')

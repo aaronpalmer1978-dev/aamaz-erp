@@ -1,0 +1,21 @@
+{
+  "description": "Synthetic reconciliation only; mirrors the code-defined seven-column minimum schemas without using workbook rows.",
+  "headers": ["Parent SKU", "Line Number", "Line Type", "Child SKU", "Qty", "Required?", "Notes"],
+  "synthetic_units_by_sku": {
+    "SYN-CMP-001": "g",
+    "SYN-PKG-001": "each"
+  },
+  "product_build_lines": [
+    {"Parent SKU": "SYN-AAZ-001", "Line Number": 1, "Line Type": "PRINT", "Child SKU": "SYN-CMP-001", "Qty": "2.000000", "Required?": true, "Notes": "synthetic material"},
+    {"Parent SKU": "SYN-AAZ-001", "Line Number": 2, "Line Type": "PRINT", "Child SKU": "SYN-CMP-001", "Qty": "3.500000", "Required?": true, "Notes": "synthetic material"},
+    {"Parent SKU": "SYN-AAZ-001", "Line Number": 3, "Line Type": "PACKAGING", "Child SKU": "SYN-PKG-001", "Qty": "1.000000", "Required?": false, "Notes": "optional synthetic box"}
+  ],
+  "product_bom": [
+    {"Parent SKU": "SYN-AAZ-001", "Line Number": 1, "Line Type": "PRINT", "Child SKU": "SYN-CMP-001", "Qty": "5.500000", "Required?": true, "Notes": "synthetic material"},
+    {"Parent SKU": "SYN-AAZ-001", "Line Number": 2, "Line Type": "PACKAGING", "Child SKU": "SYN-PKG-001", "Qty": "1.000000", "Required?": false, "Notes": "optional synthetic box"}
+  ],
+  "expected_lines": [
+    {"line_type": "PRINT", "child_sku": "SYN-CMP-001", "quantity": "5.500000", "quantity_unit": "g", "is_required": true, "notes": "synthetic material"},
+    {"line_type": "PACKAGING", "child_sku": "SYN-PKG-001", "quantity": "1.000000", "quantity_unit": "each", "is_required": false, "notes": "optional synthetic box"}
+  ]
+}
