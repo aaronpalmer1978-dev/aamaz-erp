@@ -1,11 +1,11 @@
 # AAMAZ workbook structure audit
 
-Reviewed 7 November 2026 (Australia/Perth), using read-only XLSX exports from the signed-in Google Sheets account. This report contains workbook structure and metadata only; it does not include cell values, customer details, financial records, raw workbook exports, or script contents.
+Reviewed 7 November 2026 (Australia/Perth), using read-only XLSX exports from the signed-in Google Sheets account and header-only/live formula-search checks. This report contains workbook structure and header-level metadata; it excludes transaction-cell values, customer details, financial records, raw workbook exports, and script contents.
 
 ## Scope and handling
 
-- The two source workbooks were exported to a temporary inspection directory so their package structure could be read locally. The structural parser read worksheet names/visibility, cell references, formula elements, validation metadata, defined-name metadata, and package part counts; it did not inspect cell values. A later targeted pass read only header labels for validation target columns, the referenced `ERP Lists` source cells, and literal options embedded in list validations. The observed choices are in [ERP_LOOKUP_RULES.md](ERP_LOOKUP_RULES.md).
-- No transaction rows were read from hidden worksheets. Their names, visibility, cell-reference extents, and validation metadata were inspected only. The eight hidden Master tabs remain migration backups and are not evidence of current business rules.
+- The two source workbooks were exported to a temporary inspection directory so their package structure could be read locally. The structural parser read worksheet names/visibility, cell references, formula elements, validation metadata, defined-name metadata, and package part counts; it did not inspect cell values. Later targeted passes read only header labels for validation target columns, the referenced `ERP Lists` source cells, literal options embedded in list validations, and row-1 headers in the hidden Master backup tabs. The lookup choices are in [ERP_LOOKUP_RULES.md](ERP_LOOKUP_RULES.md); hidden header schemas are summarized below.
+- No transaction rows were read from hidden worksheets. In the local export, only row-1 column headers were read for the eight hidden Master tabs; no record values or row counts were retained. Their names, visibility, cell-reference extents, and validation metadata were also inspected. They are migration backups, not evidence of approved current business rules.
 - The export files remain only on the local machine and are not part of the repository. The raw copies are in `C:\Users\aaron\AppData\Local\Temp\AAMAZ_SourceWorkbookInspection_04877ebc410946cabc5a77041cb15d6f`; the Social export also remains in Downloads as `AAMAZ Social Media Intelligence (1).xlsx`. A cleanup command was rejected by the environment policy, so I did not try another deletion route. No Apps Script project code was executed, no Sheet was changed, and no live data was imported to the ERP.
 - This is an export snapshot. Apps Script can write calculated values into cells, and export conversion may not preserve Google Sheets formula behavior. Source-code execution paths are analyzed separately in [ERP_SCRIPT_AUDIT.md](ERP_SCRIPT_AUDIT.md).
 
@@ -18,7 +18,20 @@ Reviewed 7 November 2026 (Australia/Perth), using read-only XLSX exports from th
 
 The Google Sheets UI inventory previously recorded 117 visible and eight hidden Master tabs, and 26 visible Social tabs. The XLSX snapshot contains 118 visible and eight hidden Master tabs, including a blank visible `Sheet3` entry that was absent from the earlier UI inventory. Excel export names longer than 31 characters are truncated (for example, some long configuration/report tab names); the existing UI inventory in [ERP_WORKBOOK_DISCOVERY.md](ERP_WORKBOOK_DISCOVERY.md) remains the readable source-name list. Treat the extra blank `Sheet3` and one-tab count difference as unresolved workbook/export drift and reconcile before migration.
 
-Both XLSX snapshots had zero `<f>` formula elements. This establishes only what was present in these exported packages; it does not establish that the live Google Sheets have no formulas. Earlier UI checks sampled two cells and saw values rather than formulas, but no exhaustive live formula crawl was completed. Therefore formula-level behavior remains supported by static Apps Script evidence and not assumed from displayed values.
+Both XLSX snapshots had zero `<f>` formula elements. A live Google Sheets Find and replace search was also run in each workbook with **All sheets**, **Also search within formulas**, regular-expression search enabled, and the pattern `^=`. Both searches returned “There are no entries matching `^=`.” This is direct workbook-level evidence that the search found no formula text beginning with `=`; it still does not rule out values calculated and written by Apps Script. No Apps Script function was executed.
+
+The Master workbook's hidden backup schemas were inspected from header rows only. The records were not opened or copied. The headers show historical structures for market reconciliation, variant configuration, stock balances, sales history, manual production, stock movements, stocktake lines, and the ERP audit log. This identifies the entities present in the backups but does not approve them for migration.
+
+| Hidden Master export tab | Header-only schema observed | Replacement workflow relevance |
+| --- | --- | --- |
+| `VAR_MIG_BACKUP_1011214408_0` | Market/event sale, stock item and quantity, movement, exception, status, reversal movement/reason/actor/time | Market-sale stock reconciliation and linked reversal |
+| `VAR_MIG_BACKUP_1011214411_1` | Parent/product/template/component identifiers, variants, colour/material slots, cost and RRP overrides | Variant identity and product configuration |
+| `VAR_MIG_BACKUP_1011214413_2` | Current, reserved and available quantity; reorder controls; standard/weighted-average cost and stock value | Inventory balances, reservation reconciliation and valuation |
+| `VAR_MIG_BACKUP_1011214415_3` | Channel/order/invoice/refund/market references, quantity, price, revenue, GST, cost, profit, packaging/postage, tender and movement references | Sales History and channel-to-stock/finance traceability |
+| `VAR_MIG_BACKUP_1011214417_4` | Production attempt/output/failure quantities, material use and movement references | Manual production output and material reconciliation |
+| `VAR_MIG_BACKUP_1011214419_5` | Item identity, signed quantity, before/after, unit cost/value, source references, actor/time | Append-only stock movement ledger |
+| `VAR_MIG_BACKUP_1011214422_6` | System/physical count, variance, movement, status, count and post-time balances | Stocktake snapshot and adjustment reconciliation |
+| `VAR_MIG_BACKUP_1011214423_7` | Timestamp, engine, function, action, status, reference, user and details | Operational audit history |
 
 The Master export contains 55 defined-name entries. All 55 are hidden, sheet-scoped Excel `_xlnm._FilterDatabase` auto-filter names pointing to table ranges; none are reusable business named ranges. The Google Sheets Named ranges panel was empty. The Social export contains no defined names.
 
