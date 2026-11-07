@@ -208,15 +208,26 @@ def test_list_orders_reads_tenant_scoped_lines_and_only_customer_display_fields(
         assert token == 'test-token'
         assert params['business_id'] == f'eq.{BUSINESS}'
         if table == 'business_sales_orders':
-            return [{
-                'id': order_id,
-                'customer_id': OTHER,
-                'channel': 'manual',
-                'status': 'reserved',
-                'created_by': OTHER,
-                'created_at': '2026-11-07T00:00:00Z',
-                'updated_at': '2026-11-07T00:00:00Z',
-            }]
+            return [
+                {
+                    'id': order_id,
+                    'customer_id': OTHER,
+                    'channel': 'manual',
+                    'status': 'reserved',
+                    'created_by': OTHER,
+                    'created_at': '2026-11-07T00:00:00Z',
+                    'updated_at': '2026-11-07T00:00:00Z',
+                },
+                {
+                    'id': '33333333-3333-4333-8333-333333333333',
+                    'customer_id': OTHER,
+                    'channel': 'manual',
+                    'status': 'captured',
+                    'created_by': OTHER,
+                    'created_at': '2026-11-06T00:00:00Z',
+                    'updated_at': '2026-11-06T00:00:00Z',
+                },
+            ]
         if table == 'business_sales_order_lines':
             return [{
                 'id': '55555555-5555-4555-8555-555555555555',
@@ -237,13 +248,95 @@ def test_list_orders_reads_tenant_scoped_lines_and_only_customer_display_fields(
     monkeypatch.setattr(users, 'query_rows', permission_rows)
     monkeypatch.setattr(sales, 'query_rows', read_rows)
     with TestClient(__import__('main').app) as client:
-        response = client.get(f'/api/business/{BUSINESS}/sales/orders')
+        response = client.get(
+            f'/api/business/{BUSINESS}/sales/orders',
+            params={
+                'limit': 1,
+                'before_created_at': '2026-11-08T00:00:00Z',
+                'before_id': '77777777-7777-4777-8777-777777777777',
+            },
+        )
 
     assert response.status_code == 200
     body = response.json()
+    assert body['limit'] == 1
+    assert body['has_more'] is True
+    assert body['next_cursor'] == {
+        'created_at': '2026-11-07T00:00:00Z',
+        'id': order_id,
+    }
     assert body['orders'][0]['customer']['customer_name'] == 'Synthetic Customer'
     assert body['orders'][0]['lines'][0]['product']['sku'] == 'SYN-001'
     assert [call[0] for call in calls] == [
         'business_sales_orders', 'business_sales_order_lines', 'business_products', 'business_customers'
     ]
     assert all(call[1]['business_id'] == f'eq.{BUSINESS}' for call in calls)
+    assert calls[0][1]['limit'] == '2'
+    assert calls[0][1]['or'] == (
+        '(created_at.lt.2026-11-08T00:00:00+00:00,'
+        'and(created_at.eq.2026-11-08T00:00:00+00:00,'
+        'id.lt.77777777-7777-4777-8777-777777777777))'
+    )
+
+
+def test_order_list_requires_complete_timezone_aware_cursor(monkeypatch):
+    set_context('owner')
+
+    async def permission_rows(table, token, params, **kwargs):
+        if table == 'business_memberships':
+            return [{'id': OTHER}]
+        if table == 'business_member_permissions':
+            return []
+        raise AssertionError(table)
+
+    async def unexpected(*args, **kwargs):
+        raise AssertionError('An invalid cursor must be rejected before database access')
+
+    monkeypatch.setattr(users, 'query_rows', permission_rows)
+    monkeypatch.setattr(sales, 'query_rows', unexpected)
+    with TestClient(__import__('main').app) as client:
+        missing_cursor_half = client.get(
+            f'/api/business/{BUSINESS}/sales/orders',
+            params={'before_id': '77777777-7777-4777-8777-777777777777'},
+        )
+        naive_timestamp = client.get(
+            f'/api/business/{BUSINESS}/sales/orders',
+            params={
+                'before_created_at': '2026-11-08T00:00:00',
+                'before_id': '77777777-7777-4777-8777-777777777777',
+            },
+        )
+
+    assert missing_cursor_half.status_code == 422
+    assert naive_timestamp.status_code == 422
+
+
+def test_order_list_empty_page_returns_cursor_contract_and_bounds_limit(monkeypatch):
+    set_context('owner')
+
+    async def permission_rows(table, token, params, **kwargs):
+        if table == 'business_memberships':
+            return [{'id': OTHER}]
+        if table == 'business_member_permissions':
+            return []
+        raise AssertionError(table)
+
+    calls = []
+
+    async def empty_orders(table, token, params, **kwargs):
+        calls.append((table, params.copy()))
+        return []
+
+    monkeypatch.setattr(users, 'query_rows', permission_rows)
+    monkeypatch.setattr(sales, 'query_rows', empty_orders)
+    with TestClient(__import__('main').app) as client:
+        empty = client.get(f'/api/business/{BUSINESS}/sales/orders')
+        oversized = client.get(f'/api/business/{BUSINESS}/sales/orders?limit=11')
+
+    assert empty.status_code == 200
+    assert empty.json() == {
+        'orders': [], 'limit': 10, 'has_more': False, 'next_cursor': None,
+    }
+    assert calls[0][0] == 'business_sales_orders'
+    assert calls[0][1]['limit'] == '11'
+    assert oversized.status_code == 422

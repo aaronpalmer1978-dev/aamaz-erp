@@ -1,10 +1,11 @@
 """Quantity-only customer orders with controlled stock reservation/fulfilment."""
+from datetime import datetime, timezone
 from decimal import Decimal
 from typing import Annotated, Literal
 from uuid import UUID
 
 import httpx
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from auth import get_current_business, get_current_user, get_settings, require_business_role
@@ -178,25 +179,41 @@ async def list_sales_orders(
     business_id: UUID,
     user: Annotated[dict, Depends(get_current_user)],
     business: Annotated[dict, Depends(get_current_business)],
+    limit: Annotated[int, Query(ge=1, le=10)] = 10,
+    before_created_at: datetime | None = None,
+    before_id: UUID | None = None,
 ):
     require_order_role(business_id, business)
     await require_module_view(business_id, user, business, 'sales_markets')
     await require_module_view(business_id, user, business, 'inventory_products')
-    orders = await query_rows('business_sales_orders', user['access_token'], {
+    if (before_created_at is None) != (before_id is None):
+        raise HTTPException(status_code=422, detail='Both order cursor values are required')
+    if before_created_at is not None and before_created_at.utcoffset() is None:
+        raise HTTPException(status_code=422, detail='Order cursor must include a timezone')
+    params = {
         'select': 'id,customer_id,channel,status,created_by,created_at,updated_at',
         'business_id': f'eq.{business_id}',
         'order': 'created_at.desc,id.desc',
-        'limit': '100',
-    })
+        'limit': str(limit + 1),
+    }
+    if before_created_at is not None and before_id is not None:
+        cursor_time = before_created_at.astimezone(timezone.utc).isoformat()
+        params['or'] = (
+            f'(created_at.lt.{cursor_time},'
+            f'and(created_at.eq.{cursor_time},id.lt.{before_id}))'
+        )
+    orders = await query_rows('business_sales_orders', user['access_token'], params)
+    has_more = len(orders) > limit
+    orders = orders[:limit]
     order_ids = [row['id'] for row in orders if row.get('id')]
     if not order_ids:
-        return {'orders': [], 'limit': 100}
+        return {'orders': [], 'limit': limit, 'has_more': False, 'next_cursor': None}
     lines = await query_rows('business_sales_order_lines', user['access_token'], {
         'select': 'id,order_id,product_id,quantity,reserved_quantity,fulfilled_quantity,released_quantity',
         'business_id': f'eq.{business_id}',
         'order_id': 'in.(' + ','.join(order_ids) + ')',
         'order': 'order_id.asc,product_id.asc',
-        'limit': '1000',
+        'limit': str(limit * 100),
     })
     product_ids = sorted({row['product_id'] for row in lines if row.get('product_id')})
     products = []
@@ -205,7 +222,7 @@ async def list_sales_orders(
             'select': 'id,sku,product_name,is_active',
             'business_id': f'eq.{business_id}',
             'id': 'in.(' + ','.join(product_ids) + ')',
-            'limit': '1000',
+            'limit': str(limit * 100),
         })
     by_order: dict[str, list[dict]] = {order_id: [] for order_id in order_ids}
     for row in lines:
@@ -220,15 +237,23 @@ async def list_sales_orders(
             'select': 'id,customer_name,business_name',
             'business_id': f'eq.{business_id}',
             'id': 'in.(' + ','.join(customer_ids) + ')',
-            'limit': '1000',
+            'limit': str(limit * 100),
         })
     customer_by_id = {row['id']: row for row in customers}
+    next_cursor = None
+    if has_more and orders:
+        next_cursor = {
+            'created_at': orders[-1]['created_at'],
+            'id': orders[-1]['id'],
+        }
     return {
         'orders': [
             {**order, 'customer': customer_by_id.get(order['customer_id']), 'lines': by_order.get(order['id'], [])}
             for order in orders
         ],
-        'limit': 100,
+        'limit': limit,
+        'has_more': has_more,
+        'next_cursor': next_cursor,
     }
 
 

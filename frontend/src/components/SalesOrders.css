@@ -33,6 +33,8 @@
 .sales-cancel-reason { max-width: 520px; margin: 12px 0; }
 .sales-order-actions { display: flex; flex-wrap: wrap; gap: 9px; }
 .sales-order-actions .secondary { border-color: #c5d0d8; background: #fff; color: #526b7c; }
+.sales-load-more { justify-self: center; padding: 9px 14px; border: 1px solid #c5d0d8; border-radius: 6px; background: #fff; color: #1d6288; font-size: 12px; font-weight: 700; cursor: pointer; }
+.sales-load-more:disabled { opacity: .6; cursor: wait; }
 .sales-orders-empty { margin: 0; color: #708392; font-size: 13px; }
 @media (max-width: 800px) { .sales-order-form { grid-template-columns: repeat(2, minmax(130px, 1fr)); } }
 @media (max-width: 520px) { .sales-orders-summary, .sales-order-card-heading, .sales-order-line { flex-direction: column; } .sales-order-form { grid-template-columns: 1fr; } .sales-order-form-heading, .sales-order-form small { grid-column: auto; } }
