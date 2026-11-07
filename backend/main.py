@@ -17,6 +17,7 @@ from products import router as products_router
 from suppliers import router as suppliers_router
 from customers import router as customers_router
 from audit_logs import router as audit_logs_router
+from inventory import router as inventory_router
 
 app = FastAPI(title='AAMAZ ERP API', version='0.1.8.1')
 app.include_router(users_router)
@@ -28,6 +29,7 @@ app.include_router(products_router)
 app.include_router(suppliers_router)
 app.include_router(customers_router)
 app.include_router(audit_logs_router)
+app.include_router(inventory_router)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=['http://localhost:5173'],

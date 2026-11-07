@@ -1,0 +1,20 @@
+.stock-control { display: grid; gap: 18px; }
+.stock-control-summary, .stock-panel-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 18px; }
+.stock-control-summary { padding: 22px 24px; background: #fff; border: 1px solid #dce5ec; border-radius: 12px; box-shadow: 0 2px 8px #193a5310; }
+.stock-control-summary h2, .stock-panel-heading h3 { margin: 5px 0; color: #143b58; }
+.stock-control-summary p, .stock-panel-heading p { margin: 4px 0 0; color: #64788a; font-size: 13px; }
+.stock-control-eyebrow { color: #28739b; font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
+.stock-posting-status { flex: 0 0 auto; padding: 7px 11px; border-radius: 20px; font-size: 12px; font-weight: 700; }
+.stock-posting-status.disabled { color: #8b3d24; background: #fff1e9; }
+.stock-posting-status.enabled { color: #176444; background: #e7f6ee; }
+.stock-disabled-note { padding: 12px 15px; border-left: 4px solid #d38b48; border-radius: 5px; background: #fff8ed; color: #67491f; font-size: 13px; }
+.stock-error { padding: 12px 15px; border-radius: 7px; background: #fff0f0; color: #922e2e; }
+.stock-panel { overflow: hidden; background: #fff; border: 1px solid #dce5ec; border-radius: 12px; box-shadow: 0 2px 8px #193a5310; }
+.stock-panel-heading { padding: 17px 20px; border-bottom: 1px solid #e8eef2; }
+.stock-table-wrap { overflow-x: auto; }
+.stock-table { width: 100%; border-collapse: collapse; min-width: 640px; font-size: 13px; }
+.stock-table th { padding: 11px 14px; background: #f5f8fa; color: #496276; font-size: 11px; text-align: left; text-transform: uppercase; letter-spacing: .04em; }
+.stock-table td { padding: 12px 14px; border-top: 1px solid #edf1f4; color: #30485b; vertical-align: top; }
+.stock-table td small { display: block; margin-top: 3px; color: #8a5b4a; }
+.stock-table .stock-quantity { font-variant-numeric: tabular-nums; font-weight: 700; }
+@media (max-width: 700px) { .stock-control-summary { flex-direction: column; } .stock-posting-status { align-self: flex-start; } }
