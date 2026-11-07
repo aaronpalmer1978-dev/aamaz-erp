@@ -44,14 +44,13 @@ Updated 7 November 2026 (Australia/Perth). Completed means implemented and valid
 
 ### P2 — Inventory movement and stocktake vertical slice
 
-**Acceptance criteria:** One business-scoped SKU/location can be counted, movements are immutable/referenced, stock-on-hand is reproducible from movements, corrections use linked reversal/adjustment events, and reconciliation tests cover concurrent updates and count differences.
+**Status:** Requirements and source behavior are reconciled in [`ERP_SCRIPT_AUDIT.md`](ERP_SCRIPT_AUDIT.md). The source uses signed stock movements, locks, nonnegative on-hand checks, duplicate guards in selected flows, and stocktake blank-versus-zero handling. It does not provide order reservations/fulfilment posting, selected-line Admin approval, a general reversal API, or reliable production material consumption. P2 can proceed in a disposable database with posting feature flags off; no live balances or postings are authorized.
 
-**Blockers:** Spreadsheet movement quantity/sign, location, adjustment, approval, negative-stock and valuation rules not yet established. Do not invent them.
+**Acceptance criteria:** One business-scoped SKU/location can be counted; Stock Control remains authoritative for on-hand and append-only movements reconcile to balance changes; reservations are separate from physical stock; every mutation has an idempotency key and source reference; corrections use linked reversal/adjustment events; stocktake distinguishes blank from zero, posts only selected variances after Admin approval, handles movements between count and posting, and cannot silently go negative; API and RLS enforce the same permission; audit and movement rows commit atomically; synthetic reconciliation tests cover duplicate events and concurrent updates.
 
-**Handover claims to verify:** Stock Control is authoritative; market POS deducts when posted; online/manual orders reserve and deduct at fulfilment; packaging deducts when packed; stocktakes post selected variances once and leave uncounted lines unchanged. These candidate rules are recorded in ERP_HANDOVER_RECONCILIATION.md and remain disabled until verified against source scripts/behavior or confirmed by the business.
+**Target requirements supplied by the owner:** Stock Control is the authoritative current balance; Stock Movements Log is the audit ledger; market sales deduct when posted; customer orders reserve without reducing on-hand and deduct once at fulfilment; cancellation releases remaining reservation; packaging deducts actual use at Packed; stocktake posts selected approved variances and leaves uncounted items untouched; negative stock is blocked until an exception policy is approved; return restock depends on inspection/disposition. These rules govern the new system and do not describe old script behavior where it differs.
 
-**Source discovery:** Header review confirms `Stock Movements Log` carries movement type, signed `Qty Change`, `Qty Before/After`, stock unit, standard/actual cost at time, value change, source/reference IDs, channel and market/order/production/purchase links. In one visible row, `Qty Change`, `Qty Before` and `Qty After` were stored values rather than visible formulas; positive and negative changes are present, but their relationship to movement types is unknown. `Stocktake Sessions` includes type/status/approver/timestamp; `Stocktake Lines` includes starting/posting system quantity, counted/physical quantity, variance, adjustment movement IDs, line status and variance explanation. These are structural observations only: formulas, lookup values, sign convention, posting transitions, location semantics, valuation and approval rules remain unverified.
-
+**Source conflicts and decisions:** Market source delays stock deduction until a separate reconciliation; order flows have no physical reservation or fulfilment deduction; stocktake posts every counted line without a visible Admin approval/selected-line control; production completion posts output but does not pass material consumption to stock. The new ERP will use the owner-supplied target. Locations, reservation expiry/backorders, count timing and valuation journal treatment remain open; do not create a financial stock valuation posting until accounting policies are approved.
 ### P3a — Supplier directory foundation
 
 **Status:** Implemented and validated in commit `c99f7b9` on `codex/supplier-directory-foundation`. Draft PR #6 is open and stacked on PR #5. Owner-only supplier identity/contact CRUD, soft deactivation, tenant RLS and transactional audit are included. Contact values are omitted from audit snapshots. Supplier account numbers, payment details, tax fields and purchasing events are not stored.
@@ -84,9 +83,9 @@ Updated 7 November 2026 (Australia/Perth). Completed means implemented and valid
 
 **Acceptance criteria:** Create and progress an order, reserve/fulfil items under explicit stock policy, issue an invoice with decimal-safe totals, allocate payments, handle controlled credit/refund corrections, and reconcile source and target synthetic fixtures end to end.
 
-**Dependencies/decisions:** Order status/approval transitions, stock commitment point, invoice numbering, GST inclusive/exclusive and rounding, due terms, deposits, market/cash sales and payment allocation rules.
+**Dependencies/decisions:** The owner supplied the target lifecycle, one invoice per order, reviewed-before-send control, trusted-customer production exception, market POS stock timing and stock reservation/fulfilment rules. Source code has been audited in `ERP_SCRIPT_AUDIT.md`; it differs on stock timing and lacks a server-side role check on several overrides. Invoice numbering is reserved in the source but the new ERP uniqueness model must be designed. GST rounding, deposits, due terms, payment allocation and bank-cleared status still need accounting/business decisions. Keep actual financial posting and email delivery disabled until approved.
 
-**Handover claims to verify:** One invoice per order; reviewed approval gate for invoice email; trusted-customer printing before payment. These affect payments, communications and security. They remain unimplemented until verified and authorized. Do not email customers or bypass payment controls based only on the handover.
+**Source comparison:** The source has one reserved invoice ID per order, reviewed-before-manual-send and a trusted-customer production release rule. It lacks distinct server-side reviewer/override authorization. Keep email and financial posting disabled pending security and accounting approval.
 
 **Source discovery:** Active Orders spans order identity/type, original-order references and replacement reason; customer and shipping contact/address; product, quantity, unit price, line/order/GST totals; deposits and invoice/payment flags; status/priority/rush/required date; fulfillment, packaging, postage, tracking/dispatch; personalization/customer instructions; and external/market event references. Sampled T2 Line Total had no formula, while Y2 Fulfilment Method showed a dropdown; its validation source and all lifecycle rules remain unverified. Customer/order rows were not copied. Apply privacy/access/retention decisions before storing shipping addresses, customer instructions or personalization data.
 
@@ -94,7 +93,7 @@ Updated 7 November 2026 (Australia/Perth). Completed means implemented and valid
 
 **Acceptance criteria:** Approved BOM/build requirement creates a work order, schedule/material assignment, output/scrap movements and completion audit; capacity/material checks and synthetic reconciliation included.
 
-**Dependencies/decisions:** BOM units/yield, reusable builds, printer/material compatibility, scrap handling, labor/energy overhead and costing policy.
+**Dependencies/decisions:** BOM units/yield, reusable builds, printer/material compatibility, scrap/rework handling and labor/energy capitalization. The Apps Script supports schedule and output logs but its completion path does not post material consumption. Record estimated production cost separately from actual stock valuation.
 
 ### P6 — Accounting core
 
@@ -112,7 +111,7 @@ Updated 7 November 2026 (Australia/Perth). Completed means implemented and valid
 
 **Acceptance criteria:** Versioned, validated import contract with approval gate, batch/source hash, idempotency, product/post linkage audit, and reconciliation against synthetic approved exports.
 
-**Dependencies:** Confirm Export Contract authority and importer format. No unreviewed sentiment or raw exports should become ERP facts.
+**Dependencies:** Source audit found hash-based CSV imports, pending/approved export records, single-SKU weekly export candidates and an old Master ERP Test Copy scoring connection. Confirm the new ERP export contract, import scope, retention and tenant mapping. No unreviewed sentiment or raw exports should become ERP facts. Social Intelligence remains advisory and must not create operational postings.
 
 ### P9 — Administration, audit and migration operations
 
