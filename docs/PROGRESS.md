@@ -8,7 +8,8 @@ Updated 7 November 2026 (Australia/Perth).
 - The API reads the active current-SKU product, business GST registration and only the latest effective cost/GST rate needed for the estimate date. It returns a rate snapshot. It adds no table, migration, saved cost/price version, stock movement, sale, accounting posting or shared-Supabase write. The UI is under Inventory & Products → Product Costing and clearly identifies the result as an estimate.
 - Variant design remains unresolved. The preview does not assume parent/variant inheritance or create SKUs; it applies only to the existing product row. Discovery and acceptance criteria remain in `ERP_VARIANT_DISCOVERY.md`.
 - Validation: full Python suite `260 passed`, including 17 product-cost preview tests; TypeScript/Vite production build passed; lint exited 0 with five existing warnings in `BusinessSettings.tsx`, `AuthGate.tsx` and `UsersPermissions.tsx`; `git diff --check` passed. No database migration was added and no live/shared data was changed.
-- Next: commit and open a draft PR for P0a. Then continue the PO receiving transaction or market-event vertical slice with the already-confirmed permissions and stock/tender rules; leave saved product prices gated on variant identity and transaction-snapshot decisions.
+- Commit `36d407b` is in draft PR [#29](https://github.com/aaronpalmer1978-dev/aamaz-erp/pull/29), stacked on variant discovery PR #28. At handoff, five checks passed and the database pull-request check was still running; GitHub reported no conflicts. No PR was merged.
+- Next: continue the PO receiving transaction or market-event vertical slice with the already-confirmed permissions and stock/tender rules; leave saved product prices gated on variant identity and transaction-snapshot decisions.
 
 ## 7 November 2026 — P7b receiver authorization and product-variant discovery
 
