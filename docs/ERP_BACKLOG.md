@@ -4,7 +4,7 @@ Updated 7 November 2026 (Australia/Perth). Completed means implemented and valid
 
 ## Current development milestone
 
-Current implementation branch `codex/effective-dated-rates` implements P3d, based on P2c barcode draft PR [#20](https://github.com/aaronpalmer1978-dev/aamaz-erp/pull/20), which is stacked on supplier-catalogue draft PR [#18](https://github.com/aaronpalmer1978-dev/aamaz-erp/pull/18) and P6a draft PR #17. P3d local validation is complete; its commit, push and draft PR are pending. P2c is print-only and no barcode stock/media/scanner assumptions have been made. P6a account and journal drafts remain non-posting. Source audit, [transaction-rule matrix](ERP_TRANSACTION_RULE_MATRIX.md), [consolidated gap analysis and development plan](ERP_CONSOLIDATED_GAP_ANALYSIS.md), workbook structure and lookup choices are recorded in the linked audit documents. No branch is merged or deployed.
+Current implementation branch `codex/effective-dated-rates` implements P3d in [draft PR #21](https://github.com/aaronpalmer1978-dev/aamaz-erp/pull/21), stacked on P2c barcode draft PR [#20](https://github.com/aaronpalmer1978-dev/aamaz-erp/pull/20), which is stacked on supplier-catalogue draft PR [#18](https://github.com/aaronpalmer1978-dev/aamaz-erp/pull/18) and P6a draft PR #17. At PR creation, 3 checks had passed and 3 were in progress. P2c is print-only and no barcode stock/media/scanner assumptions have been made. P6a account and journal drafts remain non-posting. Source audit, [transaction-rule matrix](ERP_TRANSACTION_RULE_MATRIX.md), [consolidated gap analysis and development plan](ERP_CONSOLIDATED_GAP_ANALYSIS.md), workbook structure and lookup choices are recorded in the linked audit documents. No branch is merged or deployed.
 
 ### P3c — Supplier item catalogue and explicit pack conversions (non-posting)
 
@@ -145,7 +145,7 @@ Current implementation branch `codex/effective-dated-rates` implements P3d, base
 
 ### P3d — Effective-dated GST and costing assumptions (non-posting)
 
-**Status:** Implemented and locally validated on `codex/effective-dated-rates`, based on P2c PR #20; commit and draft PR are pending. The append-only tenant rate history preserves the existing configured GST rate, otherwise seeds applicable taxable GST at 10%, and seeds the supplied PLA/PETG/TPU/ABS, electricity, printer draw and optional labour estimates. The business configuration UI supports viewing history and adding effective-dated versions and corrections. Both API and database require business-configuration view and edit permission for changes. These rates are configuration only and create no stock or financial event.
+**Status:** Implemented and locally validated on `codex/effective-dated-rates`; commit `83d205d`; available as [draft PR #21](https://github.com/aaronpalmer1978-dev/aamaz-erp/pull/21), stacked on P2c PR #20. At PR creation, 3 checks had passed and 3 were in progress. The append-only tenant rate history preserves the existing configured GST rate, otherwise seeds applicable taxable GST at 10%, and seeds the supplied PLA/PETG/TPU/ABS, electricity, printer draw and optional labour estimates. The business configuration UI supports viewing history and adding effective-dated versions and corrections. Both API and database require business-configuration view and edit permission for changes. These rates are configuration only and create no stock or financial event.
 
 **Priority:** Implement before invoice tax calculation, product costing or production valuation.
 
