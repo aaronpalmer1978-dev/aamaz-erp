@@ -4,13 +4,27 @@ Updated 7 November 2026 (Australia/Perth). Completed means implemented and valid
 
 ## Current development milestone
 
+### P4a — Quantity-only sales orders and stock fulfilment
+
+**Status:** Implemented on `codex/sales-stock-lifecycle`, based on `codex/inventory-foundation` commit `49040e1`. The migration/API/UI/test changes are being validated for draft PR #12. This slice captures customer orders without prices, reserves available stock without reducing on-hand, fulfils whole or partial quantities exactly once, and releases outstanding reservations on cancellation. Stock posting remains disabled by default for all businesses; no authenticated path enables it.
+
+**Acceptance criteria:** Customer and product must belong to the active business; orders and lines are quantity-only; reserve checks available stock under a row lock; reservations remain separate from on-hand; fulfilment reduces on-hand and writes source-linked movement, reservation event and audit atomically; cancellation releases only unfulfilled reservations and cannot restock fulfilled goods; every command is idempotent; direct table writes are denied; API permissions and database RPCs enforce the same business/module boundaries; UI exposes capture/review/reserve/fulfil/cancel.
+
+**Validation:** Python 142 passed; disposable PostgreSQL WASM 130 assertions passed; frontend TypeScript/Vite build passed; lint exited 0 with five existing warnings in unrelated components. Tests use synthetic identities and enable stock posting only in the disposable database. No full Supabase/PostgREST stack is available, so RPC transport and real concurrent sessions remain integration gaps.
+
+**Intentional limits and decisions:** No order price, GST, invoice, payment, refund, shipping/address snapshot, production queue, market POS or accounting journal is created. The current role boundary allows owner/Admin only, and Admin requires explicit `sales_markets` action grants; the UI only exposes capture to owners because customer contact access is owner-only. Confirm whether this is the intended staff workflow. The `online` channel is currently an internally captured order type, not a public web checkout integration.
+
+**Next:** Complete P2 stocktake selected-line/Admin approval and market sale posting; then continue the sales invoice/payment lifecycle only after the accounting questions in C1–C5 are resolved. Keep all posting gates off outside disposable tests.
+
+## Completed earlier milestone
+
 ### P9a — Business audit history
 
 **Status:** Implemented and locally validated in commit `df8519a` on `codex/business-audit-log`; draft PR [#9](https://github.com/aaronpalmer1978-dev/aamaz-erp/pull/9) is open against `codex/customer-directory-foundation`, stacked on PR #8. The first authenticated check view showed 3 successful and 3 in progress; refresh before treating CI as complete. This read-only slice exposes existing product, supplier and customer change events to business owners, with field names only and no before/after snapshots.
 
 **Acceptance criteria:** Owner-only, business-scoped audit list API and UI; tenant filter and RLS remain enforced; bounded pagination and optional entity-type filter; changed-field names only (never snapshot values); actor UUID/action/entity/time displayed; API tests cover owner authorization, tenant scoping and response redaction; frontend build and lint pass. No schema change or live data.
 
-**Why this is safe to implement now:** The table and transactional triggers already exist in migrations 012–014. This provides a useful operational review surface without creating business events or deciding stock, tax, order or accounting policy.
+**Why implemented:** It reuses transactional audit events from migrations 012–014 without creating financial or stock postings.
 
 ## Completed prerequisite milestone
 
@@ -44,7 +58,7 @@ Updated 7 November 2026 (Australia/Perth). Completed means implemented and valid
 
 ### P2 — Inventory movement and stocktake vertical slice
 
-**Status:** P2a is implemented on `codex/inventory-foundation` in the current worktree; its feature migration is unapplied and posting stays off. The slice adds authoritative Stock Control, immutable adjustments and linked reversals, backend/database approval enforcement, tenant-scoped reads, and a read-only Stock Control screen. P2b remains open for reservations, fulfilment/cancellation, locations/transfers, packaging use, and selected-line Admin stocktakes. The Apps Script source uses signed stock movements, locks, nonnegative on-hand checks, duplicate guards in selected flows, and stocktake blank-versus-zero handling, but lacks several target workflows detailed below. No live balances or postings are authorized.
+**Status:** P2a is implemented on `codex/inventory-foundation`; P4a now implements quantity-only customer order reservations, fulfilment and cancellation on the stacked `codex/sales-stock-lifecycle` branch. Both migrations remain unapplied to shared Supabase and their gates stay off by default. P2b remains open for selected-line Admin stocktakes, market sale posting, packaging use and future locations/transfers. No live balances or postings are authorized.
 
 **P2a validation:** Python 136 passed; disposable PostgreSQL WASM suite 106 assertions passed; frontend TypeScript/Vite build passed; lint exited 0 with the existing five warnings in unrelated components and none in `StockControl`. Coverage includes disabled-by-default settings for existing/new businesses, API and RLS tenant boundaries, explicit admin approval, idempotent adjustments, negative-stock rejection, linked one-time reversals, movement-to-balance reconciliation, and audit-failure rollback. Posting was enabled only for synthetic businesses inside the disposable test database; no migration was applied to shared Supabase.
 
@@ -54,7 +68,7 @@ Updated 7 November 2026 (Australia/Perth). Completed means implemented and valid
 
 **Source conflicts and decisions:** Market source delays stock deduction until a separate reconciliation; order flows have no physical reservation or fulfilment deduction; stocktake posts every counted line without a visible Admin approval/selected-line control; production completion posts output but does not pass material consumption to stock. The new ERP will use the owner-supplied target. Locations, reservation expiry/backorders, count timing and valuation journal treatment remain open; do not create a financial stock valuation posting until accounting policies are approved.
 
-**Next P2b acceptance:** Reserve available quantity without changing physical on-hand; release unfulfilled reservations on cancellation; deduct once at fulfilment and once at market sale posting; post only selected and approved stocktake lines; handle stock movements between count and posting; retain business and approval audit metadata. Continue to keep all production gates default-off and use synthetic test data only.
+**Next P2b acceptance:** The reservation, fulfilment and cancellation criteria are met by P4a. Next, save stocktake progress without posting, distinguish blank from zero, review and select variances, require Admin approval, reconcile movements since count, post once to Stock Control and close; market sale posting must deduct once at sale posting and keep tender/settlement separate. Continue to keep all production gates default-off and use synthetic test data only.
 ### P3a — Supplier directory foundation
 
 **Status:** Implemented and validated in commit `c99f7b9` on `codex/supplier-directory-foundation`. Draft PR #6 is open and stacked on PR #5. Owner-only supplier identity/contact CRUD, soft deactivation, tenant RLS and transactional audit are included. Contact values are omitted from audit snapshots. Supplier account numbers, payment details, tax fields and purchasing events are not stored.
@@ -85,9 +99,11 @@ Updated 7 November 2026 (Australia/Perth). Completed means implemented and valid
 
 ### P4 — Sales order-to-fulfilment-to-invoice-to-payment
 
+**P4a status:** Quantity-only order capture plus reservation/fulfilment/cancellation is implemented in the current branch as described above. It deliberately does not model financial amounts. The customer list remains owner-only, and backend/database access uses the existing `sales_markets` view/create/approve action keys. Confirm this permission mapping before any posting is enabled outside tests.
+
 **Acceptance criteria:** Create and progress an order, reserve/fulfil items under explicit stock policy, issue an invoice with decimal-safe totals, allocate payments, handle controlled credit/refund corrections, and reconcile source and target synthetic fixtures end to end.
 
-**Dependencies/decisions:** The owner supplied the target lifecycle, one invoice per order, reviewed-before-send control, trusted-customer production exception, market POS stock timing and stock reservation/fulfilment rules. Source code has been audited in `ERP_SCRIPT_AUDIT.md`; it differs on stock timing and lacks a server-side role check on several overrides. Invoice numbering is reserved in the source but the new ERP uniqueness model must be designed. GST rounding, deposits, due terms, payment allocation and bank-cleared status still need accounting/business decisions. Keep actual financial posting and email delivery disabled until approved.
+**Dependencies/decisions:** The owner supplied the target lifecycle, one invoice per order, reviewed-before-send control, trusted-customer production exception, market POS stock timing and stock reservation/fulfilment rules. Source code has been audited in `ERP_SCRIPT_AUDIT.md`; it differs on stock timing and lacks a server-side role check on several overrides. Invoice numbering is reserved in the source but the new ERP uniqueness model must be designed. GST rounding, deposits, due terms, payment allocation, revenue/COGS recognition, payment clearing and bank reconciliation still need business/accountant decisions. Keep actual financial posting and email delivery disabled until approved.
 
 **Source comparison:** The source has one reserved invoice ID per order, reviewed-before-manual-send and a trusted-customer production release rule. It lacks distinct server-side reviewer/override authorization. Keep email and financial posting disabled pending security and accounting approval.
 

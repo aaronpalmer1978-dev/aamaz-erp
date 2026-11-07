@@ -13,6 +13,7 @@ import CustomerDirectory from './components/CustomerDirectory'
 import BusinessAuditLog from './components/BusinessAuditLog'
 import UsersPermissions from './components/UsersPermissions'
 import StockControl from './components/StockControl'
+import SalesOrders from './components/SalesOrders'
 import './App.css'
 
 const sections = [
@@ -128,6 +129,8 @@ function Dashboard({ business, logout }: DashboardProps) {
             <ProductCatalog key={business.id} business={business} />
           ) : page === 'Stock Control' ? (
             <StockControl key={business.id} business={business} />
+          ) : page === 'Customer Orders' ? (
+            <SalesOrders key={business.id} business={business} />
           ) : page === 'Suppliers' ? (
             <SupplierDirectory key={business.id} business={business} />
           ) : page === 'Customers' ? (

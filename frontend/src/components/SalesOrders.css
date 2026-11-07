@@ -1,0 +1,38 @@
+.sales-orders { display: grid; gap: 18px; }
+.sales-orders-summary, .sales-order-list-heading, .sales-order-form-heading, .sales-order-card-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 18px; }
+.sales-orders-summary, .sales-order-form, .sales-orders-list { padding: 21px 23px; background: #fff; border: 1px solid #dce5ec; border-radius: 12px; box-shadow: 0 2px 8px #193a5310; }
+.sales-orders-summary h2, .sales-order-form h3, .sales-order-list-heading h3 { margin: 5px 0; color: #143b58; }
+.sales-orders-summary p, .sales-order-form-heading p, .sales-order-list-heading p { margin: 4px 0 0; color: #64788a; font-size: 13px; }
+.sales-orders-eyebrow { color: #28739b; font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
+.sales-posting-status { flex: 0 0 auto; padding: 7px 11px; border-radius: 20px; font-size: 12px; font-weight: 700; }
+.sales-posting-status.disabled { color: #8b3d24; background: #fff1e9; }
+.sales-posting-status.enabled { color: #176444; background: #e7f6ee; }
+.sales-orders-note, .sales-orders-warning, .sales-orders-error, .sales-orders-success { padding: 12px 15px; border-radius: 7px; font-size: 13px; }
+.sales-orders-note { background: #edf5fa; color: #385a70; }
+.sales-orders-warning { border-left: 4px solid #d38b48; background: #fff8ed; color: #67491f; }
+.sales-orders-error { background: #fff0f0; color: #922e2e; }
+.sales-orders-success { background: #eaf8f0; color: #176444; }
+.sales-order-form { display: grid; grid-template-columns: repeat(4, minmax(130px, 1fr)); align-items: end; gap: 14px; }
+.sales-order-form-heading { grid-column: 1 / -1; }
+.sales-order-form label, .sales-cancel-reason { display: grid; gap: 6px; color: #425e72; font-size: 12px; font-weight: 700; }
+.sales-order-form select, .sales-order-form input, .sales-cancel-reason input { min-width: 0; padding: 9px 10px; border: 1px solid #cbd8e1; border-radius: 6px; background: #fff; color: #193a53; font: inherit; }
+.sales-order-form button, .sales-order-actions button { padding: 9px 13px; border: 1px solid #1d6288; border-radius: 6px; background: #1d6288; color: #fff; font-size: 12px; font-weight: 700; cursor: pointer; }
+.sales-order-form button:disabled, .sales-order-actions button:disabled { opacity: .5; cursor: not-allowed; }
+.sales-order-form small { grid-column: span 2; color: #8a5b4a; font-size: 11px; }
+.sales-orders-list { display: grid; gap: 14px; }
+.sales-order-card { padding: 16px; border: 1px solid #e1e9ee; border-radius: 9px; background: #fcfdfe; }
+.sales-order-card-heading strong { display: block; color: #193a53; font-size: 14px; }
+.sales-order-card-heading small, .sales-order-line small { display: block; margin-top: 4px; color: #708392; font-size: 11px; }
+.sales-order-status { flex: 0 0 auto; padding: 5px 9px; border-radius: 16px; background: #edf1f4; color: #4f6472; font-size: 11px; font-weight: 700; text-transform: capitalize; }
+.sales-order-status.reserved, .sales-order-status.partially_fulfilled { background: #fff5df; color: #795a1e; }
+.sales-order-status.fulfilled { background: #e7f6ee; color: #176444; }
+.sales-order-status.cancelled { background: #f1eeee; color: #78534d; }
+.sales-order-lines { display: grid; gap: 10px; margin: 14px 0; }
+.sales-order-line { display: flex; justify-content: space-between; gap: 16px; padding-top: 10px; border-top: 1px solid #edf1f4; color: #30485b; font-size: 12px; }
+.sales-order-line > span { flex: 0 0 auto; color: #64788a; font-variant-numeric: tabular-nums; }
+.sales-cancel-reason { max-width: 520px; margin: 12px 0; }
+.sales-order-actions { display: flex; flex-wrap: wrap; gap: 9px; }
+.sales-order-actions .secondary { border-color: #c5d0d8; background: #fff; color: #526b7c; }
+.sales-orders-empty { margin: 0; color: #708392; font-size: 13px; }
+@media (max-width: 800px) { .sales-order-form { grid-template-columns: repeat(2, minmax(130px, 1fr)); } }
+@media (max-width: 520px) { .sales-orders-summary, .sales-order-card-heading, .sales-order-line { flex-direction: column; } .sales-order-form { grid-template-columns: 1fr; } .sales-order-form-heading, .sales-order-form small { grid-column: auto; } }
