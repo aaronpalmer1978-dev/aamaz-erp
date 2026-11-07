@@ -2,6 +2,13 @@
 
 Updated 7 November 2026 (Australia/Perth).
 
+## 7 November 2026 — Source inventory-unit crosswalk
+
+- Read only header rows from the local `AAMAZ ERP Master.xlsx` export (29 October 2026) and confirmed the live Master Sheet remains accessible read-only. No product, stock, purchase, customer or transaction row values were read.
+- Source units are not uniform: Sellable Products Master has stock/variant behavior but no unit field; hardware has `Unit Type` plus a default pack quantity; filament stock headers are in grams while its costing headers are per kg; packaging has a stock-unit column; BOM/build quantities have no unit; Stock Control, movements and purchases carry stock-unit/pack fields.
+- Added this evidence and a conservative source-to-target crosswalk to `ERP_WORKBOOK_DISCOVERY.md` and `ERP_MIGRATION_PLAN.md`. `business_products.base_unit` stays owner-entered and optional. No live source unit, SKU match or shared stock identity is inferred. This crosswalk remains header-only; it does not validate individual source values.
+- Local app preview remains unavailable from the isolated worktree: it has no frontend Supabase environment file, and no local Vite/API/Supabase listener was running. An `.env.local` exists only in the original checkout; its values were not read or copied into the feature worktree. No shared service was contacted for preview.
+
 ## 7 November 2026 — P1b canonical product inventory units
 
 - Added optional owner-entered inventory base units to product create/update/list APIs and the Product Master UI, with normalized validation and transactional audit snapshots. Database migration 024 enforces compatibility with supplier inventory units, recipe line conversion targets and production plan root/component requirements; referenced units cannot silently change.
@@ -206,3 +213,10 @@ Updated 7 November 2026 (Australia/Perth).
 - Refreshed GitHub PR #17 in the signed-in browser after pushing `6788a08`. The PR is still open and marked Draft, stacked on recipe PR #16. All six current-head checks passed: database, backend and frontend on both push and pull_request.
 - The pull_request run displays warnings/notices, including Node.js 20 action deprecations and existing frontend lint warnings; no job failed. The PR check summary does not replace the local PGlite tests or full Supabase/PostgREST transport tests.
 - No code, migration or workbook changed in this check refresh. The branch remains `codex/accounting-draft-foundation`; market stock posting and financial posting remain gated by the recorded decisions.
+
+## 7 November 2026 — stock barcode request and P1c unit enforcement
+
+- The user reiterated that the ERP must print barcodes for stock. The existing draft PR #20 screen already prints adjustable, browser-based Code 128 labels from internal SKUs for active sellable products, with product name/SKU text and no database or inventory write. The requested wider scope now appears in the backlog: labels for filament, hardware, components and packaging depend on settling canonical inventory-item identity and SKU rules; no shared stock identities are inferred.
+- Continued in isolated worktree `C:\Users\aaron\.codex\worktrees\milestone-1-9\aamaz-erp`, branch `codex/product-base-units`, based on the draft PR #24 stack. Original checkout remains untouched; existing source workbook crosswalk edits remain uncommitted and preserved.
+- Added uncommitted migration 025 and synthetic DB coverage to snapshot product units on stock balances, movements, sales order lines, reservation events and stocktake lines. New quantity records reject missing or mismatched units, and configured units cannot be changed after stock/order/count history exists. Movement audit details include the unit. Existing unknown history stays NULL; no unit is guessed. Stock posting remains subject to existing disabled-by-default controls.
+- Validation completed locally: all 8 PostgreSQL WASM database regression scripts passed, including 16 new unit assertions; full backend suite `220 passed`; frontend TypeScript/Vite build passed; barcode payload tests `2 passed`; lint exited 0 with five existing warnings in unrelated components. No live/shared database was used. Next: run `git diff --check`, inspect the complete patch, then commit and push to the existing draft PR #26 so CI can revalidate.

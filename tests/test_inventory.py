@@ -175,9 +175,9 @@ def test_stock_and_movement_reads_are_scoped_to_requested_business(monkeypatch):
     set_context('staff')
     calls = []
     permission_rows(monkeypatch, tables={
-        'business_stock_control': [{'product_id': OTHER, 'quantity_on_hand': '2.000', 'updated_at': '2026-11-07T00:00:00Z'}],
-        'business_products': [{'id': OTHER, 'sku': 'AAZ-SYN-001', 'product_name': 'Synthetic Product', 'is_active': True}],
-        'business_stock_movements': [{'id': OTHER, 'product_id': OTHER, 'quantity_delta': '2.000'}],
+        'business_stock_control': [{'product_id': OTHER, 'quantity_on_hand': '2.000', 'stock_unit': 'each', 'updated_at': '2026-11-07T00:00:00Z'}],
+        'business_products': [{'id': OTHER, 'sku': 'AAZ-SYN-001', 'product_name': 'Synthetic Product', 'base_unit': 'each', 'is_active': True}],
+        'business_stock_movements': [{'id': OTHER, 'product_id': OTHER, 'quantity_delta': '2.000', 'stock_unit': 'each'}],
         'business_inventory_settings': [{'posting_enabled': False}],
     })
     original = inventory.query_rows
@@ -194,7 +194,9 @@ def test_stock_and_movement_reads_are_scoped_to_requested_business(monkeypatch):
 
     assert stock.status_code == 200
     assert stock.json()['stock'][0]['product']['sku'] == 'AAZ-SYN-001'
+    assert stock.json()['stock'][0]['stock_unit'] == 'each'
     assert movements.status_code == 200
+    assert movements.json()['movements'][0]['stock_unit'] == 'each'
     assert status.status_code == 200
     assert status.json()['posting_enabled'] is False
     assert all(params['business_id'] == f'eq.{BUSINESS}' for _, params in calls)

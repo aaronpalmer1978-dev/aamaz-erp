@@ -23,6 +23,23 @@ The customer-directory foundation maps observed Customer ID and Legacy Customer 
 
 The targeted [lookup rules audit](ERP_LOOKUP_RULES.md) records all exported validation choices and target column headers. Keep the source value and source range in migration staging; do not collapse workflow-specific status subsets or category lists into a single target enum without a reviewed crosswalk. Dropdown options are not proof of an authorized transition. Customer `Account Customer?`/`Account Status`, payment-purpose choices, deposit flags and product stocktake behavior need explicit mapping decisions before import. The `PACKAGING` recipe source/validation discrepancy must be resolved before BOM migration.
 
+## Inventory-unit source crosswalk (header-only)
+
+This crosswalk is based on headers and validation choices only. The `AAMAZ ERP Master.xlsx` local snapshot is dated 29 October 2026; no stock, purchase, product or customer row values were read. Source unit labels are evidence for migration design, not permission to populate units or combine stock identities.
+
+| Source item class | Unit/tracking evidence | Target mapping and unresolved point |
+| --- | --- | --- |
+| Sellable products | `Track Stock?`, `Inventory Behaviour`, `Stocktake Behaviour`, and `Track Stock by Variants?`; no stock-unit field. | Map SKU/legacy identity to the product catalog only after matching review. Do not infer `each`, stock tracking, or variant/shared-stock behavior from product type or stocktake choice. |
+| Printable components | `Track Stock?`, component/plate filament quantities in grams; no component stock-unit field. | Recipe material use must carry explicit units. Whether the component itself is a stock item and what unit it uses remain unresolved. |
+| Hardware | `Unit Type` choices `Each`, `Grams`, `Metres`, `Millilitres`, `Pack`, `Other`; `Default Pack Qty`. | Preserve the observed unit label as a candidate. Confirm what `Pack` and `Other` mean per item and distinguish inventory units from supplier purchase packs. Do not apply `Default Pack Qty` as a universal conversion. |
+| Filament | `Current Stock Grams`, `Reserved Stock Grams`, `Available Stock Grams`; cost fields are per kg. | Grams are the source stock quantity convention; costing units differ. The target should keep stock quantity and costing rate units explicit. No live SKU is assigned `g` by this discovery pass. |
+| Packaging | `Stock Unit`, `Current Stock`, and reorder quantity fields; no unit validation rule was observed. | Preserve the source unit label for reviewed mapping. Check each unit for comparability before combining or converting quantities. |
+| Product Build Lines / Product BOM | `Qty` / `Qty Per Parent`, but no line quantity unit or conversion field. | New recipe lines require explicit units and conversion metadata. Do not infer `each` or grams from line type. |
+| Stock Control / Stock Movements Log | Both carry `Stock Unit`; movements also snapshot quantities before/after and cost/value fields. | Keep the inventory unit with the canonical stock item and snapshot it on each movement. Establish item identity, location and sign/cost reconciliation before migration. |
+| Stock Purchases | `Packs Purchased`, `Pack Qty`, `Stock Unit`, `Qty Received`, and landed-cost fields. | Reconcile supplier pack quantity to the inventory unit per supplier item. Preserve purchase and receipt as distinct events; tax/AP/payment treatment and receipt authorization remain gated. |
+
+The current ERP's `business_products.base_unit` is optional owner-entered metadata, not an automated mapping of these source conventions. A broader canonical inventory-item model must resolve shared SKU identity across sellable products, variants, components, hardware, filament and packaging before live stock import or posting.
+
 Active Orders field mapping is not implemented. Candidate order/header fields include source/legacy order identifiers, type, original-order references, date, source and channel; line fields include source line ID, SKU, quantity, unit price and spreadsheet totals; fulfillment includes shipping method/address, packaging, postage, tracking and dispatch; other fields include deposit/invoice/payment flags, status/priority, personalization, instructions and market/event references. Do not assume source totals or GST are correct. Reconcile formulas and representative source documents before defining target calculations. Shipping addresses, customer instructions and personalization may contain private data; minimize and restrict these fields based on an approved retention/access policy.
 
 ## Cleaning and duplicate handling

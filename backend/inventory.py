@@ -236,13 +236,13 @@ async def list_stock_control(
 ):
     await require_module_view(business_id, user, business, 'inventory_products')
     balances = await query_rows('business_stock_control', user['access_token'], {
-        'select': 'product_id,quantity_on_hand,updated_at',
+        'select': 'product_id,quantity_on_hand,stock_unit,updated_at',
         'business_id': f'eq.{business_id}',
         'order': 'product_id.asc',
         'limit': '1000',
     })
     products = await query_rows('business_products', user['access_token'], {
-        'select': 'id,sku,product_name,is_active',
+        'select': 'id,sku,product_name,base_unit,is_active',
         'business_id': f'eq.{business_id}',
         'limit': '1000',
     })
@@ -262,7 +262,7 @@ async def list_stock_movements(
 ):
     await require_module_view(business_id, user, business, 'inventory_products')
     rows = await query_rows('business_stock_movements', user['access_token'], {
-        'select': 'id,product_id,movement_type,quantity_delta,quantity_before,quantity_after,reason,idempotency_key,reverses_movement_id,actor_user_id,created_at',
+        'select': 'id,product_id,movement_type,quantity_delta,quantity_before,quantity_after,stock_unit,reason,idempotency_key,reverses_movement_id,actor_user_id,created_at',
         'business_id': f'eq.{business_id}',
         'order': 'created_at.desc,id.desc',
         'limit': '100',
@@ -305,7 +305,7 @@ async def list_stocktakes(
     lines = []
     if active:
         lines = await query_rows('business_stocktake_lines', token, {
-            'select': 'id,stocktake_id,product_id,opening_quantity,counted_quantity,baseline_quantity,baseline_revision,count_recorded_at,is_selected',
+            'select': 'id,stocktake_id,product_id,opening_quantity,stock_unit,counted_quantity,baseline_quantity,baseline_revision,count_recorded_at,is_selected',
             'business_id': f'eq.{business_id}',
             'stocktake_id': f'eq.{active["id"]}',
             'order': 'product_id.asc',
@@ -315,13 +315,13 @@ async def list_stocktakes(
         if product_ids:
             product_filter = 'in.(' + ','.join(product_ids) + ')'
             products = await query_rows('business_products', token, {
-                'select': 'id,sku,product_name,is_active',
+                'select': 'id,sku,product_name,base_unit,is_active',
                 'business_id': f'eq.{business_id}',
                 'id': product_filter,
                 'limit': '500',
             })
             stocks = await query_rows('business_stock_control', token, {
-                'select': 'product_id,quantity_on_hand,stock_revision',
+                'select': 'product_id,quantity_on_hand,stock_unit,stock_revision',
                 'business_id': f'eq.{business_id}',
                 'product_id': product_filter,
                 'limit': '500',
