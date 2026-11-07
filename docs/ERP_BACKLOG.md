@@ -4,7 +4,7 @@ Updated 7 November 2026 (Australia/Perth). Completed means implemented and valid
 
 ## Current development milestone
 
-The active feature branch is `codex/product-recipe-foundation`, based on `codex/operational-audit-history`; draft PR #14 contains the source-audit handoff. P4b adds a non-posting recipe catalog only. The source audit, consolidated [transaction-rule matrix](ERP_TRANSACTION_RULE_MATRIX.md), and [gap analysis/development sequence](ERP_SCRIPT_AUDIT.md#consolidated-gap-analysis-and-development-order) were committed before implementation.
+The active feature branch is `codex/product-recipe-foundation`, based on `codex/operational-audit-history`. Draft PR [#16](https://github.com/aaronpalmer1978-dev/aamaz-erp/pull/16) is open on top of the source-audit handoff in PR #14. All six GitHub validation jobs passed (database, backend and frontend on both push and pull request); CI reports five existing frontend lint findings in unrelated components, three Node.js 20 action deprecation warnings and three runner migration notices. PR #16 remains a draft and is not merged. P4b adds a non-posting recipe catalog only. The source audit, consolidated [transaction-rule matrix](ERP_TRANSACTION_RULE_MATRIX.md), and [gap analysis/development sequence](ERP_SCRIPT_AUDIT.md#consolidated-gap-analysis-and-development-order) were committed before implementation.
 
 ### P2b — Admin-reviewed stocktake and stale-count protection
 
