@@ -1,0 +1,53 @@
+# AAMAZ ERP module and package architecture
+
+Updated 7 November 2026 (Australia/Perth). This is a product and dependency map, not an implemented licensing or installation mechanism.
+
+## Packaging principle
+
+AAMAZ should have one shared platform core and optional business modules. Modules may be licensed or packaged separately later, while using one tenant-aware product, stock, permission and audit foundation. Do not split the data store or duplicate core records just to create a sales package boundary. An installed/entitled module must be enforced in the user interface, API and database; hiding its menu alone is not access control.
+
+The existing `module_key` permissions are user-access boundaries. They are not product licences. Module entitlement, offline activation, billing, grace periods, upgrades and whether modules ship as separate deployable bundles remain future design decisions.
+
+## Proposed packages
+
+| Package | Scope | Depends on |
+| --- | --- | --- |
+| Shared Core Platform (required) | Business setup; authentication and tenant isolation; role-group defaults plus Owner-granted individual permissions; product/customer/supplier identities; configuration and effective-dated assumptions; audit; module registry/entitlements; import/export and migration tools; backup and recovery controls | None |
+| Mod 1 — Production & Inventory (base package) | Product and component catalogue; BOMs/recipes; product costing and price estimates; canonical units; stock balances and movement ledger; reservations; barcode labels; production plans, consumption, output and corrections | Shared Core |
+| Mod 2 — POS & Business Transactions | Market calendar, events, bookings and stall details; event stock allocation; market and other-channel POS; online/manual/customer orders; invoices and payments; refunds and returns; cash/EFTPOS takings and variance reconciliation; purchasing and receiving; stocktakes; bank reconciliation | Core + Mod 1; Mod 6 for accounting results |
+| Mod 3 — Production Automation | Print/production queues, smart scheduling, printer profiles/capacity and job dispatch | Core + Mod 1 |
+| Mod 4 — Social Intelligence & Trends | Social-data imports/connectors; product and market trend analysis; forecasting; campaign and evidence tracking; cross-module dashboards | Core; Mod 1 and/or Mod 2 for ERP data signals |
+| Mod 5 — Purchasing Automation | Reorder signals, suggested purchase drafts and purchasing workflow automation; uses the purchasing and receiving records owned by Mod 2 | Core + Mod 1 + Mod 2 |
+| Mod 6 — Accounting | Chart of accounts; receivables/payables accounting; journals; P&L and other financial reports; controlled posting, corrections and period close; consumes reconciled transaction and bank data from Mod 2 | Core + Mod 2 |
+| Mod 7 — GST & BAS | Tax codes and tax reports; GST reconciliation; BAS preparation/export and review history | Core + Mod 6; source transactions from Mod 2 |
+| Mod 8 — Unassigned | Leave this slot open until the Owner defines a separate module scope. | Not yet known |
+
+Online order processing belongs in Mod 2. External store or marketplace connectors can be optional integration add-ons if the Owner later wants to license connectors separately; they must feed the same Mod 2 order records rather than create a parallel inventory or invoice flow.
+
+## Cross-package completeness checklist
+
+Before calling any package complete, verify:
+
+1. The user-visible workflow covers setup, normal operation, exceptions, cancellation/correction and history; no screen is only a placeholder.
+2. The module has explicit dependencies, feature-entitlement behavior, data ownership, lifecycle states and allowed role actions.
+3. Tenant isolation and permissions are enforced in UI, API and database; sensitive changes and operational events are audited transactionally.
+4. Money uses decimal arithmetic; stock changes use an append-only, reconcilable ledger; financial posting is balanced and correctable through linked reversals.
+5. Synthetic acceptance and reconciliation tests cover success, duplicate commands, authorization, cross-business access, rollback, corrections and dependency-disabled behavior.
+6. Migration/export, backup, restore and operational support needs are documented; live imports and external integrations remain separately authorized.
+7. Module installation, upgrade, downgrade and entitlement expiry cannot strand data or bypass authorization.
+
+## Current implementation mapping
+
+- Existing app modules are navigation and permission groupings, not independently installable or licensed packages.
+- Product, rate, recipe, stock, barcode, production-plan and procurement-plan foundations exist across draft branches/PRs. These are not yet a single accepted release.
+- Product Costing, Market POS, Market Events, Market Reconciliation, production automation, Social Intelligence, posted accounting and GST/BAS remain incomplete or placeholders.
+- The Owner has confirmed the immediate operational priority is product pricing, stock control and market events. Build dependencies as shared core + Mod 1 + Mod 2, while retaining later package boundaries.
+- No package entitlement should be treated as authorization to post stock or money. Market posting, purchasing receiving and accounting/tax posting stay gated until their rules are implemented and tested.
+
+## Owner decisions still needed
+
+- Mod 8 will remain unassigned until the remaining business needs and module overlaps have been reviewed; then decide whether a separate package is needed.
+- Whether external online-store/marketplace connectors are included with POS or licensed as separate add-ons; the order-processing lifecycle remains in Mod 2 either way.
+- Whether “installable” means separate deployment bundles, optional hosted features, or both; the hosting target and entitlement/licensing model.
+- Any offline or grace-period behavior when a licence expires, upgrade compatibility guarantees, and whether module transfers between businesses are allowed.
+- The outstanding market posting/approval, event allocation, void/return, tender and accounting rules tracked in `ERP_BACKLOG.md` and `ERP_TRANSACTION_RULE_MATRIX.md`.
