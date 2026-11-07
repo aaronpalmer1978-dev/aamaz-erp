@@ -16,6 +16,7 @@ import StockControl from './components/StockControl'
 import SalesOrders from './components/SalesOrders'
 import ProductRecipes from './components/ProductRecipes'
 import AccountingDrafts from './components/AccountingDrafts'
+import SupplierProductCatalog from './components/SupplierProductCatalog'
 import './App.css'
 
 const sections = [
@@ -23,7 +24,7 @@ const sections = [
   { name: 'Sales & Markets', icon: ShoppingCart, items: ['Customers', 'Customer Orders', 'Market POS', 'Invoices & Payments', 'Market Reconciliation'] },
   { name: 'Production', icon: Factory, items: ['Print Queue', 'Production Schedule', 'Printer Management', 'Maintenance'] },
   { name: 'Inventory & Products', icon: Package, items: ['Products & SKUs', 'Components & BOMs', 'Stock Control', 'Product Costing'] },
-  { name: 'Finance & Accounting', icon: CircleDollarSign, items: ['Suppliers', 'Expenses & Purchases', 'Bank Reconciliation', 'General Ledger', 'GST & BAS', 'Financial Reports'] },
+  { name: 'Finance & Accounting', icon: CircleDollarSign, items: ['Suppliers', 'Supplier Product Catalog', 'Expenses & Purchases', 'Bank Reconciliation', 'General Ledger', 'GST & BAS', 'Financial Reports'] },
   { name: 'Business Intelligence', icon: BarChart3, items: ['Sales Trending', 'Demand Forecasting', 'Social Intelligence'] },
   { name: 'Administration', icon: Settings, items: ['Users & Permissions', 'Business Settings', 'Audit Logs', 'Data Import & Export'] },
 ]
@@ -85,7 +86,7 @@ function Dashboard({ business, logout }: DashboardProps) {
           {sections.map(section => {
             const Icon = section.icon
             const isExpanded = expanded === section.name
-            const items = section.items.filter(item => !['Suppliers', 'Customers', 'Audit Logs'].includes(item) || business.role === 'owner')
+            const items = section.items.filter(item => !['Suppliers', 'Supplier Product Catalog', 'Customers', 'Audit Logs'].includes(item) || business.role === 'owner')
             return (
               <div className="nav-section" key={section.name}>
                 <button className={`nav-heading ${isExpanded ? 'selected' : ''}`} onClick={() => setExpanded(isExpanded ? '' : section.name)} aria-expanded={isExpanded}>
@@ -137,6 +138,8 @@ function Dashboard({ business, logout }: DashboardProps) {
             <SalesOrders key={business.id} business={business} />
           ) : page === 'Suppliers' ? (
             <SupplierDirectory key={business.id} business={business} />
+          ) : page === 'Supplier Product Catalog' ? (
+            <SupplierProductCatalog key={business.id} business={business} />
           ) : page === 'General Ledger' ? (
             <AccountingDrafts key={business.id} business={business} />
           ) : page === 'Customers' ? (

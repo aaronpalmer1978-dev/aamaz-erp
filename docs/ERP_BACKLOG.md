@@ -4,7 +4,17 @@ Updated 7 November 2026 (Australia/Perth). Completed means implemented and valid
 
 ## Current development milestone
 
-Draft PR [#17](https://github.com/aaronpalmer1978-dev/aamaz-erp/pull/17), on `codex/accounting-draft-foundation`, is open and marked Draft above recipe PR #16. All six GitHub CI jobs passed on the current PR head `6788a08` (database, backend and frontend on push and pull_request). P6a account and journal drafts are committed and locally validated; no posting status or RPC is included. The source audit, [transaction-rule matrix](ERP_TRANSACTION_RULE_MATRIX.md), and [consolidated gap analysis and development plan](ERP_CONSOLIDATED_GAP_ANALYSIS.md) were committed before P6a implementation. Workbook structure and hidden backup schemas are documented in [ERP_WORKBOOK_STRUCTURE_AUDIT.md](ERP_WORKBOOK_STRUCTURE_AUDIT.md); targeted dropdown choices and header mappings are in [ERP_LOOKUP_RULES.md](ERP_LOOKUP_RULES.md). A live all-sheets search found no formula text in either source workbook. The Master export still has a blank extra `Sheet3`, and several dropdown lists conflict or differ by workflow. No branch is merged or deployed.
+Current implementation branch `codex/supplier-product-catalog` is building P3c on top of draft PR [#17](https://github.com/aaronpalmer1978-dev/aamaz-erp/pull/17), which is open and marked Draft on PR #16. P6a account and journal drafts remain locally validated with no posting status or RPC. Source audit, [transaction-rule matrix](ERP_TRANSACTION_RULE_MATRIX.md), [consolidated gap analysis and development plan](ERP_CONSOLIDATED_GAP_ANALYSIS.md), workbook structure and lookup choices are recorded in the linked audit documents. PR #17 had all six GitHub checks pass on head `13253b2`; refresh checks after the new branch is pushed. No branch is merged or deployed.
+
+### P3c — Supplier item catalogue and explicit pack conversions (non-posting)
+
+**Status:** Implemented on `codex/supplier-product-catalog`, stacked above the P6a draft branch. Migration 020, owner-only API and UI store supplier item references, explicit purchase/inventory unit labels and conversion quantities. This catalogue has no purchase prices, tax fields, purchase orders, receipts, stock movements or accounting entries. No source rows are imported. PR creation and CI are pending; `gh` is not installed in this environment.
+
+**Acceptance criteria:** Tenant-linked supplier/product references; active-parent checks; explicit lower-case unit identifiers; positive exact conversion quantities; one consistent inventory unit per product; duplicate supplier item and duplicate item/unit rejection; owner-only API, RLS and UI matching the existing supplier directory boundary; immutable relationship identity and no hard deletion; transactional audit and value-redacted global audit filtering; synthetic conversion, tenant, direct-access, authorization and audit-rollback tests; prove zero stock or financial effects.
+
+**Validation:** Full Python suite 180 passed; disposable PostgreSQL WASM suite 233 assertions passed, including 24 new supplier-catalogue assertions; frontend TypeScript/Vite build passed. Full frontend lint exited 0 with five existing warnings in unrelated `AuthGate`, `BusinessSettings` and `UsersPermissions` files; no warning was reported for the changed supplier catalogue or audit components. `git diff --check` passed. Full Supabase/PostgREST transport and browser end-to-end testing remain unavailable.
+
+**Limits:** Conversion values are owner-entered reference data and are not used by any receipt or stock posting. This does not define a base stock unit for products that have no supplier mapping. Future receiving must snapshot the factor used on each receipt. Existing supplier directory remains owner-only pending an approved broader permission map. Label formats/stock media are separate and are not part of this milestone.
 
 ### P2b — Admin-reviewed stocktake and stale-count protection
 
@@ -115,11 +125,27 @@ Draft PR [#17](https://github.com/aaronpalmer1978-dev/aamaz-erp/pull/17), on `co
 
 ### P3 — Purchasing and receiving
 
-**Acceptance criteria:** Supplier/item catalogue, purchase order lifecycle, receipt events, stock movement linkage, duplicate protection, audit, and reconciled synthetic order/receipt totals.
+**Acceptance criteria:** Supplier/item catalogue, purchase order lifecycle, receipt events, stock movement linkage, duplicate protection, audit, and reconciled synthetic order/receipt totals. P3c supplies the non-posting supplier item catalogue and pack conversion reference; PO/receipt workflow remains outstanding.
 
 **Source discovery:** `Suppliers` exposes source and legacy IDs, name, website, contact name/email/phone, account number and `Active?`; `Stock Purchases` exposes purchase/date, supplier, invoice/receipt, item type and SKU headers. The sampled supplier-active and purchase-item-type columns have no validation rules. No supplier values are included in the repo.
 
-**Dependencies/decisions:** Supplier directory is available owner-only, and account numbers remain excluded. Confirm whether non-owner purchasing roles may view supplier contacts. Decide whether order, receipt, supplier invoice, tax and payment are distinct; approval threshold; partial receipt/backorder behavior; GST treatment.
+**Dependencies/decisions:** Supplier directory and item catalogue are owner-only, and account numbers remain excluded. Confirm whether non-owner purchasing roles may view supplier contacts. Decide whether order, receipt, supplier invoice, tax and payment are distinct; approval threshold; partial receipt/backorder behavior; GST treatment. Receipt authorization and stock posting remain disabled until the appropriate role is confirmed.
+
+### P2c — Stock barcode label printing
+
+**Priority:** Next non-posting workflow after P3c. Print labels from internal product SKUs; printing has no stock or money effect.
+
+**Acceptance criteria:** Select one or more active stock products, set a label count per SKU, render a scan-ready Code 128 barcode containing the internal SKU, include product name/SKU text, provide a print preview and printer-friendly layout with adjustable label width/height, and keep the screen usable without exposing supplier/customer details. Reconciliation test confirms the printed barcode payload equals the selected internal SKU. No database migration or stock event is required.
+
+**Decision to record:** Confirm the physical label stock dimensions/printer and whether scanners read the internal SKU directly. The initial print layout remains adjustable and must not assume a supplier GTIN.
+
+### P3d — Effective-dated GST and costing assumptions (non-posting)
+
+**Priority:** Implement before invoice tax calculation, product costing or production valuation.
+
+**Acceptance criteria:** Provide owner/admin business-configuration controls for future-dated, append-only rate versions; retain the existing default taxable GST rate of 10%, with the supplied taxable, GST-free, input-taxed and out-of-scope classifications; allow later GST-rate changes without rewriting historical versions; configure filament estimates by PLA/PETG/TPU/ABS per kg, electricity tariff per kWh, printer draw per kW, and optional labour per hour using exact decimal strings; record who changed what, when it takes effect and why; validate tenant scope and rate/unit bounds in API and database; no invoice, GST, stock valuation, COGS, journal or other posting is created.
+
+**Limits/decisions:** Cost assumptions remain estimates and do not change inventory valuation or accounting. Existing transactions must snapshot the applicable rate at transaction time. Accountant sign-off on tax attribution, rounding, invoice use and BAS remains required. Owner/admin editing reuses the existing Business Configuration permission; no broader finance role is inferred.
 
 ### P4 — Sales order-to-fulfilment-to-invoice-to-payment
 
