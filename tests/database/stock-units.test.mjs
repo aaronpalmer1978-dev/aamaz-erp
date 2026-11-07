@@ -76,6 +76,9 @@ try {
     control.rows[0].stock_unit === 'kg' && control.rows[0].quantity_on_hand === '3.000');
   await expectError('stock cannot be recorded while the product base unit is unset',
     `INSERT INTO public.business_stock_control(business_id,product_id) VALUES ('${business}','${unitlessProduct}')`, '23514');
+  await expectError('Stock Control rejects a unit that differs from the product base unit',
+    `INSERT INTO public.business_stock_control(business_id,product_id,stock_unit)
+      VALUES ('${business}','${untrackedProduct}','kg')`, '23514');
   await expectError('Stock Control unit snapshots cannot be rewritten',
     `UPDATE public.business_stock_control SET stock_unit='g' WHERE product_id='${stockProduct}'`, '42501');
   await expectError('product unit cannot change after a balance exists',
@@ -102,6 +105,11 @@ try {
   `);
   check('new immutable stock movements snapshot their product unit',
     movement.rows[0].stock_unit === 'kg');
+  await expectError('stock movement rejects a unit that differs from the product base unit',
+    `INSERT INTO public.business_stock_movements(
+      business_id,product_id,movement_type,quantity_delta,quantity_before,quantity_after,
+      stock_unit,reason,idempotency_key
+    ) VALUES ('${business}','${stockProduct}','adjustment_increase',1,3,4,'g','Mismatch test','unit-mismatch-movement')`, '23514');
   await db.query(`INSERT INTO public.business_audit_events(
       business_id,entity_type,entity_id,action,details
     ) VALUES ('${business}','stock_movement','${movement.rows[0].id}','stock_adjusted','{}'::jsonb)`);
@@ -124,6 +132,11 @@ try {
   `);
   check('new sales order lines snapshot the configured inventory unit',
     orderLine.rows[0].quantity_unit === 'each');
+  await expectError('sales order line rejects a mismatched quantity unit',
+    `INSERT INTO public.business_sales_order_lines(business_id,order_id,product_id,quantity,quantity_unit)
+      VALUES ('${business}','${order.rows[0].id}','${stockProduct}',1,'g')`, '23514');
+  await expectError('sales order line unit snapshots cannot be rewritten',
+    `UPDATE public.business_sales_order_lines SET quantity_unit='kg' WHERE id='${orderLine.rows[0].id}'`, '42501');
   await expectError('sales order product unit cannot change after order capture',
     `UPDATE public.business_products SET base_unit='kg' WHERE id='${untrackedProduct}'`, '23514');
 
@@ -133,6 +146,11 @@ try {
     ) VALUES ('${business}','${order.rows[0].id}','reserved','unit-reserve-event-001','{}'::jsonb)
     RETURNING id
   `);
+  await expectError('reservation event rejects a unit that differs from its order line',
+    `INSERT INTO public.business_stock_reservation_events(
+      business_id,order_id,order_line_id,event_id,product_id,event_type,quantity,quantity_unit
+    ) VALUES ('${business}','${order.rows[0].id}','${orderLine.rows[0].id}',
+      '${reservationEvent.rows[0].id}','${untrackedProduct}','reserved',2,'kg')`, '23514');
   const reservation = await db.query(`
     INSERT INTO public.business_stock_reservation_events(
       business_id,order_id,order_line_id,event_id,product_id,event_type,quantity
@@ -154,6 +172,9 @@ try {
   `);
   check('stocktake lines snapshot the unit used for physical counts',
     stocktakeLine.rows[0].stock_unit === 'g');
+  await expectError('stocktake line rejects a mismatched count unit',
+    `INSERT INTO public.business_stocktake_lines(business_id,stocktake_id,product_id,opening_quantity,stock_unit)
+      VALUES ('${business}','${stocktake.rows[0].id}','${stockProduct}',0,'g')`, '23514');
   await expectError('product unit cannot change after a stocktake line exists',
     `UPDATE public.business_products SET base_unit='kg' WHERE id='${countProduct}'`, '23514');
   await expectError('stocktake line unit snapshots cannot be rewritten',
