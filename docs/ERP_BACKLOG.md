@@ -4,7 +4,7 @@ Updated 7 November 2026 (Australia/Perth). Completed means implemented and valid
 
 ## Current development milestone
 
-Draft PR [#17](https://github.com/aaronpalmer1978-dev/aamaz-erp/pull/17), on `codex/accounting-draft-foundation`, is open above recipe PR #16. All six GitHub CI jobs passed on implementation commit `b4a3679`; the later documentation-only PR head's rerun status has not been verified. P6a account and journal drafts are committed and locally validated; no posting status or RPC is included. The source audit, [transaction-rule matrix](ERP_TRANSACTION_RULE_MATRIX.md), and current [consolidated gap analysis and development plan](ERP_CONSOLIDATED_GAP_ANALYSIS.md) were committed before P6a implementation. No branch is merged or deployed.
+Draft PR [#17](https://github.com/aaronpalmer1978-dev/aamaz-erp/pull/17), on `codex/accounting-draft-foundation`, is open above recipe PR #16. All six GitHub CI jobs passed on implementation commit `b4a3679`; the later documentation-only PR head's rerun status has not been verified. P6a account and journal drafts are committed and locally validated; no posting status or RPC is included. The source audit, [transaction-rule matrix](ERP_TRANSACTION_RULE_MATRIX.md), and [consolidated gap analysis and development plan](ERP_CONSOLIDATED_GAP_ANALYSIS.md) were committed before P6a implementation. The read-only XLSX metadata review is now documented in [ERP_WORKBOOK_STRUCTURE_AUDIT.md](ERP_WORKBOOK_STRUCTURE_AUDIT.md); it found 124 exported Master validation rules but leaves a blank extra `Sheet3` and formula-export behavior to reconcile. No branch is merged or deployed.
 
 ### P2b — Admin-reviewed stocktake and stale-count protection
 
