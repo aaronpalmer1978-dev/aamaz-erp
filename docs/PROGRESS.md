@@ -2,6 +2,15 @@
 
 Updated 7 November 2026 (Australia/Perth).
 
+## 7 November 2026 — P3c supplier catalogue validation and P2c handoff
+
+- Completed P3c supplier item references on `codex/supplier-product-catalog`: owner-only supplier/product mappings, exact decimal pack conversions, inactive/duplicate/tenant checks, transactional audit and a value-redacted audit filter. The catalogue stores no prices/tax, purchase orders, receipts, stock movements or accounting entries. Migration 020 is local-only and tested against disposable PostgreSQL WASM with synthetic fixtures.
+- Validation on this branch: backend `180 passed`; disposable database suite `233 assertions passed` (154 base, 21 recipe, 34 accounting draft and 24 supplier catalogue); frontend TypeScript/Vite build passed; frontend lint exited 0 with five existing warnings in unrelated `AuthGate`, `BusinessSettings` and `UsersPermissions`; `git diff --check` passed. Full Supabase/PostgREST transport and browser end-to-end tests remain outstanding.
+- GitHub CLI is not installed in this environment. The feature is not yet pushed and has no PR link; do not claim GitHub CI passed. P6a PR #17 remains the base review artifact, previously verified open/draft with six passed checks at its recorded head.
+- User confirmed rates must be changeable over time and requested printing stock barcodes. The next implementation is P2c print-only Code 128 labels for internal SKUs, with quantity selection and adjustable dimensions; this must have no database, stock, or accounting effects. P3d effective-dated GST/cost estimates follows, preserving existing snapshots and keeping 10% taxable GST as the initial rate.
+- Keep barcode physical-stock dimensions and scanner compatibility open for later printer verification. Preserve rate and accounting boundaries: GST-free/input-taxed/out-of-scope classifications remain separate; material/electricity/labour rates are estimates and must not affect inventory valuation or GL until approved.
+- No workbook, live Apps Script, production data, shared Supabase schema/settings, deploy, merge or paid resource was changed. Original checkout and its user files remain preserved.
+
 ## Apps Script audit and next milestone
 
 - Complete source audit written in `docs/ERP_SCRIPT_AUDIT.md`; reconciliation updated in `docs/ERP_HANDOVER_RECONCILIATION.md`. The ZIP hash is recorded there. The source remains outside Git.

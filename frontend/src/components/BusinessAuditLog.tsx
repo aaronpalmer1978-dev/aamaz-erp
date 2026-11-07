@@ -4,7 +4,7 @@ import type { BusinessContext } from './AuthGate'
 import { supabase } from '../lib/supabase'
 import './BusinessAuditLog.css'
 
-type EntityType = 'product' | 'supplier' | 'customer' | 'stock_movement' | 'sales_order' | 'stocktake' | 'product_recipe' | 'accounting_account' | 'journal_draft'
+type EntityType = 'product' | 'supplier' | 'customer' | 'stock_movement' | 'sales_order' | 'stocktake' | 'product_recipe' | 'accounting_account' | 'journal_draft' | 'supplier_product'
 type AuditEvent = {
   id: number
   actor_user_id: string | null
@@ -29,6 +29,7 @@ const labels: Record<EntityType, string> = {
   product_recipe: 'Product recipe',
   accounting_account: 'Accounting account',
   journal_draft: 'Journal draft',
+  supplier_product: 'Supplier item',
 }
 
 async function api<T>(path: string): Promise<T> {
@@ -98,7 +99,7 @@ export default function BusinessAuditLog({ business }: { business: BusinessConte
         <div>
           <p className="bal-eyebrow">ADMINISTRATION / BUSINESS HISTORY</p>
           <h2 id="bal-title">Business audit log</h2>
-          <p className="bal-muted">Recent product, supplier, customer, stock, order, recipe and accounting history for {business.name}.</p>
+          <p className="bal-muted">Recent product, supplier, customer, stock, order, recipe, accounting, and supplier item history for {business.name}.</p>
         </div>
         <div className="bal-badge"><History size={16} /> Owner access</div>
       </header>
@@ -117,6 +118,7 @@ export default function BusinessAuditLog({ business }: { business: BusinessConte
             <option value="product_recipe">Product recipes</option>
             <option value="accounting_account">Accounting accounts</option>
             <option value="journal_draft">Journal drafts</option>
+            <option value="supplier_product">Supplier items</option>
           </select>
           <button className="bal-button" type="button" onClick={() => setRefreshVersion(current => current + 1)} disabled={loading}>
             <RefreshCw size={15} /> Refresh
