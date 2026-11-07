@@ -2,12 +2,12 @@
 
 Updated 8 November 2026 (Australia/Perth).
 
-## 8 November 2026 — P7c PO and partial receipt workflow (local validation)
+## 8 November 2026 — P7c PO and partial receipt workflow (committed and pushed)
 
 - Continued in isolated worktree `C:\Users\aaron\.codex\worktrees\milestone-1-9\aamaz-erp`, branch `codex/purchase-order-receipts`, based on variant-discovery PR #28 (which contains the previously tested purchasing permission foundation from PR #27). The original checkout remains untouched.
 - Added migration 029 for tenant-scoped PO drafts, per-member creation/approval checks, Owner/delegated receipt checks, partial receipts, conversion snapshots, immutable receipt history and linked stock movements. Added API endpoints and a Purchase Orders UI that lists delivery history. No price, tax, AP, payment, accounting, supplier transmission or receipt reversal path is included. The existing inventory posting gate still defaults off and has no user-facing enable path.
 - Validation: full backend suite `261 passed`; all disposable PostgreSQL WASM regression scripts passed, including 31 new P7c assertions for grant boundaries, pack conversion, approval, partial/full receipt, idempotency, stock-ledger reconciliation, tenant isolation and audit rollback; frontend TypeScript/Vite build passed; lint exited 0 with five pre-existing warnings outside Purchase Orders; `git diff --check` passed. No shared database or live workbook was used; migration 029 was not applied outside the disposable tests.
-- P7c still cannot be treated as production-ready: receipt correction/reversal authority and workflow are unresolved, and Supabase/PostgREST transport plus authenticated browser integration have not been exercised. Posting stays off. The code and tests are locally validated; commit, push and draft PR handoff are the next actions.
+- P7c is committed as `86f410a` and pushed on `codex/purchase-order-receipts`, stacked on the variant-discovery branch for PR #28. The signed-in comparison page confirmed it is mergeable against that branch, but the PR was not submitted: the computer-use runtime stopped because it could not verify the current Windows browser URL with sufficient confidence. Receipt correction/reversal authority and workflow are unresolved, and Supabase/PostgREST transport plus authenticated browser integration have not been exercised. Posting stays off. Next: create the draft PR through an authenticated GitHub route, then continue the market-event/POS vertical workflow.
 - The product batch-cost/price preview remains separate in draft PR #29. Per the Owner's priority, next after this handoff is the market-event/POS sale and closeout vertical path; purchasing can continue through the existing ERP Sheet during the first release.
 
 ## 7 November 2026 — P7b receiver authorization and product-variant discovery
