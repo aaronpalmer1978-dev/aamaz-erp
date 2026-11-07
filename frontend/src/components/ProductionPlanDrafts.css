@@ -1,0 +1,42 @@
+.production-plans{display:flex;flex-direction:column;gap:16px;color:#18344b}
+.production-plans-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;padding:20px;background:linear-gradient(120deg,#eff6ff,#fff);border:1px solid #d8e5f0;border-radius:14px}
+.production-plans-eyebrow{margin:0 0 6px;color:#52708a;font-size:11px;font-weight:750;letter-spacing:.09em}
+.production-plans-heading h2{margin:0 0 7px;font-size:22px}
+.production-plans-heading p:last-child{margin:0;color:#64748b;font-size:13px}
+.production-plans-badge{display:inline-flex;align-items:center;gap:6px;flex:none;padding:8px 11px;border-radius:99px;background:#e8f5ed;color:#22633b;font-size:12px;font-weight:700}
+.production-plans-notice{padding:12px 14px;border:1px solid #cbdde9;border-radius:10px;background:#f6fafc;color:#49667e;font-size:13px;line-height:1.55}
+.production-plans-message{margin:0;padding:11px 13px;border:1px solid;border-radius:9px;font-size:13px}
+.production-plans-message.error{border-color:#fecdd3;background:#fff1f2;color:#9f1239}
+.production-plans-message.success{border-color:#bde8cc;background:#effaf3;color:#166534}
+.production-plan-form,.production-plan-list{display:flex;flex-direction:column;gap:14px;padding:18px;background:#fff;border:1px solid #dce5ed;border-radius:12px}
+.production-plans-section-title{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.production-plans-section-title h3,.production-plans-section-title h4{margin:0 0 4px;font-size:16px}
+.production-plans-section-title span{color:#64748b;font-size:12px}
+.production-plan-form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:13px}
+.production-plan-form-grid label{display:flex;flex-direction:column;gap:6px;font-size:13px;font-weight:650}
+.production-plan-form-grid label>span{color:#334b5e}
+.production-plan-form-grid input,.production-plan-form-grid select{width:100%;min-width:0;border:1px solid #cbd5e1;border-radius:8px;background:#fff;padding:9px 10px;color:#18344b;font:inherit}
+.production-plan-form-grid input[aria-invalid=true]{border-color:#e11d48;background:#fff7f8}
+.production-plan-form-grid small{color:#64748b;font-size:11px;font-weight:400}
+.production-plan-preview{display:flex;flex-direction:column;gap:10px;padding-top:4px}
+.production-plan-table-wrap{width:100%;overflow-x:auto}
+.production-plan-table-wrap table{width:100%;border-collapse:collapse;font-size:13px}
+.production-plan-table-wrap th,.production-plan-table-wrap td{padding:9px 8px;border-bottom:1px solid #e5ebf0;text-align:left;vertical-align:top;white-space:nowrap}
+.production-plan-table-wrap th{color:#64748b;font-size:12px;font-weight:650}
+.production-plan-table-wrap td strong,.production-plan-table-wrap td small{display:block}
+.production-plan-table-wrap td small{max-width:260px;margin-top:3px;overflow:hidden;color:#64748b;font-size:11px;text-overflow:ellipsis}
+.production-plan-form-actions{display:flex;justify-content:flex-end}
+.production-plan-form-actions button,.production-plan-load-more{display:inline-flex;align-items:center;justify-content:center;gap:7px;border:1px solid transparent;border-radius:8px;padding:9px 13px;background:#175d90;color:#fff;font-size:13px;font-weight:650;cursor:pointer}
+.production-plan-form-actions button:disabled{opacity:.5;cursor:not-allowed}
+.production-plans-spinner{animation:production-plans-spin 1s linear infinite}
+@keyframes production-plans-spin{to{transform:rotate(360deg)}}
+.production-plans-muted{display:flex;align-items:center;gap:7px;margin:0;color:#64748b;font-size:13px}
+.production-plan-reload{display:inline-flex;align-items:center;gap:6px;border:1px solid #cbdde9;border-radius:8px;padding:7px 10px;background:#f6fafc;color:#174b72;font:inherit;font-size:12px;cursor:pointer}
+.production-plan-card{display:flex;flex-direction:column;gap:10px;padding:14px;border:1px solid #e2e8f0;border-radius:10px}
+.production-plan-card>header{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+.production-plan-card>header strong,.production-plan-card>header small{display:block}
+.production-plan-card>header small,.production-plan-created{margin-top:4px;color:#64748b;font-size:11px}
+.production-plan-date{display:inline-flex;align-items:center;gap:6px;flex:none;color:#315b79;font-size:12px}
+.production-plan-card>p{margin:0;color:#49667e;font-size:13px}
+.production-plan-load-more{align-self:center;background:#f4f8fb;border-color:#cbdde9;color:#174b72}
+@media(max-width:680px){.production-plans-heading{flex-direction:column}.production-plan-form-grid{grid-template-columns:1fr}.production-plan-card>header{flex-direction:column}}
