@@ -17,13 +17,14 @@ import SalesOrders from './components/SalesOrders'
 import ProductRecipes from './components/ProductRecipes'
 import AccountingDrafts from './components/AccountingDrafts'
 import SupplierProductCatalog from './components/SupplierProductCatalog'
+import StockBarcodeLabels from './components/StockBarcodeLabels'
 import './App.css'
 
 const sections = [
   { name: 'Dashboard', icon: LayoutDashboard, items: ['Business Overview', 'Operations Overview'] },
   { name: 'Sales & Markets', icon: ShoppingCart, items: ['Customers', 'Customer Orders', 'Market POS', 'Invoices & Payments', 'Market Reconciliation'] },
   { name: 'Production', icon: Factory, items: ['Print Queue', 'Production Schedule', 'Printer Management', 'Maintenance'] },
-  { name: 'Inventory & Products', icon: Package, items: ['Products & SKUs', 'Components & BOMs', 'Stock Control', 'Product Costing'] },
+  { name: 'Inventory & Products', icon: Package, items: ['Products & SKUs', 'Print Stock Barcodes', 'Components & BOMs', 'Stock Control', 'Product Costing'] },
   { name: 'Finance & Accounting', icon: CircleDollarSign, items: ['Suppliers', 'Supplier Product Catalog', 'Expenses & Purchases', 'Bank Reconciliation', 'General Ledger', 'GST & BAS', 'Financial Reports'] },
   { name: 'Business Intelligence', icon: BarChart3, items: ['Sales Trending', 'Demand Forecasting', 'Social Intelligence'] },
   { name: 'Administration', icon: Settings, items: ['Users & Permissions', 'Business Settings', 'Audit Logs', 'Data Import & Export'] },
@@ -130,6 +131,8 @@ function Dashboard({ business, logout }: DashboardProps) {
             <UsersPermissions business={business} />
           ) : page === 'Products & SKUs' ? (
             <ProductCatalog key={business.id} business={business} />
+          ) : page === 'Print Stock Barcodes' ? (
+            <StockBarcodeLabels key={business.id} business={business} />
           ) : page === 'Components & BOMs' ? (
             <ProductRecipes key={business.id} business={business} />
           ) : page === 'Stock Control' ? (

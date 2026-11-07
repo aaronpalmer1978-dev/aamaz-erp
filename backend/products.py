@@ -130,9 +130,11 @@ async def list_products(
     business: Annotated[dict, Depends(get_current_business)],
     q: Annotated[str | None, Query(max_length=80)] = None,
     include_inactive: bool = False,
+    limit: Annotated[int, Query(ge=1, le=500)] = 100,
+    offset: Annotated[int, Query(ge=0)] = 0,
 ):
     await require_module_view(business_id, user, business, 'inventory_products')
-    params = {'order': 'sku.asc', 'limit': '100'}
+    params = {'order': 'sku.asc', 'limit': str(limit), 'offset': str(offset)}
     if not include_inactive:
         params['is_active'] = 'eq.true'
     if q and q.strip():
@@ -140,7 +142,7 @@ async def list_products(
         if term:
             params['or'] = f'(sku.ilike.*{term}*,product_name.ilike.*{term}*)'
     rows = await product_request('GET', business_id, user['access_token'], params=params)
-    return {'products': rows, 'limit': 100}
+    return {'products': rows, 'limit': limit, 'offset': offset}
 
 
 @router.post('/products', status_code=201)
