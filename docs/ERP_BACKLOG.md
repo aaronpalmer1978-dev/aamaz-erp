@@ -4,7 +4,7 @@ Updated 7 November 2026 (Australia/Perth). Completed means implemented and valid
 
 ## Current development milestone
 
-Draft PR [#16](https://github.com/aaronpalmer1978-dev/aamaz-erp/pull/16), on `codex/product-recipe-foundation`, is open above PR #14; its six recorded CI jobs passed. The active local branch is now `codex/accounting-draft-foundation`. P6a account and journal drafts are uncommitted and not fully validated. The disposable database test reports 33 assertions passing; full backend and frontend validation is pending. This work creates no posted status or posting RPC. The source audit, [transaction-rule matrix](ERP_TRANSACTION_RULE_MATRIX.md), and current [consolidated gap analysis and development plan](ERP_CONSOLIDATED_GAP_ANALYSIS.md) precede any further milestone work. No branch is merged or deployed.
+Draft PR [#17](https://github.com/aaronpalmer1978-dev/aamaz-erp/pull/17), on `codex/accounting-draft-foundation`, is open above recipe PR #16. All six GitHub CI jobs passed. P6a account and journal drafts are committed and locally validated; no posting status or RPC is included. The source audit, [transaction-rule matrix](ERP_TRANSACTION_RULE_MATRIX.md), and current [consolidated gap analysis and development plan](ERP_CONSOLIDATED_GAP_ANALYSIS.md) were committed before P6a implementation. No branch is merged or deployed.
 
 ### P2b — Admin-reviewed stocktake and stale-count protection
 
@@ -163,11 +163,11 @@ Draft PR [#16](https://github.com/aaronpalmer1978-dev/aamaz-erp/pull/16), on `co
 
 ### P6a — Configurable account catalog and balanced journal drafts (non-posting)
 
-**Status:** In progress on local branch `codex/accounting-draft-foundation`, based on the P4b recipe branch. Files are uncommitted and must be preserved. The disposable database test reports 33 assertions passing. Full backend tests, frontend build/lint and complete regression suites are pending; no draft PR is open yet.
+**Status:** Implemented and locally validated on `codex/accounting-draft-foundation`, based on the P4b recipe branch. Commits `52da76d` (audit and plan) and `b4a3679` (implementation) are in draft PR [#17](https://github.com/aaronpalmer1978-dev/aamaz-erp/pull/17), stacked on PR #16. Backend: 165 passed. Disposable PostgreSQL WASM: 153 existing database assertions, 21 recipe assertions and 34 accounting-draft assertions passed. Frontend build passed; lint exited 0 with five existing warnings in unrelated components. All six GitHub CI jobs passed; the database check reports one warning and one notice. The existing owner-only audit screen now filters accounting-account and journal-draft events while exposing changed-field names only.
 
 **Scope:** Business-scoped configurable account definitions with no seeded account codes; decimal-string inputs; exact balanced journal draft versions; idempotency, audit and void history. Drafts do not affect stock, cash, AR/AP or ledger balances. There is no post RPC, posted state, GST mapping, revenue/COGS recognition or opening-balance import.
 
-**Acceptance criteria:** API and database both validate exact cents and balanced totals; tenant and finance-action boundaries agree; direct table writes are denied; revisions/lines are append-only; duplicate commands are safe; audit failure rolls back the transaction; drafts serialize monetary values without binary floats; UI clearly labels work as draft-only; no live or shared database is used.
+**Acceptance criteria:** API and database both validate exact cents and balanced totals; tenant and finance-action boundaries agree; direct table writes are denied; revisions/lines are append-only; duplicate commands are safe; audit failure rolls back the transaction; drafts serialize monetary values without binary floats; UI clearly labels work as draft-only; owner-only business audit filters expose accounting account/journal draft event types without values; no live or shared database is used. Local checks and GitHub CI pass; full Supabase/PostgREST transport and browser end-to-end validation remain outstanding.
 
 **Dependencies/decisions:** Account codes, tax/account mappings, cash/accrual, GST rounding/attribution, recognition and posting/period approval are unresolved. Do not seed a chart, activate posting or grant finance actions to additional roles without approval.
 

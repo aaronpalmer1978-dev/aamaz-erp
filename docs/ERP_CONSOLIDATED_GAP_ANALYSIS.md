@@ -13,7 +13,7 @@ Updated 7 November 2026 (Australia/Perth). This is the current, dependency-order
 
 The new ERP has draft, unmerged foundations for temporary access, products, suppliers, customers, business and operational audit, inventory movements, order reservation/fulfilment, Admin-reviewed stocktake, and a non-posting recipe catalog. These feature branches are not deployed and do not change shared Supabase. Stock posting remains default-off. There is no complete market POS, packaging, purchasing/receiving, production, invoice/payment, posted general ledger, GST/BAS, or tested Social Intelligence import workflow.
 
-The current local branch is `codex/accounting-draft-foundation`, based on the recipe-catalog branch. It contains uncommitted P6a work for configurable account definitions and balanced, versioned **draft-only** journals. The disposable database test reports 33 assertions passing; backend and frontend regression validation is pending. The migration has no journal-posting RPC or `posted` status. Treat this as work in progress, not a completed or enabled accounting system. Preserve the working tree and validate it before committing or opening a draft PR.
+The current local branch is `codex/accounting-draft-foundation`, based on the recipe-catalog branch. P6a adds configurable account definitions and balanced, versioned **draft-only** journals. Commits `52da76d` and `b4a3679` are in draft PR [#17](https://github.com/aaronpalmer1978-dev/aamaz-erp/pull/17), stacked on PR #16. Local validation passes: 165 backend tests; disposable PostgreSQL WASM suites pass 153 existing database assertions, 21 recipe assertions and 34 accounting-draft assertions; frontend build passes; lint exits successfully with five pre-existing warnings in unrelated components. All six GitHub CI jobs passed; the database check reports one warning and one notice. Accounting audit events are available in the existing owner-only, value-redacted business audit view. The migration has no journal-posting RPC or `posted` status. This is not an enabled accounting system. Full Supabase/PostgREST transport and browser end-to-end validation remain outstanding.
 
 Earlier draft PRs and implementation details are summarized in [ERP_BACKLOG.md](ERP_BACKLOG.md) and [PROGRESS.md](PROGRESS.md). Draft PRs are review artifacts only; no branch is merged or deployed by this plan.
 
@@ -42,11 +42,11 @@ Keep existing stacked PR bases intact; refresh CI and resolve review failures wi
 
 **Acceptance:** branch ancestry is preserved; database/API/UI checks pass on the intended head; no shared Supabase or live workbook changes.
 
-### 1. Finish P6a accounting configuration and draft validation
+### 1. P6a complete — draft accounting foundation
 
-Complete the already-started account catalog and balanced journal drafts only. Do not seed account codes, invent accounting mappings, update balances, create a posted state, or add a post RPC. Restrict writes through the existing finance permission policy; do not grant new non-owner roles without approval. A draft revision or void must retain history and audit evidence.
+P6a is implemented on `codex/accounting-draft-foundation` in commit `b4a3679`; the audit and plan were committed first in `52da76d`. Draft PR [#17](https://github.com/aaronpalmer1978-dev/aamaz-erp/pull/17) is stacked on #16. Do not seed account codes, invent accounting mappings, update balances, create a posted state, or add a post RPC. Writes remain restricted through the existing finance permission policy. A draft revision or void retains history and audit evidence.
 
-**Acceptance:** exact decimal-string input; balanced-to-cent validation in API and database; business isolation and direct-write denial; append-only revisions; idempotent commands; sanitized errors; audit rollback; no GL balance or stock effect; no production/shared database use. Run the complete backend, disposable database and frontend regression suites before commit.
+**Acceptance:** exact decimal-string input; balanced-to-cent validation in API and database; business isolation and direct-write denial; append-only revisions; idempotent commands; sanitized errors; audit rollback; owner-only value-redacted audit filters for accounting-account and journal-draft events; no GL balance or stock effect; no production/shared database use. Accepted locally with 165 backend tests, 208 database assertions across base/recipe/accounting suites, frontend build and six passing CI jobs. Full Supabase/PostgREST transport and browser end-to-end validation remain outstanding.
 
 ### 2. Resolve the market POS authorizer, then complete sale-post stock handling
 
