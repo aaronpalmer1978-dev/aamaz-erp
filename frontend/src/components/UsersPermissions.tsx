@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { AlertCircle, CheckCircle2, RefreshCw, Shield, UserPlus, Users } from 'lucide-react'
 import type { BusinessContext } from './AuthGate'
 import { supabase } from '../lib/supabase'
@@ -7,7 +7,7 @@ import './UsersPermissions.css'
 type Role = 'owner' | 'admin' | 'manager' | 'staff' | 'accountant' | 'read_only'
 type AssignableRole = Exclude<Role, 'owner'>
 type PermissionFlags = { can_view: boolean; can_create: boolean; can_edit: boolean; can_delete: boolean; can_approve: boolean }
-type ModuleKey = 'dashboard' | 'sales_markets' | 'production' | 'inventory_products' | 'finance_accounting' | 'business_intelligence' | 'administration' | 'roster' | 'business_configuration'
+type ModuleKey = 'dashboard' | 'sales_markets' | 'production' | 'inventory_products' | 'finance_accounting' | 'business_intelligence' | 'administration' | 'roster' | 'business_configuration' | 'purchasing'
 type UserProfile = { user_id: string; email: string; first_name: string; last_name: string; display_name: string; phone: string }
 type ProfilesResponse = { profiles: UserProfile[] }
 type Membership = { id: string; business_id: string; user_id: string; role: Role; is_active: boolean; created_at?: string; updated_at?: string }
@@ -23,6 +23,7 @@ type InvitationResponse = { invitation_id: string; status: string }
 type Invitation = { id: string; email: string; proposed_role: AssignableRole; status: 'pending' | 'accepted' | 'revoked' | 'expired'; created_at: string; expires_at: string; accepted_at: string | null }
 type InvitationsResponse = { invitations: Invitation[]; limit: number }
 type TemporaryAccessResponse = { grants: TemporaryGrant[]; limit: number }
+type PurchasingPermissions = { membership_id: string; can_create: boolean; can_approve: boolean }
 
 const BASE = 'http://127.0.0.1:8000'
 const roles: AssignableRole[] = ['admin', 'manager', 'staff', 'accountant', 'read_only']
@@ -84,7 +85,11 @@ export default function UsersPermissions({ business }: { business: BusinessConte
   const [temporaryGrants, setTemporaryGrants] = useState<TemporaryGrant[]>([])
   const [temporaryAccessError, setTemporaryAccessError] = useState('')
   const [createdInvitation, setCreatedInvitation] = useState<InvitationResponse | null>(null)
-  const [selectedId, setSelectedId] = useState('')
+  const [selectedId, setSelectedIdState] = useState('')
+  const purchasingLoadVersion = useRef(0)
+  const [purchasingPermissions, setPurchasingPermissions] = useState<PurchasingPermissions | null>(null)
+  const [purchasingReason, setPurchasingReason] = useState('')
+  const [purchasingPermissionError, setPurchasingPermissionError] = useState('')
   const [selectedModule, setSelectedModule] = useState<ModuleKey>('dashboard')
   const [viewAllowed, setViewAllowed] = useState(true)
   const [roleChoice, setRoleChoice] = useState<AssignableRole>('staff')
@@ -103,6 +108,9 @@ export default function UsersPermissions({ business }: { business: BusinessConte
   const selectedTemporaryGrants = temporaryGrants.filter(grant => grant.membership_id === selectedId)
   const manageable = owner && !!selected && selected.role !== 'owner'
   const root = `/api/business/${business.id}`
+
+  const fetchPurchasingPermissions = useCallback((membershipId: string) =>
+    api<PurchasingPermissions>(`${root}/users/${membershipId}/purchasing-permissions`), [root])
 
   const reload = useCallback(async () => {
     setLoading(true)
@@ -154,6 +162,22 @@ export default function UsersPermissions({ business }: { business: BusinessConte
   }, [root, business.id])
 
   useEffect(() => { void reload() }, [reload])
+  function setSelectedId(membershipId: string) {
+    const member = members.find(candidate => candidate.id === membershipId)
+    setSelectedIdState(membershipId)
+    setPurchasingPermissions(null)
+    setPurchasingPermissionError('')
+    setPurchasingReason('')
+    const requestVersion = ++purchasingLoadVersion.current
+    if (!owner || !member || member.role === 'owner') return
+    void fetchPurchasingPermissions(member.id).then(result => {
+      if (requestVersion === purchasingLoadVersion.current) setPurchasingPermissions(result)
+    }).catch(caught => {
+      if (requestVersion === purchasingLoadVersion.current) {
+        setPurchasingPermissionError(caught instanceof Error ? caught.message : 'Unable to load purchasing permissions.')
+      }
+    })
+  }
   useEffect(() => {
     if (!selected) return
     if (selected.role !== 'owner') setRoleChoice(selected.role)
@@ -229,6 +253,20 @@ export default function UsersPermissions({ business }: { business: BusinessConte
     if (!manageable || !window.confirm(`Set ${selectedModule} view access to ${viewAllowed ? 'allowed' : 'denied'}?`)) return
     const permissions = { ...emptyFlags(), can_view: viewAllowed }
     void run(() => api(`${root}/users/${selectedId}/permissions`, 'PATCH', { module_key: selectedModule, permissions }).then(() => {}), 'Module view permission updated.')
+  }
+
+  function savePurchasingPermissions() {
+    if (!manageable || !selected || !selected.is_active || !purchasingPermissions) return
+    if (purchasingPermissions.can_approve && selected.role !== 'admin') return
+    void run(async () => {
+      await api(`${root}/users/${selected.id}/purchasing-permissions`, 'PUT', {
+        can_create: purchasingPermissions.can_create,
+        can_approve: purchasingPermissions.can_approve,
+        reason: purchasingReason.trim(),
+      })
+      setPurchasingReason('')
+      setPurchasingPermissions(await fetchPurchasingPermissions(selected.id))
+    }, 'Additional purchasing access updated.')
   }
 
   function createTemporaryAccess(event: React.FormEvent<HTMLFormElement>) {
@@ -319,7 +357,19 @@ export default function UsersPermissions({ business }: { business: BusinessConte
               <p className="up-mono">{selected.id}</p>
               <div className="up-controls"><label>Role<select value={roleChoice} onChange={event => setRoleChoice(event.target.value as AssignableRole)}>{roles.map(role => <option key={role} value={role}>{role}</option>)}</select></label><button type="button" className="up-button up-primary" disabled={busy} onClick={changeRole}>Save role</button><button type="button" className="up-button up-secondary" disabled={busy} onClick={changeActive}>{selected.is_active ? 'Suspend membership' : 'Reactivate membership'}</button></div>
               <div className="up-divider" />
-              <h4>Module view access</h4><p className="up-muted">Write and approval permissions remain disabled by the backend until enforcement is implemented across ERP modules.</p>
+              <h4>Additional purchasing access</h4>
+              <p className="up-muted">This adds individual permissions on top of the selected member’s role-group defaults. It never changes their role or grants Owner access. Purchase orders stay internal and non-posting; receiving, stock, supplier payments and accounting remain disabled.</p>
+              {purchasingPermissionError && <div className="up-notice up-error" role="alert"><AlertCircle size={18} /> {purchasingPermissionError}</div>}
+              {!purchasingPermissions ? <p className="up-muted">Loading purchasing permissions…</p> : <div className="up-form up-purchasing-permissions">
+                <label className="up-checkbox"><input type="checkbox" checked={purchasingPermissions.can_create} onChange={event => setPurchasingPermissions({ ...purchasingPermissions, can_create: event.target.checked })} /> Allow creating purchase order drafts</label>
+                <label className="up-checkbox"><input type="checkbox" checked={purchasingPermissions.can_approve} disabled={selected.role !== 'admin'} onChange={event => setPurchasingPermissions({ ...purchasingPermissions, can_approve: event.target.checked })} /> Allow approving purchase orders (Admin role and explicit grant required)</label>
+                {selected.role !== 'admin' && <p className="up-muted">Approval access is available only to members in the Admin group. Changing this member’s role clears their individual access grants.</p>}
+                <label>Reason<input required minLength={3} maxLength={500} value={purchasingReason} onChange={event => setPurchasingReason(event.target.value)} placeholder="Why is this extra purchasing access needed?" /></label>
+                <button type="button" className="up-button up-primary" disabled={busy || !selected.is_active || !purchasingReason.trim() || purchasingReason.trim().length < 3} onClick={savePurchasingPermissions}>Save additional access</button>
+                {!selected.is_active && <p className="up-muted">Reactivate this membership before changing its permissions.</p>}
+              </div>}
+              <div className="up-divider" />
+              <h4>Module view access</h4><p className="up-muted">These controls change view access only. Purchasing actions are managed separately above and will be usable when purchase-order actions are implemented.</p>
               <div className="up-controls"><label>Module<select value={selectedModule} onChange={event => setSelectedModule(event.target.value as ModuleKey)}>{modules.map(module => <option key={module.key} value={module.key}>{module.label}</option>)}</select></label><label className="up-checkbox"><input type="checkbox" checked={viewAllowed} onChange={event => setViewAllowed(event.target.checked)} /> Allow viewing</label><button type="button" className="up-button up-primary" disabled={busy} onClick={saveViewPermission}>Save view permission</button></div>
               <div className="up-divider" />
               <h4>Temporary view access</h4>

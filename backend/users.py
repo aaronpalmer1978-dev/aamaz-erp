@@ -13,7 +13,7 @@ router = APIRouter(prefix='/api/business/{business_id}', tags=['Users & Permissi
 MODULE_KEYS = (
     'dashboard', 'sales_markets', 'production', 'inventory_products',
     'finance_accounting', 'business_intelligence', 'administration', 'roster',
-    'business_configuration',
+    'business_configuration', 'purchasing',
 )
 ACTIONS = ('view', 'create', 'edit', 'delete', 'approve')
 ROLE_DEFAULTS = {
@@ -167,10 +167,21 @@ async def resolve_effective_permissions(
     for override in overrides:
         module = override.get('module_key')
         if module in permissions:
-            permissions[module] = {
-                f'can_{action}': override.get(f'can_{action}') is True
-                for action in ACTIONS
-            }
+            if module == 'purchasing':
+                # Purchasing overrides add per-member actions to the role group's
+                # defaults. They do not remove baseline role access.
+                permissions[module] = {
+                    f'can_{action}': permissions[module][f'can_{action}']
+                    or override.get(f'can_{action}') is True
+                    for action in ACTIONS
+                }
+                if membership['role'] not in {'owner', 'admin'}:
+                    permissions[module]['can_approve'] = False
+            else:
+                permissions[module] = {
+                    f'can_{action}': override.get(f'can_{action}') is True
+                    for action in ACTIONS
+                }
             if override.get('can_view') is False:
                 explicitly_denied.add(module)
 
