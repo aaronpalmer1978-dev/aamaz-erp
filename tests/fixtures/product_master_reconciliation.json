@@ -17,6 +17,7 @@
     "product_name": "Synthetic Demo Item",
     "description": null,
     "category": "Toys",
-    "sub_category": null
+    "sub_category": null,
+    "base_unit": null
   }
 }

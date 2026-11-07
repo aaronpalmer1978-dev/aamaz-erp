@@ -77,11 +77,11 @@ try {
     INSERT INTO public.business_memberships(business_id,user_id,role,is_active) VALUES
       ('${businessA}','${ownerA}','owner',true),
       ('${businessB}','${ownerB}','owner',true);
-    INSERT INTO public.business_products(business_id,id,sku,product_name) VALUES
-      ('${businessA}','${parentA}','SYN-REC-001','Synthetic Parent'),
-      ('${businessA}','${childB}','SYN-CMP-001','Synthetic Component'),
-      ('${businessA}','${childC}','SYN-TPL-001','Synthetic Build'),
-      ('${businessB}','30000000-0000-0000-0000-000000000004','OTHER-001','Other Tenant Product');
+    INSERT INTO public.business_products(business_id,id,sku,product_name,base_unit) VALUES
+      ('${businessA}','${parentA}','SYN-REC-001','Synthetic Parent','each'),
+      ('${businessA}','${childB}','SYN-CMP-001','Synthetic Component','kg'),
+      ('${businessA}','${childC}','SYN-TPL-001','Synthetic Build','each'),
+      ('${businessB}','30000000-0000-0000-0000-000000000004','OTHER-001','Other Tenant Product',NULL);
   `);
 
   const acl = (await db.query(`
@@ -94,7 +94,7 @@ try {
     { line_type: 'PRINT', child_product_id: childB, quantity: '125.500000', quantity_unit: 'g',
       base_unit: 'kg', conversion_to_base: '0.001000000', is_required: true, notes: 'synthetic filament' },
     { line_type: 'BUILD', child_product_id: childC, quantity: '1.000000', quantity_unit: 'each', is_required: false },
-    { line_type: 'PACKAGING', child_product_id: childB, quantity: '1.000000', quantity_unit: 'each', is_required: false },
+    { line_type: 'PACKAGING', child_product_id: childC, quantity: '1.000000', quantity_unit: 'each', is_required: false },
   ];
   const created = await asUser('authenticated', ownerA,
     'SELECT public.aamaz_create_product_recipe_version($1,$2,$3,$4::jsonb) AS result',
@@ -102,6 +102,14 @@ try {
   const first = created.rows[0].result;
   check('owner creates a versioned recipe with explicit units and requiredness',
     first.revision === 1 && first.line_count === 3 && first.replayed === false);
+
+  await expectError('recipe line rejects a unit that differs from the product base unit','authenticated',ownerA,
+    'SELECT public.aamaz_create_product_recipe_version($1,$2,$3,$4::jsonb)', '23514',
+    [businessA, parentA, 'recipe-base-unit-mismatch-001', JSON.stringify([
+      {line_type:'PRINT',child_product_id:childB,quantity:'1',quantity_unit:'g'},
+    ])]);
+  await expectError('referenced product base unit cannot be changed in place','authenticated',ownerA,
+    `UPDATE public.business_products SET base_unit='piece' WHERE business_id='${businessA}' AND id='${childB}'`, '23514');
 
   const replay = await asUser('authenticated', ownerA,
     'SELECT public.aamaz_create_product_recipe_version($1,$2,$3,$4::jsonb) AS result',
@@ -135,8 +143,8 @@ try {
   await expectError('recipe rejects duplicate item/type/unit rows rather than silently losing quantity','authenticated',ownerA,
     'SELECT public.aamaz_create_product_recipe_version($1,$2,$3,$4::jsonb)', '22023',
     [businessA, parentA, 'recipe-duplicate-001', JSON.stringify([
-      {line_type:'PRINT',child_product_id:childB,quantity:'1',quantity_unit:'g'},
-      {line_type:'PRINT',child_product_id:childB,quantity:'2',quantity_unit:'g'},
+      {line_type:'PACKAGING',child_product_id:childC,quantity:'1',quantity_unit:'each'},
+      {line_type:'PACKAGING',child_product_id:childC,quantity:'2',quantity_unit:'each'},
     ])]);
 
   const cycleSeed = await asUser('authenticated', ownerA,
@@ -149,7 +157,7 @@ try {
   await expectError('build recipe graph rejects cycles transactionally','authenticated',ownerA,
     'SELECT public.aamaz_create_product_recipe_version($1,$2,$3,$4::jsonb)', '22023',
     [businessA, childC, 'recipe-cycle-close-001', JSON.stringify([
-      {line_type:'BUILD',child_product_id:childB,quantity:'1',quantity_unit:'each'},
+      {line_type:'BUILD',child_product_id:childB,quantity:'1',quantity_unit:'g',base_unit:'kg',conversion_to_base:'0.001'},
     ])]);
   const failedCycle = await db.query(`SELECT count(*)::int AS n FROM public.business_product_recipe_versions
     WHERE business_id=$1 AND idempotency_key='recipe-cycle-close-001'`, [businessA]);

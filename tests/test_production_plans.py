@@ -54,9 +54,10 @@ def test_direct_recipe_requirement_math_uses_decimal_precision():
         'conversion_to_base': '0.001000000',
         'is_required': True,
         'notes': 'synthetic material',
-    }, Decimal('12.000000'))
-    assert requirement['quantity'] == '37.500000000000'
-    assert requirement['quantity_unit'] == 'g'
+    }, Decimal('12.000000'), 'kg')
+    assert requirement['quantity'] == '0.0375'
+    assert requirement['quantity_unit'] == 'kg'
+    assert requirement['entered_quantity_unit'] == 'g'
     assert requirement['planning_only'] is True
     assert requirement['conversion_to_base'] == '0.001000000'
 
@@ -73,7 +74,7 @@ def test_create_plan_enforces_existing_module_permissions_and_calls_rpc(monkeypa
 
     async def rows(table, token, params, **kwargs):
         if table == 'business_products':
-            return [{'id': plan_body()['product_id']}]
+            return [{'id': plan_body()['product_id'], 'base_unit': 'each'}]
         if table == 'business_product_recipe_versions':
             return [{'id': plan_body()['recipe_version_id'], 'parent_product_id': plan_body()['product_id']}]
         raise AssertionError(f'Unexpected planning query: {table}')
@@ -132,7 +133,7 @@ def test_create_plan_rejects_wrong_recipe_parent_before_rpc(monkeypatch):
 
     async def rows(table, token, params, **kwargs):
         if table == 'business_products':
-            return [{'id': plan_body()['product_id']}]
+            return [{'id': plan_body()['product_id'], 'base_unit': 'each'}]
         if table == 'business_product_recipe_versions':
             return []
         raise AssertionError(f'Unexpected planning query: {table}')
@@ -147,6 +148,28 @@ def test_create_plan_rejects_wrong_recipe_parent_before_rpc(monkeypatch):
     with TestClient(main.app) as client:
         response = client.request('POST', f'/api/business/{BUSINESS}/production/plans', json=plan_body())
     assert response.status_code == 404
+
+
+def test_create_plan_requires_explicit_root_base_unit_before_rpc(monkeypatch):
+    set_context('owner')
+
+    async def allow(*args):
+        return None
+
+    async def rows(table, token, params, **kwargs):
+        assert table == 'business_products'
+        return [{'id': plan_body()['product_id'], 'base_unit': None}]
+
+    async def unexpected(*args, **kwargs):
+        raise AssertionError('RPC must not run without a configured product unit')
+
+    monkeypatch.setattr(production_plans, 'require_module_view', allow)
+    monkeypatch.setattr(production_plans, 'require_module_action', allow)
+    monkeypatch.setattr(production_plans, 'query_rows', rows)
+    monkeypatch.setattr(production_plans, 'create_production_plan_draft', unexpected)
+    with TestClient(main.app) as client:
+        response = client.request('POST', f'/api/business/{BUSINESS}/production/plans', json=plan_body())
+    assert response.status_code == 422
 
 
 def test_plan_list_is_paged_and_returns_direct_quantity_reconciliation(monkeypatch):
@@ -177,9 +200,14 @@ def test_plan_list_is_paged_and_returns_direct_quantity_reconciliation(monkeypat
                 'line_number': 1, 'line_type': 'PRINT',
                 'child_product_id': '30000000-0000-0000-0000-000000000002',
                 'quantity': '3.125000', 'quantity_unit': 'g',
-                'base_unit': None, 'conversion_to_base': None,
+                'base_unit': 'kg', 'conversion_to_base': '0.001000000',
                 'is_required': True, 'notes': None,
             }]
+        if table == 'business_products':
+            return [
+                {'id': plan_body()['product_id'], 'base_unit': 'each'},
+                {'id': '30000000-0000-0000-0000-000000000002', 'base_unit': 'kg'},
+            ]
         raise AssertionError(f'Unexpected planning query: {table}')
 
     monkeypatch.setattr(production_plans, 'require_module_view', allow)
@@ -192,7 +220,9 @@ def test_plan_list_is_paged_and_returns_direct_quantity_reconciliation(monkeypat
     assert result['limit'] == 7 and result['offset'] == 14 and result['has_more'] is False
     draft = result['plan_drafts'][0]
     assert draft['recipe_revision'] == 3
-    assert draft['requirements'][0]['quantity'] == '37.500000000000'
+    assert draft['product_base_unit'] == 'each'
+    assert draft['requirements'][0]['quantity'] == '0.0375'
+    assert draft['requirements'][0]['quantity_unit'] == 'kg'
     assert draft['requirements'][0]['planning_only'] is True
     assert calls[0][1]['business_id'] == f'eq.{BUSINESS}'
     assert calls[0][1]['limit'] == '8'

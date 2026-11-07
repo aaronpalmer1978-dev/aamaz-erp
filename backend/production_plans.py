@@ -16,6 +16,7 @@ router = APIRouter(prefix='/api/business/{business_id}/production', tags=['Produ
 PLAN_COLUMNS = (
     'id,business_id,product_id,recipe_version_id,planned_quantity,due_on,created_by,created_at'
 )
+PRODUCT_COLUMNS = 'id,base_unit'
 LINE_COLUMNS = (
     'recipe_version_id,line_number,line_type,child_product_id,quantity,quantity_unit,'
     'base_unit,conversion_to_base,is_required,notes'
@@ -109,14 +110,25 @@ async def create_production_plan_draft(
     return result
 
 
-def serialize_requirement(line: dict, planned_quantity: Decimal) -> dict:
+def serialize_requirement(
+    line: dict,
+    planned_quantity: Decimal,
+    product_base_unit: str | None = None,
+) -> dict:
     try:
         item_quantity = Decimal(str(line['quantity']))
-        if not item_quantity.is_finite() or not planned_quantity.is_finite():
+        conversion = Decimal(str(line.get('conversion_to_base') or '1'))
+        if (
+            not item_quantity.is_finite()
+            or not planned_quantity.is_finite()
+            or not conversion.is_finite()
+            or conversion <= 0
+        ):
             raise InvalidOperation
         with localcontext() as context:
             context.prec = 50
-            required_quantity = item_quantity * planned_quantity
+            required_quantity = item_quantity * planned_quantity * conversion
+            required_quantity_text = format(required_quantity.normalize(context), 'f')
     except (KeyError, ValueError, TypeError, InvalidOperation, ArithmeticError) as exc:
         raise HTTPException(status_code=503, detail='Invalid production recipe data') from exc
     return {
@@ -124,8 +136,9 @@ def serialize_requirement(line: dict, planned_quantity: Decimal) -> dict:
         'line_type': line['line_type'],
         'product_id': line['child_product_id'],
         'per_unit_quantity': format(item_quantity, 'f'),
-        'quantity': format(required_quantity, 'f'),
-        'quantity_unit': line['quantity_unit'],
+        'quantity': required_quantity_text,
+        'quantity_unit': product_base_unit or line['base_unit'] or line['quantity_unit'],
+        'entered_quantity_unit': line['quantity_unit'],
         'base_unit': line['base_unit'],
         'conversion_to_base': line['conversion_to_base'],
         'is_required': line['is_required'],
@@ -178,6 +191,20 @@ async def list_production_plan_drafts(
             grouped[recipe_id].append(line)
 
     serialized = []
+    product_ids = {str(UUID(row['product_id'])) for row in drafts}
+    product_ids.update(str(UUID(line['child_product_id'])) for line in lines)
+    product_units = []
+    sorted_product_ids = sorted(product_ids)
+    # Keep each PostgREST `in` filter comfortably below common URL and row caps.
+    for start in range(0, len(sorted_product_ids), 500):
+        product_batch = sorted_product_ids[start:start + 500]
+        product_units.extend(await query_rows('business_products', user['access_token'], {
+            'select': PRODUCT_COLUMNS,
+            'business_id': f'eq.{business_id}',
+            'id': f'in.({",".join(product_batch)})',
+            'limit': str(len(product_batch)),
+        }))
+    base_units = {str(row['id']): row.get('base_unit') for row in product_units}
     for row in drafts:
         try:
             quantity = Decimal(str(row['planned_quantity']))
@@ -188,7 +215,13 @@ async def list_production_plan_drafts(
             **row,
             'planned_quantity': format(quantity, 'f'),
             'recipe_revision': recipe_revisions.get(recipe_id),
-            'requirements': [serialize_requirement(line, quantity) for line in grouped[recipe_id]],
+            'product_base_unit': base_units.get(str(row['product_id'])),
+            'requirements': [
+                serialize_requirement(
+                    line, quantity, base_units.get(str(line['child_product_id']))
+                )
+                for line in grouped[recipe_id]
+            ],
         })
     return {
         'plan_drafts': serialized,
@@ -212,7 +245,7 @@ async def create_production_plan(
     # Verify the chosen item and recipe before the database RPC. The RPC repeats
     # the critical tenant, active-product, recipe-parent and permission checks.
     product = await query_rows('business_products', user['access_token'], {
-        'select': 'id',
+        'select': PRODUCT_COLUMNS,
         'business_id': f'eq.{business_id}',
         'id': f'eq.{request.product_id}',
         'is_active': 'eq.true',
@@ -220,6 +253,8 @@ async def create_production_plan(
     })
     if not product:
         raise HTTPException(status_code=404, detail='Active product not found')
+    if not product[0].get('base_unit'):
+        raise HTTPException(status_code=422, detail='Set the product inventory base unit before creating a production plan')
     recipe = await query_rows('business_product_recipe_versions', user['access_token'], {
         'select': 'id,parent_product_id',
         'business_id': f'eq.{business_id}',

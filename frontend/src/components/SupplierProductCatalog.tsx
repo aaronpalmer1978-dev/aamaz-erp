@@ -5,7 +5,7 @@ import { supabase } from '../lib/supabase'
 import './SupplierProductCatalog.css'
 
 type Supplier = { id: string; supplier_name: string; is_active: boolean }
-type Product = { id: string; sku: string; product_name: string; is_active: boolean }
+type Product = { id: string; sku: string; product_name: string; base_unit: string | null; is_active: boolean }
 type SupplierProduct = {
   id: string
   business_id: string
@@ -234,15 +234,23 @@ export default function SupplierProductCatalog({ business }: { business: Busines
             </select>
           </label>
           <label>AAMAZ product
-            <select required value={form.product_id} disabled={Boolean(editingId) || busy} onChange={event => setForm(value => ({ ...value, product_id: event.target.value }))}>
+            <select required value={form.product_id} disabled={Boolean(editingId) || busy} onChange={event => {
+              const selected = activeProducts.find(product => product.id === event.target.value)
+              setForm(value => ({
+                ...value,
+                product_id: event.target.value,
+                inventory_unit: selected?.base_unit ?? '',
+                units_per_purchase_unit: '',
+              }))
+            }}>
               <option value="">Choose product</option>
-              {activeProducts.map(product => <option key={product.id} value={product.id}>{product.sku} — {product.product_name}</option>)}
+              {activeProducts.map(product => <option key={product.id} value={product.id}>{product.sku} — {product.product_name}{product.base_unit ? ` · ${product.base_unit}` : ' · unit not set'}</option>)}
             </select>
           </label>
           <label>Supplier item code<input maxLength={80} value={form.supplier_item_code} disabled={busy} onChange={event => setForm(value => ({ ...value, supplier_item_code: event.target.value }))} /></label>
           <label>Supplier item name<input maxLength={160} value={form.supplier_product_name} disabled={busy} onChange={event => setForm(value => ({ ...value, supplier_product_name: event.target.value }))} /></label>
           <label>Purchase unit<input required maxLength={24} pattern="[a-zA-Z0-9][a-zA-Z0-9._/-]{0,23}" placeholder="e.g. spool" value={form.purchase_unit} disabled={busy} onChange={event => setForm(value => ({ ...value, purchase_unit: event.target.value }))} /></label>
-          <label>AAMAZ inventory unit<input required maxLength={24} pattern="[a-zA-Z0-9][a-zA-Z0-9._/-]{0,23}" placeholder="e.g. g" value={form.inventory_unit} disabled={busy} onChange={event => setForm(value => ({ ...value, inventory_unit: event.target.value }))} /></label>
+          <label>AAMAZ inventory unit<input required maxLength={24} pattern="[a-zA-Z0-9][a-zA-Z0-9._/-]{0,23}" placeholder="e.g. g" value={form.inventory_unit} disabled={busy || Boolean(productsById.get(form.product_id)?.base_unit)} onChange={event => setForm(value => ({ ...value, inventory_unit: event.target.value }))} /><small>{productsById.get(form.product_id)?.base_unit ? 'Matches the selected product’s inventory base unit.' : 'Set the product base unit first when this product has a confirmed inventory unit.'}</small></label>
           <label>Inventory units per purchase unit<input required maxLength={28} inputMode="decimal" pattern="[0-9]+(\.[0-9]{1,9})?" placeholder="e.g. 1000" value={form.units_per_purchase_unit} disabled={busy} onChange={event => setForm(value => ({ ...value, units_per_purchase_unit: event.target.value }))} /></label>
           <label className="spc-notes-field">Notes<input maxLength={1000} value={form.notes} disabled={busy} onChange={event => setForm(value => ({ ...value, notes: event.target.value }))} /></label>
         </div>

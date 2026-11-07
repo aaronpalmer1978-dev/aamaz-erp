@@ -1,7 +1,9 @@
 import json
 from pathlib import Path
 
+import pytest
 from fastapi import HTTPException
+from pydantic import ValidationError
 
 import main
 import products
@@ -51,6 +53,18 @@ def test_owner_creates_normalized_product_in_active_business(monkeypatch):
     assert captured['token'] == 'test-token'
     expected = dict(fixture['expected_api_payload'], business_id=BUSINESS)
     assert captured['payload'] == expected
+
+
+def test_product_base_unit_is_normalized_and_rejects_ambiguous_labels():
+    request = products.ProductCreate(
+        sku='SYN-UNIT-001', product_name='Synthetic Unit Product', base_unit=' G '
+    )
+    assert request.base_unit == 'g'
+
+    with pytest.raises(ValidationError):
+        products.ProductCreate(
+            sku='SYN-UNIT-002', product_name='Synthetic Invalid Unit', base_unit='g each'
+        )
 
 
 def test_staff_search_is_tenant_filtered_and_only_returns_active_by_default(monkeypatch):

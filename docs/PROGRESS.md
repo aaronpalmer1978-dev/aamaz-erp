@@ -2,6 +2,15 @@
 
 Updated 7 November 2026 (Australia/Perth).
 
+## 7 November 2026 — P1b canonical product inventory units
+
+- Added optional owner-entered inventory base units to product create/update/list APIs and the Product Master UI, with normalized validation and transactional audit snapshots. Database migration 024 enforces compatibility with supplier inventory units, recipe line conversion targets and production plan root/component requirements; referenced units cannot silently change.
+- Supplier catalog and recipe selection now display configured product units. Selecting a product in supplier mapping uses the configured base unit and clears the old pack conversion so it must be entered explicitly. Production-plan calculations use exact Decimal multiplication and explicit conversion factors, presenting concise exact decimal strings. Product IDs are fetched in bounded batches.
+- This is still master-data/plan validation only. Existing product units remain unset until owner confirmation; supplier pack quantities remain explicit; the migration creates no stock or financial effects. Nested build expansion and stock execution are still separate.
+- Validation: full backend suite `220 passed`; disposable PostgreSQL WASM suite `313 assertions passed` across all migrations and regression harnesses using synthetic identities/data; Code 128 payload tests `2 passed`; frontend TypeScript/Vite build passed; lint exited 0 with five existing warnings in unrelated `AuthGate`, `BusinessSettings` and `UsersPermissions`; final `git diff --check` passed.
+- Branch `codex/product-base-units` is based on P7a head `e4ed724` from draft PR #24. It remains uncommitted and unpushed at this handoff. Original checkout and uncommitted local work remain untouched. Next: final diff review, commit and publish a draft PR stacked on #24, then check CI.
+- Stock barcode printing is included through the P2c PR #20 ancestry and appears under **Inventory & Products → Print Stock Barcodes**. It prints selectable, adjustable Code 128 labels for the internal product SKU and has no stock or accounting effect. Physical printer/media/scanner compatibility remains unverified.
+
 ## 7 November 2026 — P7a non-posting procurement planning drafts
 
 - Implemented an owner-only procurement planning workflow on `codex/procurement-plan-drafts`, based on P4c head `e37bf18`. It creates immutable, idempotent plan drafts from active supplier/product references and snapshots the selected supplier unit conversion. A plan is not a purchase order and is not sent to a supplier.

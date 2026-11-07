@@ -13,6 +13,7 @@ type Product = {
   description: string | null
   category: string | null
   sub_category: string | null
+  base_unit: string | null
   is_active: boolean
   created_at: string
   updated_at: string
@@ -36,11 +37,12 @@ type FormValues = {
   description: string
   category: string
   sub_category: string
+  base_unit: string
 }
 
 const BASE = 'http://127.0.0.1:8000'
 const emptyForm = (): FormValues => ({
-  sku: '', legacy_sku: '', product_name: '', description: '', category: '', sub_category: '',
+  sku: '', legacy_sku: '', product_name: '', description: '', category: '', sub_category: '', base_unit: '',
 })
 
 async function api<T>(path: string, method = 'GET', body?: unknown): Promise<T> {
@@ -127,6 +129,7 @@ export default function ProductCatalog({ business }: { business: BusinessContext
       description: product.description ?? '',
       category: product.category ?? '',
       sub_category: product.sub_category ?? '',
+      base_unit: product.base_unit ?? '',
     })
     setNotice('')
     setError('')
@@ -151,6 +154,7 @@ export default function ProductCatalog({ business }: { business: BusinessContext
       description: form.description.trim() || null,
       category: form.category.trim() || null,
       sub_category: form.sub_category.trim() || null,
+      base_unit: form.base_unit.trim().toLowerCase() || null,
     }
     try {
       if (editingId) {
@@ -223,6 +227,7 @@ export default function ProductCatalog({ business }: { business: BusinessContext
               <label>Product name<input required maxLength={160} value={form.product_name} onChange={event => setForm({ ...form, product_name: event.target.value })} /></label>
               <label>Category<input maxLength={100} value={form.category} onChange={event => setForm({ ...form, category: event.target.value })} /></label>
               <label>Subcategory<input maxLength={100} value={form.sub_category} onChange={event => setForm({ ...form, sub_category: event.target.value })} /></label>
+              <label>Inventory base unit<input maxLength={24} placeholder="e.g. each, g, kg" value={form.base_unit} onChange={event => setForm({ ...form, base_unit: event.target.value })} /><small>Optional. Enter the unit confirmed for this product; changing a unit after it is used requires a controlled migration.</small></label>
               <label className="pc-wide">Description<textarea rows={3} maxLength={2000} value={form.description} onChange={event => setForm({ ...form, description: event.target.value })} /></label>
             </div>
             <div className="pc-actions">
@@ -240,14 +245,15 @@ export default function ProductCatalog({ business }: { business: BusinessContext
         </div>
         <div className="pc-table-wrap">
           <table className="pc-table">
-            <thead><tr><th>SKU</th><th>Product</th><th>Category</th><th>State</th><th>Updated</th>{canManage && <th>Actions</th>}</tr></thead>
+            <thead><tr><th>SKU</th><th>Product</th><th>Category</th><th>Inventory unit</th><th>State</th><th>Updated</th>{canManage && <th>Actions</th>}</tr></thead>
             <tbody>
-              {loading ? <tr><td colSpan={canManage ? 6 : 5}>Loading products…</td></tr> :
+              {loading ? <tr><td colSpan={canManage ? 7 : 6}>Loading products…</td></tr> :
                 products.map(product => (
                   <tr key={product.id} className={!product.is_active ? 'pc-inactive' : ''}>
                     <td><strong>{product.sku}</strong></td>
                     <td>{product.product_name}{product.legacy_sku && <small>Legacy SKU: {product.legacy_sku}</small>}{product.description && <small>{product.description}</small>}</td>
                     <td>{[product.category, product.sub_category].filter(Boolean).join(' / ') || '—'}</td>
+                    <td>{product.base_unit ?? 'Not set'}</td>
                     <td>{product.is_active ? 'Active' : 'Archived'}</td>
                     <td>{new Date(product.updated_at).toLocaleString()}</td>
                     {canManage && <td className="pc-row-actions">
@@ -259,7 +265,7 @@ export default function ProductCatalog({ business }: { business: BusinessContext
                     </td>}
                   </tr>
                 ))}
-              {!loading && products.length === 0 && <tr><td colSpan={canManage ? 6 : 5}>No products found.</td></tr>}
+              {!loading && products.length === 0 && <tr><td colSpan={canManage ? 7 : 6}>No products found.</td></tr>}
             </tbody>
           </table>
         </div>

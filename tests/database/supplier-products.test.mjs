@@ -118,6 +118,21 @@ try {
   check('owner creates explicit supplier pack mapping with exact high-precision conversion',
     created.rows[0].units_per_purchase_unit === '1000.125000001');
 
+  await asUser('authenticated', ownerA,
+    `UPDATE public.business_products SET base_unit='g' WHERE business_id='${businessA}' AND id='${productA}'`);
+  check('product base unit can be set to match its existing supplier inventory unit', true);
+  const unitAudit = await asUser('authenticated', ownerA,
+    `SELECT details FROM public.business_audit_events
+     WHERE business_id='${businessA}' AND entity_type='product' AND entity_id='${productA}'
+     ORDER BY created_at DESC, id DESC LIMIT 1`);
+  check('product unit change records before/after values in the transactional audit',
+    unitAudit.rows[0]?.details?.before?.base_unit === null
+      && unitAudit.rows[0]?.details?.after?.base_unit === 'g');
+  await expectError('referenced product base unit cannot silently change','authenticated',ownerA,
+    `UPDATE public.business_products SET base_unit='kg' WHERE id='${productA}'`, '23514');
+  await expectError('supplier inventory unit cannot diverge from configured product base unit','authenticated',ownerA,
+    `UPDATE public.business_supplier_products SET inventory_unit='kg' WHERE id='${mappingId}'`, '23514');
+
   const ownRows = await asUser('authenticated', ownerA,
     `SELECT id,inventory_unit,units_per_purchase_unit FROM public.business_supplier_products WHERE business_id='${businessA}'`);
   const crossRows = await asUser('authenticated', ownerA,
@@ -153,6 +168,13 @@ try {
     `INSERT INTO public.business_supplier_products(
        business_id,supplier_id,product_id,purchase_unit,inventory_unit,units_per_purchase_unit
      ) VALUES ('${businessA}','${supplierA}','${productA}','bag','kg',1)`, '23514');
+
+  await asUser('authenticated', ownerA,
+    `UPDATE public.business_products SET base_unit='each' WHERE business_id='${businessA}' AND id='${productB}'`);
+  await expectError('supplier mapping must match the configured product base unit','authenticated',ownerA,
+    `INSERT INTO public.business_supplier_products(
+       business_id,supplier_id,product_id,purchase_unit,inventory_unit,units_per_purchase_unit
+     ) VALUES ('${businessA}','${supplierA}','${productB}','case','g',10)`, '23514');
   await expectError('duplicate supplier item code cannot be mapped twice','authenticated',ownerA,
     `INSERT INTO public.business_supplier_products(
        business_id,supplier_id,product_id,supplier_item_code,purchase_unit,inventory_unit,units_per_purchase_unit
