@@ -11,7 +11,7 @@ from users import query_rows, require_module_view
 router = APIRouter(prefix='/api/business/{business_id}', tags=['Audit'])
 EntityType = Literal[
     'product', 'supplier', 'customer', 'stock_movement', 'sales_order', 'stocktake', 'product_recipe', 'production_plan',
-    'accounting_account', 'journal_draft', 'supplier_product'
+    'accounting_account', 'journal_draft', 'supplier_product', 'procurement_plan'
 ]
 FIELD_NAME = re.compile(r'^[a-z][a-z0-9_]{0,79}$')
 

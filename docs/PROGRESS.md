@@ -2,12 +2,21 @@
 
 Updated 7 November 2026 (Australia/Perth).
 
+## 7 November 2026 — P7a non-posting procurement planning drafts
+
+- Implemented an owner-only procurement planning workflow on `codex/procurement-plan-drafts`, based on P4c head `e37bf18`. It creates immutable, idempotent plan drafts from active supplier/product references and snapshots the selected supplier unit conversion. A plan is not a purchase order and is not sent to a supplier.
+- API and database enforce active business membership, owner role, tenant-scoped supplier/product links, direct-write denial, transactional audit and duplicate-command handling. Exact decimal quantities use PostgreSQL numeric arithmetic. The UI can search/paginate supplier items, show converted inventory quantities, and review saved draft plans.
+- Plans do not contain prices or tax and do not approve or place orders, receive goods, or change stock, cost, AP, cash or journals. Audit records contain field names/counts only. Purchase approvers, non-owner access, partial/backorder receiving and supplier invoice/GST/payment policy remain unresolved; actual PO and receipt work stays gated.
+- Validation: full backend suite `218 passed`; full disposable PostgreSQL WASM migration/regression suite passed, including 21 new procurement assertions with synthetic identities/data; frontend production build passed; lint exited 0 with five existing warnings in unrelated components; `git diff --check` passed. Full Supabase/PostgREST transport and authenticated browser integration remain outstanding.
+- Barcode requirement reconfirmed: P2c is already implemented in [draft PR #20](https://github.com/aaronpalmer1978-dev/aamaz-erp/pull/20) and integrated in this branch under **Inventory & Products → Print Stock Barcodes**. It prints adjustable Code 128 labels for internal product SKUs without changing stock or money. Automated payload checks and all six PR checks passed; physical label/printer/scanner verification remains open.
+- P7a is locally validated and ready for commit/branch review. No shared Supabase, live Sheets, production data, deployment, merge or paid resource was changed.
+
 ## 7 November 2026 — P4c sales-order history pagination
 
 - Extended the existing quantity-only sales-order workflow with read-only keyset pagination, replacing the 100-order ceiling. Pages contain at most ten orders and use `(created_at, id)` descending cursors so new orders added between requests do not shift older pages. The existing active-business, role and module-view checks remain in place; customer display output remains limited to customer/business name.
 - Added a “Load older orders” control. After an order capture, reservation, fulfilment or cancellation, the screen reloads the number of pages the operator had already opened, keeping the changed order visible. Paging touches no order, stock, reservation, audit or accounting state.
 - Added API regression coverage for cursor ordering/filtering, extra-row `has_more`, next cursor values, empty result shape, page bounds, incomplete cursors and timezone requirements. Full backend suite: `198 passed`; frontend production build passed; lint exited 0 with five existing warnings outside SalesOrders; `git diff --check` passed. No database migration changed. Full authenticated PostgREST/browser testing remains unavailable.
-- Implemented and committed as `8684c6c` on `codex/sales-order-history-pagination`, based on P5a commit `c4180bd`; pushed to origin and opened as [draft PR #23](https://github.com/aaronpalmer1978-dev/aamaz-erp/pull/23). At the latest GitHub page check, 4 of 6 checks had passed and 2 were still running. The PR remains a draft and is not merged. No new business-policy decision is required. Next: refresh PR checks, then continue another non-posting workflow while keeping stock and financial posting gates unchanged.
+- Implemented and committed as `8684c6c` on `codex/sales-order-history-pagination`, based on P5a commit `c4180bd`; pushed to origin and opened as [draft PR #23](https://github.com/aaronpalmer1978-dev/aamaz-erp/pull/23). All six database/backend/frontend checks later passed on the P4c stack through head `e37bf18`. The PR remains a draft and is not merged. No new business-policy decision is required.
 
 ## 7 November 2026 — P5a recipe-backed production planning drafts
 
