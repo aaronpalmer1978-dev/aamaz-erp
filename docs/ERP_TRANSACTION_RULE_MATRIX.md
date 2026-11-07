@@ -1,6 +1,6 @@
 # AAMAZ ERP transaction-rule matrix
 
-Updated 7 November 2026 (Australia/Perth). This is the consolidated reference for the owner-supplied Stock, Sales & Accounting Transaction Rules, the static Apps Script source audit, workbook structure findings, and the current new-ERP feature branches. The matrix distinguishes target requirements from old-system behavior. It does not authorize live postings or certify the exported scripts as the currently deployed versions. See [ERP_WORKBOOK_STRUCTURE_AUDIT.md](ERP_WORKBOOK_STRUCTURE_AUDIT.md) for full exported validation ranges and sheet structure.
+Updated 7 November 2026 (Australia/Perth). This is the consolidated reference for the owner-supplied Stock, Sales & Accounting Transaction Rules, the static Apps Script source audit, workbook structure findings, and the current new-ERP feature branches. The matrix distinguishes target requirements from old-system behavior. It does not authorize live postings or certify the exported scripts as the currently deployed versions. See [ERP_WORKBOOK_STRUCTURE_AUDIT.md](ERP_WORKBOOK_STRUCTURE_AUDIT.md) for full exported validation ranges and sheet structure, and [ERP_LOOKUP_RULES.md](ERP_LOOKUP_RULES.md) for observed dropdown choices. Dropdowns do not prove permission or enforce state transitions.
 
 ## Status key and authorization rule
 
