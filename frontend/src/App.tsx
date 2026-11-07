@@ -21,6 +21,7 @@ import StockBarcodeLabels from './components/StockBarcodeLabels'
 import BusinessRates from './components/BusinessRates'
 import ProductionPlanDrafts from './components/ProductionPlanDrafts'
 import ProcurementPlanDrafts from './components/ProcurementPlanDrafts'
+import ProductCosting from './components/ProductCosting'
 import './App.css'
 
 const sections = [
@@ -146,6 +147,8 @@ function Dashboard({ business, logout }: DashboardProps) {
             <StockControl key={business.id} business={business} />
           ) : page === 'Procurement Planning' ? (
             <ProcurementPlanDrafts key={business.id} business={business} />
+          ) : page === 'Product Costing' ? (
+            <ProductCosting key={business.id} business={business} />
           ) : page === 'Customer Orders' ? (
             <SalesOrders key={business.id} business={business} />
           ) : page === 'Suppliers' ? (

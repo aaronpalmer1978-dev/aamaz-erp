@@ -51,6 +51,19 @@ Implementing variants therefore affects the identity at the center of Mod 1 and 
 | Social trend/import | Mod 4 | Whether source and forecast metrics attach to parent SKU, variant SKU/ID, or both; source workbook currently gives only summary variant text. |
 | Supplier catalog/purchasing | Mod 2 / Mod 5 | Whether external supplier items purchase a variant directly or instead map to material/component products. |
 
+## Proposed target design from the Owner's prompt
+
+The following is the design proposal to verify against source behavior and then confirm. It is not yet an approved business rule or implemented schema:
+
+- Keep shared description/category on a parent product. Give each real sellable or stockable variant a stable business-scoped identity and, if confirmed, a business-unique SKU. Do not use names or source row numbers as IDs.
+- Store structured option dimensions and allowed values. Reject duplicate option combinations under a parent, and create only combinations the business actually uses; do not generate every possible combination.
+- Allow variant-level barcode, price, cost, image and production/BOM overrides only after explicit parent-inheritance behavior is decided. A missing value must not silently turn into zero.
+- Track finished stock at the identity physically counted and sold. A made-to-order configuration may instead consume shared material or component stock. The workbook shows both finished VAR and component-CVAR patterns, so confirm which workflow applies product by product.
+- Record one-off personalization on an order line unless it becomes a repeatedly stocked item with its own approved SKU/stock identity.
+- Preserve transaction-time SKU, description, chosen options, price and tax snapshots. Archive referenced variants rather than deleting history; flag ambiguous source mappings for review.
+
+The key unresolved business choice is still which differences require separate on-hand stock or production output identity and which are choices recorded only on an order. The questions below gate the variant schema and affected workflows.
+
 ## Decisions still required
 
 These are recorded for the Owner; implementation can continue on independent workflows, but variant-aware stock, pricing and production must not be enabled until the relevant choices are made.
@@ -81,4 +94,4 @@ Compare representative synthetic workbook scenarios to application results. Do n
 
 ## Status and next action
 
-Discovery is documented; no final variant schema has been approved or implemented. Add variant identity as a dependency of the Mod 1 costing/stock and Mod 2 product-line milestones. Continue independent work, but keep variant-dependent posting disabled until the identity, stock, price/tax inheritance and recipe decisions above are resolved and validated.
+Discovery is documented; no final variant schema has been approved or implemented. The proposed parent/variant design is treated as a target proposal, not as a confirmed stock or production policy. A batch-cost preview now applies only to the selected current `business_products` SKU row; it neither saves a price nor assumes inheritance. Add variant identity as a dependency of the Mod 1 costing/stock and Mod 2 product-line milestones. Continue independent work, but keep variant-dependent persistence/posting disabled until the identity, stock, price/tax inheritance and recipe decisions above are resolved and validated.
