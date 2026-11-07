@@ -6,7 +6,7 @@ Updated 7 November 2026 (Australia/Perth). Completed means implemented and valid
 
 ### P2b — Admin-reviewed stocktake and stale-count protection
 
-**Status:** Implemented and validated locally on `codex/stocktake-approval`; draft PR #13 is being prepared stacked on customer-order stock lifecycle PR #12. Stocktake counts do not post. Owners/Admins can create a session and save counts; only an exact `admin` role with inventory approval permission can review, post, close or cancel. Posting remains behind the existing default-off inventory gate, and no authenticated setting path enables it.
+**Status:** Implemented and validated in commit `02391be` on `codex/stocktake-approval`; [draft PR #13](https://github.com/aaronpalmer1978-dev/aamaz-erp/pull/13) is open stacked on customer-order stock lifecycle PR #12. Stocktake counts do not post. Owners/Admins can create a session and save counts; only an exact `admin` role with inventory approval permission can review, post, close or cancel. Posting remains behind the existing default-off inventory gate, and no authenticated setting path enables it.
 
 **Acceptance criteria:** Select only the products being counted; preserve blank as uncounted and zero as a real count; record the stock balance revision at count time; block stale review and stale posting until recount and fresh Admin approval; post only selected nonzero variances; prevent negative stock and bypasses through direct table writes; write immutable source-linked movements, append-only events and audit in one transaction; enforce tenant isolation, role and module actions in both API and database; test idempotency, rollback and movement-ledger reconciliation using synthetic data.
 
