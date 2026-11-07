@@ -2,6 +2,14 @@
 
 Updated 7 November 2026 (Australia/Perth).
 
+## 7 November 2026 — P5a recipe-backed production planning drafts
+
+- Implemented the first production schedule workflow on `codex/production-plan-drafts`, based on the all-green P3d PR #21. It saves an immutable, idempotent plan draft for an active product against an exact recipe revision, planned quantity and target date. The schedule screen previews exact direct-line requirement multiplication and lists saved drafts with revision, due date and requirements; production plan events appear in the existing value-redacted audit UI.
+- API and database require the existing `production` view/create and `inventory_products` view permissions. The database verifies active tenant membership, active product and recipe-parent linkage, rejects direct table writes, prevents edits/deletes, serializes duplicate commands and audits atomically. No new role grant is added.
+- P5a is explicitly non-posting. It does not expand nested builds, apply conversion factors, check capacity/stock, reserve or issue materials, record outputs, link to orders or calculate costs. Packaging is shown as a packing estimate. Production authority, base units, yield, stock identity, capacity, consumption timing, failure and rework remain open decisions.
+- Validation: backend `196 passed`; disposable PostgreSQL WASM suite `280 assertions passed` with synthetic data (19 new plan assertions); frontend production build passed; lint exited 0 with five existing unrelated warnings; diff check passed. Full Supabase/PostgREST and browser-authenticated validation are not available: the current environment has no Supabase CLI, Docker or local `psql`.
+- P3d rate configuration remains on draft PR #21, with all six GitHub checks passed. No shared Supabase migration, production data, live workbook, deployment, merge or paid resource was changed. Next: review and commit P5a, push it above PR #21 and open a draft PR; continue with a safe, non-posting production or purchasing step while keeping unresolved execution and accounting policies gated.
+
 ## 7 November 2026 — P3d effective-dated rates implementation
 
 - Implemented P3d on `codex/effective-dated-rates`, based on barcode-label draft PR #20. The versioned rate ledger preserves an existing tenant GST setting (or uses 10% as the initial taxable rate), then seeds PLA/PETG/TPU/ABS per-kg estimates, electricity per-kWh, printer draw and optional labour assumptions. Each version is tenant-scoped, append-only, effective-dated, auditable, idempotent and records its actor and reason; corrections link to prior versions. Legacy GST edits are blocked from bypassing version history.
