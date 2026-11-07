@@ -25,10 +25,10 @@ async function expectError(name, sql, code) {
   check(name, actual === code, `expected ${code}, received ${actual ?? 'no error'}`);
 }
 
-async function expectUserError(name, role, userId, sql, code) {
+async function expectUserError(name, role, userId, sql, code, params = []) {
   let actual;
   try {
-    await asUser(role, userId, sql);
+    await asUser(role, userId, sql, params);
   } catch (error) {
     actual = error.code;
   }
@@ -201,6 +201,121 @@ try {
     && productCreateAudit.rows.length === 1
     && productCreateAudit.rows[0].actor_user_id === ownerA
     && productCreateAudit.rows[0].action === 'product_created');
+
+  const inventorySetting = await db.query(
+    'SELECT posting_enabled FROM public.business_inventory_settings WHERE business_id=$1',
+    [businessA]);
+  check('inventory posting defaults off for existing businesses',
+    inventorySetting.rows.length === 1 && inventorySetting.rows[0].posting_enabled === false);
+  await expectUserError('stock adjustment is rejected while posting is disabled', 'authenticated', ownerA,
+    'SELECT public.aamaz_record_inventory_adjustment($1,$2,$3,$4,$5,$6)', '55000',
+    [businessA, productId, 1, 'Synthetic opening check', 'stock-disabled-001', null]);
+  await expectUserError('authenticated users cannot enable stock posting directly', 'authenticated', ownerA,
+    "UPDATE public.business_inventory_settings SET posting_enabled=true WHERE business_id='" + businessA + "'", '42501');
+
+  await db.query(
+    'UPDATE public.business_inventory_settings SET posting_enabled=true WHERE business_id=$1',
+    [businessA]);
+  await expectUserError('admin cannot approve stock without an explicit permission', 'authenticated', adminA,
+    'SELECT public.aamaz_record_inventory_adjustment($1,$2,$3,$4,$5,$6)', '42501',
+    [businessA, productId, 1, 'Synthetic adjustment', 'admin-denied-001', null]);
+  await db.query(`INSERT INTO public.business_member_permissions
+    (business_id,membership_id,module_key,can_view,can_approve)
+    VALUES ($1,$2,'inventory_products',true,true)`, [businessA, adminMembershipA]);
+  const adminAdjustment = await asUser('authenticated', adminA,
+    'SELECT public.aamaz_record_inventory_adjustment($1,$2,$3,$4,$5,$6) AS result',
+    [businessA, productId, 10, 'Synthetic count correction', 'stock-adjust-001', null]);
+  const firstMovement = adminAdjustment.rows[0].result.movement;
+  check('admin with explicit approval permission can post a stock adjustment',
+    adminAdjustment.rows[0].result.quantity_on_hand === 10
+    && firstMovement.actor_user_id === adminA
+    && firstMovement.movement_type === 'adjustment_increase');
+
+  const adjustmentReplay = await asUser('authenticated', adminA,
+    'SELECT public.aamaz_record_inventory_adjustment($1,$2,$3,$4,$5,$6) AS result',
+    [businessA, productId, 10, 'Synthetic count correction', 'stock-adjust-001', null]);
+  const movementCountAfterReplay = await db.query(
+    'SELECT count(*)::int AS n FROM public.business_stock_movements WHERE business_id=$1',
+    [businessA]);
+  check('same stock idempotency key returns the original movement without double counting',
+    adjustmentReplay.rows[0].result.replayed === true
+    && movementCountAfterReplay.rows[0].n === 1
+    && adjustmentReplay.rows[0].result.quantity_on_hand === 10);
+  await expectUserError('same idempotency key cannot be reused for different stock data', 'authenticated', adminA,
+    'SELECT public.aamaz_record_inventory_adjustment($1,$2,$3,$4,$5,$6)', '22023',
+    [businessA, productId, 9, 'Different adjustment', 'stock-adjust-001', null]);
+
+  await expectUserError('stock adjustment cannot create negative on-hand quantity', 'authenticated', adminA,
+    'SELECT public.aamaz_record_inventory_adjustment($1,$2,$3,$4,$5,$6)', '23514',
+    [businessA, productId, -11, 'Synthetic negative test', 'stock-adjust-negative-001', null]);
+  const reversal = await asUser('authenticated', adminA,
+    'SELECT public.aamaz_record_inventory_adjustment($1,$2,$3,$4,$5,$6) AS result',
+    [businessA, productId, -10, 'Reverse incorrect synthetic count', 'stock-adjust-reversal-001', firstMovement.id]);
+  const reversalMovementId = reversal.rows[0].result.movement.id;
+  const reversalReplay = await asUser('authenticated', adminA,
+    'SELECT public.aamaz_record_inventory_adjustment($1,$2,$3,$4,$5,$6) AS result',
+    [businessA, productId, -10, 'Reverse incorrect synthetic count', 'stock-adjust-reversal-001', firstMovement.id]);
+  check('adjustment reversal is linked, balanced and idempotent',
+    reversal.rows[0].result.quantity_on_hand === 0
+    && reversal.rows[0].result.movement.reverses_movement_id === firstMovement.id
+    && reversalReplay.rows[0].result.replayed === true);
+  await expectUserError('an adjustment can only be reversed once', 'authenticated', adminA,
+    'SELECT public.aamaz_record_inventory_adjustment($1,$2,$3,$4,$5,$6)', '22023',
+    [businessA, productId, -10, 'Duplicate reversal', 'stock-adjust-reversal-002', firstMovement.id]);
+
+  await asUser('authenticated', adminA,
+    'SELECT public.aamaz_record_inventory_adjustment($1,$2,$3,$4,$5,$6)',
+    [businessA, productId, 5, 'Synthetic increase', 'stock-adjust-002', null]);
+  await asUser('authenticated', adminA,
+    'SELECT public.aamaz_record_inventory_adjustment($1,$2,$3,$4,$5,$6)',
+    [businessA, productId, -2, 'Synthetic decrease', 'stock-adjust-003', null]);
+  const balance = await db.query(
+    'SELECT quantity_on_hand FROM public.business_stock_control WHERE business_id=$1 AND product_id=$2',
+    [businessA, productId]);
+  const movementTotals = await db.query(`SELECT sum(quantity_delta)::numeric(18,3) AS total,
+    count(*)::int AS n FROM public.business_stock_movements WHERE business_id=$1 AND product_id=$2`,
+    [businessA, productId]);
+  const stockAudit = await db.query(`SELECT count(*)::int AS n FROM public.business_audit_events
+    WHERE business_id=$1 AND entity_type='stock_movement' AND action='stock_adjusted'`, [businessA]);
+  check('authoritative Stock Control reconciles to the movement ledger and audit history',
+    balance.rows[0].quantity_on_hand === '3.000'
+    && movementTotals.rows[0].total === '3.000'
+    && movementTotals.rows[0].n === 4
+    && stockAudit.rows[0].n === 4,
+    JSON.stringify({balance: balance.rows[0], movements: movementTotals.rows[0], audit: stockAudit.rows[0]}));
+
+  await expectUserError('staff cannot post stock even when they can view inventory', 'authenticated', staffA,
+    'SELECT public.aamaz_record_inventory_adjustment($1,$2,$3,$4,$5,$6)', '42501',
+    [businessA, productId, 1, 'Unauthorized synthetic attempt', 'stock-staff-001', null]);
+  await expectUserError('authenticated users cannot directly rewrite stock control', 'authenticated', adminA,
+    "UPDATE public.business_stock_control SET quantity_on_hand=99 WHERE business_id='" + businessA + "'", '42501');
+  await expectUserError('authenticated users cannot directly insert movement history', 'authenticated', adminA,
+    "INSERT INTO public.business_stock_movements(business_id,product_id,movement_type,quantity_delta,quantity_before,quantity_after,reason,idempotency_key) VALUES ('" +
+    businessA + "','" + productId + "','adjustment_increase',1,3,4,'forged','forged-001')", '42501');
+
+  await db.exec(`CREATE FUNCTION public.reject_stock_audit()
+    RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN
+      IF NEW.action = 'stock_adjusted' THEN
+        RAISE EXCEPTION 'synthetic stock audit failure' USING ERRCODE='23514';
+      END IF;
+      RETURN NEW;
+    END; $$;
+    CREATE TRIGGER reject_stock_audit BEFORE INSERT ON public.business_audit_events
+      FOR EACH ROW EXECUTE FUNCTION public.reject_stock_audit();`);
+  await expectUserError('audit failure aborts an inventory adjustment transaction', 'authenticated', adminA,
+    'SELECT public.aamaz_record_inventory_adjustment($1,$2,$3,$4,$5,$6)', '23514',
+    [businessA, productId, 1, 'Synthetic audit rollback', 'stock-audit-rollback-001', null]);
+  await db.exec('DROP TRIGGER reject_stock_audit ON public.business_audit_events; DROP FUNCTION public.reject_stock_audit();');
+  const stockAfterAuditFailure = await db.query(
+    'SELECT quantity_on_hand FROM public.business_stock_control WHERE business_id=$1 AND product_id=$2',
+    [businessA, productId]);
+  const movementAfterAuditFailure = await db.query(
+    'SELECT count(*)::int AS n FROM public.business_stock_movements WHERE business_id=$1 AND product_id=$2',
+    [businessA, productId]);
+  check('failed stock audit leaves balance and movement ledger unchanged',
+    stockAfterAuditFailure.rows[0].quantity_on_hand === '3.000'
+    && movementAfterAuditFailure.rows[0].n === 4);
+
   await expectUserError('product identity and creation timestamp cannot be supplied by clients', 'authenticated', ownerA,
     "INSERT INTO public.business_products(business_id,id,sku,product_name,created_at) VALUES ('" +
     businessA + "','40000000-0000-0000-0000-000000000001','SYN-099','Forged Product',now() - interval '1 year')", '42501');
@@ -332,6 +447,28 @@ try {
     INSERT INTO public.business_memberships(id,business_id,user_id,role,is_active)
       VALUES ('${ownerMembershipC}','${businessC}','${ownerC}','owner',true);
   `);
+  const newBusinessInventorySetting = await db.query(
+    'SELECT posting_enabled FROM public.business_inventory_settings WHERE business_id=$1',
+    [businessC]);
+  check('new businesses receive a disabled inventory posting setting',
+    newBusinessInventorySetting.rows.length === 1
+    && newBusinessInventorySetting.rows[0].posting_enabled === false);
+  const businessCProduct = await asUser('authenticated', ownerC,
+    "INSERT INTO public.business_products(business_id,sku,product_name) VALUES ('" +
+    businessC + "','SYN-C-001','Synthetic Other Business Product') RETURNING id");
+  const businessCProductId = businessCProduct.rows[0].id;
+  await db.query(
+    'UPDATE public.business_inventory_settings SET posting_enabled=true WHERE business_id=$1',
+    [businessC]);
+  await asUser('authenticated', ownerC,
+    'SELECT public.aamaz_record_inventory_adjustment($1,$2,$3,$4,$5,$6)',
+    [businessC, businessCProductId, 4, 'Synthetic isolated balance', 'stock-business-c-001', null]);
+  const crossTenantStock = await asUser('authenticated', ownerA,
+    `SELECT product_id FROM public.business_stock_control WHERE business_id='${businessC}'`);
+  check('Stock Control RLS prevents cross-business reads', crossTenantStock.rows.length === 0);
+  await expectUserError('inventory RPC rejects an actor from another business', 'authenticated', ownerA,
+    'SELECT public.aamaz_record_inventory_adjustment($1,$2,$3,$4,$5,$6)', '42501',
+    [businessC, businessCProductId, 1, 'Cross-business attempt', 'stock-cross-tenant-001', null]);
   const crossBusinessAudit = await asUser('authenticated', ownerC,
     `SELECT id FROM public.business_audit_events WHERE entity_id='${productId}'`);
   check('business audit RLS hides another tenant event from a different owner',

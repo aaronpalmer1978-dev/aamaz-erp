@@ -1,0 +1,133 @@
+import { useEffect, useState } from 'react'
+import type { BusinessContext } from './AuthGate'
+import { supabase } from '../lib/supabase'
+import './StockControl.css'
+
+type StockRow = {
+  product_id: string
+  quantity_on_hand: string
+  updated_at: string
+  product: { id: string; sku: string; product_name: string; is_active: boolean } | null
+}
+
+type Movement = {
+  id: string
+  product_id: string
+  movement_type: string
+  quantity_delta: string
+  quantity_before: string
+  quantity_after: string
+  reason: string
+  reverses_movement_id: string | null
+  actor_user_id: string | null
+  created_at: string
+}
+
+type InventoryStatus = { business_id: string; posting_enabled: boolean }
+type StockResponse = { stock: StockRow[]; limit: number }
+type MovementResponse = { movements: Movement[]; limit: number }
+
+const BASE = 'http://127.0.0.1:8000'
+
+async function api<T>(path: string): Promise<T> {
+  const { data, error } = await supabase.auth.getSession()
+  if (error || !data.session) throw new Error('Your session has expired. Please sign in again.')
+  const response = await fetch(BASE + path, {
+    headers: { Authorization: 'Bearer ' + data.session.access_token },
+  })
+  const result = await response.json().catch(() => ({})) as { detail?: string }
+  if (!response.ok) throw new Error(result.detail ?? 'Request failed (' + response.status + ')')
+  return result as T
+}
+
+export default function StockControl({ business }: { business: BusinessContext }) {
+  const [status, setStatus] = useState<InventoryStatus | null>(null)
+  const [stock, setStock] = useState<StockRow[]>([])
+  const [movements, setMovements] = useState<Movement[]>([])
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState('')
+
+  useEffect(() => {
+    let current = true
+    const root = '/api/business/' + business.id + '/inventory'
+    void Promise.all([
+      api<InventoryStatus>(root + '/status'),
+      api<StockResponse>(root + '/stock'),
+      api<MovementResponse>(root + '/movements'),
+    ]).then(([nextStatus, stockResult, movementResult]) => {
+      if (!current) return
+      setStatus(nextStatus)
+      setStock(stockResult.stock)
+      setMovements(movementResult.movements)
+      setError('')
+    }).catch(caught => {
+      if (current) setError(caught instanceof Error ? caught.message : 'Unable to load stock control')
+    }).finally(() => {
+      if (current) setLoading(false)
+    })
+    return () => { current = false }
+  }, [business.id])
+
+  return (
+    <section className="stock-control" aria-label="Stock Control">
+      <div className="stock-control-summary">
+        <div>
+          <span className="stock-control-eyebrow">Inventory foundation</span>
+          <h2>Stock Control</h2>
+          <p>Current on-hand quantities are shown separately from their immutable movement history.</p>
+        </div>
+        <span className={`stock-posting-status ${status?.posting_enabled ? 'enabled' : 'disabled'}`}>
+          Stock posting {status?.posting_enabled ? 'enabled' : 'disabled'}
+        </span>
+      </div>
+
+      {!status?.posting_enabled && <div className="stock-disabled-note" role="status">
+        Stock changes are disabled for this development milestone. No adjustment controls are available.
+      </div>}
+      {error && <div className="stock-error" role="alert">{error}</div>}
+
+      <div className="stock-panel">
+        <div className="stock-panel-heading"><div><h3>Current stock</h3><p>Authoritative Stock Control balances for {business.name}.</p></div></div>
+        <div className="stock-table-wrap">
+          <table className="stock-table">
+            <thead><tr><th>SKU</th><th>Product</th><th>On hand</th><th>Last changed</th></tr></thead>
+            <tbody>
+              {loading ? <tr><td colSpan={4}>Loading current stock…</td></tr> :
+                stock.map(row => <tr key={row.product_id}>
+                  <td><strong>{row.product?.sku ?? 'Unknown product'}</strong></td>
+                  <td>{row.product?.product_name ?? row.product_id}{row.product && !row.product.is_active && <small>Archived product</small>}</td>
+                  <td className="stock-quantity">{row.quantity_on_hand}</td>
+                  <td>{new Date(row.updated_at).toLocaleString()}</td>
+                </tr>)}
+              {!loading && stock.length === 0 && <tr><td colSpan={4}>No stock balances have been recorded.</td></tr>}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div className="stock-panel">
+        <div className="stock-panel-heading"><div><h3>Stock movement history</h3><p>Most recent 100 movements. Corrections retain their link to the original movement.</p></div></div>
+        <div className="stock-table-wrap">
+          <table className="stock-table">
+            <thead><tr><th>Date</th><th>SKU</th><th>Movement</th><th>Change</th><th>Reason</th><th>Recorded by</th></tr></thead>
+            <tbody>
+              {loading ? <tr><td colSpan={6}>Loading movement history…</td></tr> :
+                movements.map(item => {
+                  const product = stock.find(row => row.product_id === item.product_id)?.product
+                  return <tr key={item.id}>
+                    <td>{new Date(item.created_at).toLocaleString()}</td>
+                    <td>{product?.sku ?? item.product_id}</td>
+                    <td>{item.reverses_movement_id ? 'Reversal' : item.movement_type.replaceAll('_', ' ')}</td>
+                    <td className="stock-quantity">{item.quantity_delta}</td>
+                    <td>{item.reason}</td>
+                    <td>{item.actor_user_id ?? 'Unknown'}</td>
+                  </tr>
+                })}
+              {!loading && movements.length === 0 && <tr><td colSpan={6}>No stock movements have been recorded.</td></tr>}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  )
+}
