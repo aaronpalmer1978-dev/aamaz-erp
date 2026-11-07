@@ -4,7 +4,7 @@ import type { BusinessContext } from './AuthGate'
 import { supabase } from '../lib/supabase'
 import './ProductRecipes.css'
 
-type Product = { id: string; sku: string; product_name: string; is_active: boolean }
+type Product = { id: string; sku: string; product_name: string; base_unit: string | null; is_active: boolean }
 type RecipeLine = {
   id: string
   line_number: number
@@ -90,7 +90,7 @@ export default function ProductRecipes({ business }: { business: BusinessContext
     let current = true
     async function loadProducts() {
       const { data, error: queryError } = await supabase.from('business_products')
-        .select('id,sku,product_name,is_active').eq('business_id', business.id)
+        .select('id,sku,product_name,base_unit,is_active').eq('business_id', business.id)
         .eq('is_active', true).order('sku').limit(500)
       if (!current) return
       if (queryError) {
@@ -180,9 +180,10 @@ export default function ProductRecipes({ business }: { business: BusinessContext
         <label className="recipe-product">Parent product
           <select value={selectedProduct} onChange={event => { setSelectedProduct(event.target.value); setNotice('') }}>
             <option value="">Select a product</option>
-            {products.map(product => <option key={product.id} value={product.id}>{product.sku} — {product.product_name}</option>)}
+            {products.map(product => <option key={product.id} value={product.id}>{product.sku} — {product.product_name} · {product.base_unit ?? 'unit not set'}</option>)}
           </select>
         </label>
+        {selectedProduct && <p className="recipe-muted">Inventory base unit: {products.find(product => product.id === selectedProduct)?.base_unit ?? 'not set'}. Recipe quantities must reconcile to each child product’s configured unit before a plan can be saved.</p>}
         {products.length === 0 && !loading && <p className="recipe-muted">Add catalog products before building a recipe.</p>}
       </section>
 
@@ -197,7 +198,7 @@ export default function ProductRecipes({ business }: { business: BusinessContext
               </select></label>
               <label>Child item<select required value={line.child_product_id} onChange={event => updateLine(index, 'child_product_id', event.target.value)}>
                 <option value="">Select an item</option>
-                {products.filter(product => product.id !== selectedProduct).map(product => <option key={product.id} value={product.id}>{product.sku} — {product.product_name}</option>)}
+                {products.filter(product => product.id !== selectedProduct).map(product => <option key={product.id} value={product.id}>{product.sku} — {product.product_name} · {product.base_unit ?? 'unit not set'}</option>)}
               </select></label>
               <label>Quantity<input required type="number" min="0.000001" step="0.000001" value={line.quantity} onChange={event => updateLine(index, 'quantity', event.target.value)} /></label>
               <label>Quantity unit<input required maxLength={24} pattern="[a-z0-9][a-z0-9._/-]*" placeholder="e.g. g, each" value={line.quantity_unit} onChange={event => updateLine(index, 'quantity_unit', event.target.value.toLowerCase())} /></label>

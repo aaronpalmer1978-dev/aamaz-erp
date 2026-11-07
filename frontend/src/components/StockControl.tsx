@@ -7,8 +7,9 @@ import Stocktakes from './Stocktakes'
 type StockRow = {
   product_id: string
   quantity_on_hand: string
+  stock_unit: string | null
   updated_at: string
-  product: { id: string; sku: string; product_name: string; is_active: boolean } | null
+  product: { id: string; sku: string; product_name: string; base_unit: string | null; track_stock: boolean; is_active: boolean } | null
 }
 
 type Movement = {
@@ -18,6 +19,7 @@ type Movement = {
   quantity_delta: string
   quantity_before: string
   quantity_after: string
+  stock_unit: string | null
   reason: string
   reverses_movement_id: string | null
   actor_user_id: string | null
@@ -93,16 +95,17 @@ export default function StockControl({ business }: { business: BusinessContext }
         <div className="stock-panel-heading"><div><h3>Current stock</h3><p>Authoritative Stock Control balances for {business.name}.</p></div></div>
         <div className="stock-table-wrap">
           <table className="stock-table">
-            <thead><tr><th>SKU</th><th>Product</th><th>On hand</th><th>Last changed</th></tr></thead>
+            <thead><tr><th>SKU</th><th>Product</th><th>On hand</th><th>Unit</th><th>Last changed</th></tr></thead>
             <tbody>
-              {loading ? <tr><td colSpan={4}>Loading current stock…</td></tr> :
+              {loading ? <tr><td colSpan={5}>Loading current stock…</td></tr> :
                 stock.map(row => <tr key={row.product_id}>
                   <td><strong>{row.product?.sku ?? 'Unknown product'}</strong></td>
-                  <td>{row.product?.product_name ?? row.product_id}{row.product && !row.product.is_active && <small>Archived product</small>}</td>
+                  <td>{row.product?.product_name ?? row.product_id}{row.product && !row.product.is_active && <small>Archived product</small>}{row.product && !row.product.track_stock && <small>Not stock-tracked — Owner review required</small>}</td>
                   <td className="stock-quantity">{row.quantity_on_hand}</td>
+                  <td>{row.stock_unit ?? 'Unit not recorded'}</td>
                   <td>{new Date(row.updated_at).toLocaleString()}</td>
                 </tr>)}
-              {!loading && stock.length === 0 && <tr><td colSpan={4}>No stock balances have been recorded.</td></tr>}
+              {!loading && stock.length === 0 && <tr><td colSpan={5}>No stock balances have been recorded.</td></tr>}
             </tbody>
           </table>
         </div>
@@ -112,9 +115,9 @@ export default function StockControl({ business }: { business: BusinessContext }
         <div className="stock-panel-heading"><div><h3>Stock movement history</h3><p>Most recent 100 movements. Corrections retain their link to the original movement.</p></div></div>
         <div className="stock-table-wrap">
           <table className="stock-table">
-            <thead><tr><th>Date</th><th>SKU</th><th>Movement</th><th>Change</th><th>Reason</th><th>Recorded by</th></tr></thead>
+            <thead><tr><th>Date</th><th>SKU</th><th>Movement</th><th>Change</th><th>Unit</th><th>Reason</th><th>Recorded by</th></tr></thead>
             <tbody>
-              {loading ? <tr><td colSpan={6}>Loading movement history…</td></tr> :
+              {loading ? <tr><td colSpan={7}>Loading movement history…</td></tr> :
                 movements.map(item => {
                   const product = stock.find(row => row.product_id === item.product_id)?.product
                   return <tr key={item.id}>
@@ -122,11 +125,12 @@ export default function StockControl({ business }: { business: BusinessContext }
                     <td>{product?.sku ?? item.product_id}</td>
                     <td>{item.reverses_movement_id ? 'Reversal' : item.movement_type.replaceAll('_', ' ')}</td>
                     <td className="stock-quantity">{item.quantity_delta}</td>
+                    <td>{item.stock_unit ?? 'Unit not recorded'}</td>
                     <td>{item.reason}</td>
                     <td>{item.actor_user_id ?? 'Unknown'}</td>
                   </tr>
                 })}
-              {!loading && movements.length === 0 && <tr><td colSpan={6}>No stock movements have been recorded.</td></tr>}
+              {!loading && movements.length === 0 && <tr><td colSpan={7}>No stock movements have been recorded.</td></tr>}
             </tbody>
           </table>
         </div>

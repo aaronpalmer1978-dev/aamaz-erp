@@ -4,7 +4,7 @@ import type { BusinessContext } from './AuthGate'
 import { supabase } from '../lib/supabase'
 import './ProductionPlanDrafts.css'
 
-type Product = { id: string; sku: string; product_name: string; is_active: boolean }
+type Product = { id: string; sku: string; product_name: string; base_unit: string | null; is_active: boolean }
 type RecipeLine = {
   line_number: number
   line_type: 'PRINT' | 'HARDWARE' | 'BUILD' | 'PACKAGING'
@@ -27,6 +27,7 @@ type PlanDraft = {
   recipe_revision: number
   created_by: string | null
   created_at: string
+  product_base_unit: string | null
   requirements: Requirement[]
 }
 type PermissionResponse = { permissions: Record<string, Record<string, boolean>> }
@@ -114,6 +115,12 @@ export default function ProductionPlanDrafts({ business }: { business: BusinessC
   const canView = permissions.production?.can_view === true && permissions.inventory_products?.can_view === true
   const canCreate = permissions.production?.can_create === true
   const quantityIsValid = QUANTITY_INPUT.test(plannedQuantity) && !/^0(?:\.0{1,6})?$/.test(plannedQuantity)
+  const productById = useMemo(() => new Map(products.map(product => [product.id, product])), [products])
+  const recipeUnitsReady = Boolean(selectedRecipe?.lines.every(line => {
+    const product = productById.get(line.child_product_id)
+    return Boolean(product?.base_unit)
+      && (line.base_unit ?? line.quantity_unit) === product?.base_unit
+  }))
 
   async function loadPlans(startAt = 0, append = false) {
     const result = await api<PlanResponse>(`${root}/production/plans?limit=${PLAN_PAGE_SIZE}&offset=${startAt}`)
@@ -174,7 +181,7 @@ export default function ProductionPlanDrafts({ business }: { business: BusinessC
 
   async function createPlan(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (!selectedProduct || !selectedRecipe || !canCreate || !quantityIsValid || saving) return
+    if (!selectedProduct?.base_unit || !selectedRecipe || !recipeUnitsReady || !canCreate || !quantityIsValid || saving) return
     setSaving(true)
     setError('')
     setNotice('')
@@ -200,10 +207,12 @@ export default function ProductionPlanDrafts({ business }: { business: BusinessC
     }
   }
 
-  const productById = useMemo(() => new Map(products.map(product => [product.id, product])), [products])
   const planPreview = quantityIsValid ? selectedRecipe?.lines.map(line => ({
     line,
-    quantity: decimalProduct(line.quantity, plannedQuantity),
+    quantity: line.conversion_to_base
+      ? decimalProduct(decimalProduct(line.quantity, plannedQuantity), line.conversion_to_base)
+      : decimalProduct(line.quantity, plannedQuantity),
+    unit: line.base_unit ?? productById.get(line.child_product_id)?.base_unit ?? line.quantity_unit,
     product: productById.get(line.child_product_id),
   })) ?? [] : []
 
@@ -219,7 +228,7 @@ export default function ProductionPlanDrafts({ business }: { business: BusinessC
       </header>
 
       <div className="production-plans-notice" role="note">
-        Planning multiplies direct recipe quantities by the planned product quantity. It does not expand nested subassemblies, apply unit conversions, check or reserve stock, issue materials, record output, or calculate costs. Packaging lines are shown as packing estimates only.
+        Planning multiplies direct recipe quantities by the planned product quantity and applies only the explicit conversion saved on each recipe line. A product base unit and matching units for every recipe item are required. It does not expand nested subassemblies, check or reserve stock, issue materials, record output, or calculate costs. Packaging lines are shown as packing estimates only.
       </div>
       {error && <p className="production-plans-message error" role="alert">{error}</p>}
       {notice && <p className="production-plans-message success" role="status">{notice}</p>}
@@ -243,7 +252,7 @@ export default function ProductionPlanDrafts({ business }: { business: BusinessC
                 </select>
               </label>
               <label>
-                <span>Planned product quantity</span>
+                <span>Planned product quantity {selectedProduct?.base_unit ? `(${selectedProduct.base_unit})` : '(unit not configured)'}</span>
                 <input value={plannedQuantity} onChange={event => { setPlannedQuantity(event.target.value.trim()); setIdempotencyKey(null) }} inputMode="decimal" autoComplete="off" disabled={!canCreate || saving} required aria-invalid={plannedQuantity.length > 0 && !quantityIsValid} />
                 <small>Use an exact positive decimal, up to six places.</small>
               </label>
@@ -259,11 +268,11 @@ export default function ProductionPlanDrafts({ business }: { business: BusinessC
                   <div className="production-plan-table-wrap">
                     <table>
                       <thead><tr><th>Item</th><th>Type</th><th>Required quantity</th><th>Requirement</th></tr></thead>
-                      <tbody>{planPreview.map(({ line, quantity, product }) => (
+                      <tbody>{planPreview.map(({ line, quantity, unit, product }) => (
                         <tr key={`${line.line_number}-${line.child_product_id}`}>
                           <td><strong>{product?.sku ?? line.child_product_id}</strong><small>{product?.product_name ?? 'Product name unavailable'}</small></td>
                           <td>{lineTypeLabel(line)}</td>
-                          <td>{quantity} {line.quantity_unit}</td>
+                          <td>{quantity} {unit}</td>
                           <td>{line.is_required ? 'Required' : 'Optional'}{line.line_type === 'PACKAGING' ? ' · not issued here' : ''}</td>
                         </tr>
                       ))}</tbody>
@@ -273,10 +282,12 @@ export default function ProductionPlanDrafts({ business }: { business: BusinessC
               </div>
             )}
             {!canCreate && canView && <p className="production-plans-muted">Your role can view plans but does not have the existing Production create permission.</p>}
+            {selectedProduct && !selectedProduct.base_unit && <p className="production-plans-message error" role="alert">Set an inventory base unit for this product in Product master before planning.</p>}
+            {selectedRecipe && !recipeUnitsReady && <p className="production-plans-message error" role="alert">Set a base unit for every recipe item and make each recipe line unit or conversion target match it.</p>}
             {products.length === 0 && <p className="production-plans-muted">No active products are available for planning.</p>}
             {products.length > 0 && !loadingRecipes && recipes.length === 0 && <p className="production-plans-muted">Create a recipe revision for this product before adding a plan.</p>}
             <div className="production-plan-form-actions">
-              <button type="submit" disabled={!canCreate || !selectedRecipe || !quantityIsValid || !dueOn || saving}>
+              <button type="submit" disabled={!canCreate || !selectedProduct?.base_unit || !selectedRecipe || !recipeUnitsReady || !quantityIsValid || !dueOn || saving}>
                 {saving ? <LoaderCircle size={16} className="production-plans-spinner" /> : <Plus size={16} />}
                 {saving ? 'Saving…' : 'Save plan draft'}
               </button>
@@ -295,7 +306,7 @@ export default function ProductionPlanDrafts({ business }: { business: BusinessC
                   <div><strong>{product?.sku ?? draft.product_id} · {product?.product_name ?? 'Product unavailable'}</strong><small>Recipe revision {draft.recipe_revision}</small></div>
                   <span className="production-plan-date"><CalendarClock size={15} /> {draft.due_on}</span>
                 </header>
-                <p>Plan quantity: <strong>{draft.planned_quantity}</strong></p>
+                <p>Plan quantity: <strong>{draft.planned_quantity} {draft.product_base_unit ?? ''}</strong></p>
                 <div className="production-plan-table-wrap">
                   <table>
                     <thead><tr><th>Planned requirement</th><th>Type</th><th>Quantity</th><th>Required?</th></tr></thead>

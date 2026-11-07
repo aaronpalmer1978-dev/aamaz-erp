@@ -62,13 +62,13 @@ P7a is implemented, locally validated and committed as `03b1236` plus handoff `e
 
 **Acceptance:** enforce tenant/owner boundaries in the API and database; deny direct table writes; validate unique active items and positive exact quantities; snapshot source identity and conversion; make duplicate retries safe and changed retries conflict; audit transactionally; prove no stock, cost, price, tax, AP, cash or journal effect.
 
-**Remaining decisions:** purchase thresholds and approver, whether non-owners may plan, partial/backorder receipt behavior, and supplier invoice/GST/payment workflow. Keep actual orders and receipts gated.
+**Owner-confirmed rules:** Owners create purchase orders; an Owner may grant a selected member additional purchasing access without changing that person's role; Admin approval requires an explicit approval grant; partial receipts are allowed and leave the unreceived balance open. **Still open:** who may physically receive goods, approval thresholds, and supplier invoice/GST/payment workflow. Build PO authorization and explicit grants next; keep receipt posting gated until the receiving rule is explicit and enforced in the API and database.
 
-### 3. P2c — stock barcode label printing
+### 3. P2c/P2d — stock barcode labels and explicit stock classification
 
-P2c is implemented in [draft PR #20](https://github.com/aaronpalmer1978-dev/aamaz-erp/pull/20). The print-only label workflow encodes the selected internal SKU as Code 128, shows the SKU/product name, lets the operator choose quantities and label dimensions, and uses browser print preview. Product data is read through the existing backend `inventory_products` view permission using bounded tenant-scoped pagination. Printing creates no stock, reservation or accounting events.
+P2c is implemented in [draft PR #20](https://github.com/aaronpalmer1978-dev/aamaz-erp/pull/20); P2d adds owner-managed stock classification. The print-only label workflow encodes the selected internal SKU as Code 128, shows the SKU/product name, lets the operator choose quantities and label dimensions, and uses browser print preview. Product data is read through the existing backend `inventory_products` view permission using bounded tenant-scoped pagination. Only active products explicitly marked stock-tracked appear in stocktake selection or barcode printing. Existing products default to untracked; no workbook flag is inferred. Database triggers require tracked products for balances, movements, stock-backed order lines and stocktake lines. Classification does not enable posting.
 
-**Acceptance:** synthetic products verify exact barcode payload-to-SKU agreement; accessible product selection and repeat counts; adjustable print dimensions; print-only CSS; no database changes or stock effects. The label media and scanner should be verified on a physical printer before operational use.
+**Acceptance:** synthetic products verify exact barcode payload-to-SKU agreement; require a base unit for stock classification; audit the flag; enforce API and database scope; reject untracked stock operations; allow explicit owner reconciliation of legacy stock; preserve selectable counts, adjustable dimensions and print-only behavior. The label media and scanner should be verified on a physical printer before operational use.
 
 ### 4. P3d — effective-dated GST and costing assumptions (non-posting)
 
@@ -90,9 +90,9 @@ Define which SKUs/locations are physically stock-tracked and how component, vari
 
 ### 7. Purchasing and receiving
 
-Separate purchase order, partial receipt, supplier invoice/AP and supplier payment. Receiving changes stock once. Supplier bills and payments affect accounting only after tax, account and approval rules are approved.
+Separate purchase order, partial receipt, supplier invoice/AP and supplier payment. Receiving changes stock once. Supplier bills and payments affect accounting only after tax, account and approval rules are approved. The Owner confirmed Owners create POs; an Owner may grant individual members extra purchasing access without promoting their role; Admin approval requires an explicit grant; partial receipts leave the remaining balance open. Who may physically receive goods remains unresolved.
 
-**Acceptance:** synthetic PO-to-receipt quantity/cost reconciliation, duplicate invoice and partial receipt handling, tenant isolation, permission, transactional movement/audit and linked correction. Resolve approval thresholds, backorders and receipt authorization first.
+**Acceptance:** synthetic PO-to-receipt quantity/cost reconciliation, duplicate invoice and partial receipt handling, tenant isolation, additive member grants, explicit Admin approval, transactional movement/audit and linked correction. Implement non-posting PO/approval lifecycle; keep receipt posting disabled until the receiver role is confirmed.
 
 ### 8. Production execution
 
@@ -128,10 +128,10 @@ Build backup/restore drills, maintenance audit evidence, source-to-target field 
 
 ## Decisions that remain open
 
-1. **Permissions and approvals:** market sale posting and second approval; stock adjustments/write-offs; packing; fulfilment; purchasing/receipt; production issue/completion; invoice prepare/review/send; payment, refund and reconciliation; finance draft creation; period close. Do not infer these from the old UI, source actor fields or workbook sharing.
+1. **Permissions and approvals:** market sale posting and second approval; stock adjustments/write-offs; packing; fulfilment; purchasing receipt actor (PO creation, additional member grants, Admin approval grant and partial receipts are confirmed); production issue/completion; invoice prepare/review/send; payment, refund and reconciliation; finance draft creation; period close. Do not infer these from the old UI, source actor fields or workbook sharing.
 2. **Inventory/product semantics:** shared SKU identity across AAZ/CMP/FIL/TPL, variants, components, packaging and GBM; tracked-item selection; locations and ownership; reservation expiry/backorders; transfers; shortage exceptions (negative stock remains blocked).
 3. **Production:** canonical recipe source; item base units and pack conversions; yield; material profile; reusable-build physical stock; consumption timing; failed print, scrap and rework treatment; authorization.
-4. **Purchasing:** approval thresholds, partial/backorder behavior, supplier invoice/AP, tax treatment and payment process.
+4. **Purchasing:** receiving authority, approval thresholds, supplier invoice/AP, tax treatment and payment process. Partial receipts are allowed and leave the remainder open.
 5. **Accounting:** cash/accrual basis; chart codes/mappings; GST tax attribution and line-versus-invoice rounding; deposits; clearing accounts, processor fees and settlement; inventory valuation; labour/electricity capitalization; revenue/COGS timing; refunds/overpayments; BAS periods; period close and correction policy. The owner has confirmed that statutory/tax and costing rates must be editable over time; historical rate selection, tax-code treatment and accounting use still require accountant review.
 6. **Market/GBM:** partial event behavior, event close approver, token custody/recovery, prize RRP implementation and reporting exclusions.
 7. **Social/maintenance:** import authority/allowed fields/retention and tenant mapping; backup target/retention and restore acceptance.

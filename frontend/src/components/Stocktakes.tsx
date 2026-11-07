@@ -8,6 +8,7 @@ type StocktakeLine = {
   id: string
   product_id: string
   opening_quantity: string
+  stock_unit: string | null
   counted_quantity: string | null
   baseline_quantity: string | null
   baseline_revision: number | null
@@ -269,7 +270,7 @@ export default function Stocktakes({ business }: { business: BusinessContext }) 
           <div className="stocktake-table-wrap">
             <table className="stocktake-table">
               <thead><tr>
-                <th>Product</th><th>On hand at start</th><th>System at count</th>
+                <th>Product</th><th>Unit</th><th>On hand at start</th><th>System at count</th>
                 <th>Physical count</th><th>Variance</th><th>Changes since count</th><th>Select variance</th><th>Action</th>
               </tr></thead>
               <tbody>
@@ -278,6 +279,7 @@ export default function Stocktakes({ business }: { business: BusinessContext }) 
                   const countSaved = line.counted_quantity !== null
                   return <tr key={line.id} className={line.stock_changed_after_count ? 'stocktake-stale' : ''}>
                     <td><strong>{line.product?.sku ?? line.product_id}</strong><small>{line.product?.product_name ?? 'Product unavailable'}</small></td>
+                    <td>{line.stock_unit ?? 'Unit not recorded'}</td>
                     <td>{line.opening_quantity}</td>
                     <td>{line.baseline_quantity ?? 'Not recorded'}<small>Current: {line.current_quantity}</small></td>
                     <td>
@@ -314,7 +316,7 @@ export default function Stocktakes({ business }: { business: BusinessContext }) 
                     </td>
                   </tr>
                 })}
-                {!active.lines.length && <tr><td colSpan={8}>No products are included in this stocktake.</td></tr>}
+                {!active.lines.length && <tr><td colSpan={9}>No products are included in this stocktake.</td></tr>}
               </tbody>
             </table>
           </div>

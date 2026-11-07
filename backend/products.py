@@ -5,16 +5,17 @@ from uuid import UUID
 
 import httpx
 from fastapi import APIRouter, Depends, HTTPException, Query
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from auth import get_current_business, get_current_user, get_settings, require_business_role
 from users import query_rows, require_module_action, require_module_view
 
 router = APIRouter(prefix='/api/business/{business_id}', tags=['Products'])
 PRODUCT_COLUMNS = (
-    'id,business_id,sku,legacy_sku,product_name,description,category,sub_category,is_active,'
+    'id,business_id,sku,legacy_sku,product_name,description,category,sub_category,base_unit,track_stock,is_active,'
     'created_at,updated_at'
 )
+UNIT_PATTERN = re.compile(r'^[a-z0-9][a-z0-9._/-]{0,23}$')
 
 
 def clean_sku(value):
@@ -35,6 +36,18 @@ def clean_required_text(value):
     return value
 
 
+def clean_unit(value):
+    if isinstance(value, str):
+        return value.strip().lower() or None
+    return value
+
+
+def validate_unit(value):
+    if value is not None and not UNIT_PATTERN.fullmatch(value):
+        raise ValueError('Base unit must use lowercase letters, numbers, dots, slashes, or hyphens')
+    return value
+
+
 class ProductCreate(BaseModel):
     model_config = ConfigDict(extra='forbid')
     sku: str = Field(min_length=1, max_length=64)
@@ -43,10 +56,20 @@ class ProductCreate(BaseModel):
     description: str | None = Field(default=None, max_length=2000)
     category: str | None = Field(default=None, max_length=100)
     sub_category: str | None = Field(default=None, max_length=100)
+    base_unit: str | None = Field(default=None, max_length=24)
+    track_stock: bool = False
 
     _clean_sku = field_validator('sku', mode='before')(clean_sku)
     _clean_name = field_validator('product_name', mode='before')(clean_required_text)
     _clean_optional = field_validator('legacy_sku', 'description', 'category', 'sub_category', mode='before')(clean_optional_text)
+    _clean_unit = field_validator('base_unit', mode='before')(clean_unit)
+    _validate_unit = field_validator('base_unit')(validate_unit)
+
+    @model_validator(mode='after')
+    def tracked_products_need_a_unit(self):
+        if self.track_stock and self.base_unit is None:
+            raise ValueError('Set the inventory base unit before tracking stock for this product')
+        return self
 
 
 class ProductUpdate(BaseModel):
@@ -57,11 +80,21 @@ class ProductUpdate(BaseModel):
     description: str | None = Field(default=None, max_length=2000)
     category: str | None = Field(default=None, max_length=100)
     sub_category: str | None = Field(default=None, max_length=100)
+    base_unit: str | None = Field(default=None, max_length=24)
+    track_stock: bool | None = None
     is_active: bool | None = None
 
     _clean_sku = field_validator('sku', mode='before')(clean_sku)
     _clean_name = field_validator('product_name', mode='before')(clean_required_text)
     _clean_optional = field_validator('legacy_sku', 'description', 'category', 'sub_category', mode='before')(clean_optional_text)
+    _clean_unit = field_validator('base_unit', mode='before')(clean_unit)
+    _validate_unit = field_validator('base_unit')(validate_unit)
+
+    @model_validator(mode='after')
+    def tracked_products_need_a_unit_when_supplied(self):
+        if self.track_stock is True and 'base_unit' in self.model_fields_set and self.base_unit is None:
+            raise ValueError('Set the inventory base unit before tracking stock for this product')
+        return self
 
 
 async def product_request(
@@ -130,6 +163,7 @@ async def list_products(
     business: Annotated[dict, Depends(get_current_business)],
     q: Annotated[str | None, Query(max_length=80)] = None,
     include_inactive: bool = False,
+    stock_tracked_only: bool = False,
     limit: Annotated[int, Query(ge=1, le=500)] = 100,
     offset: Annotated[int, Query(ge=0)] = 0,
 ):
@@ -137,6 +171,8 @@ async def list_products(
     params = {'order': 'sku.asc', 'limit': str(limit), 'offset': str(offset)}
     if not include_inactive:
         params['is_active'] = 'eq.true'
+    if stock_tracked_only:
+        params['track_stock'] = 'eq.true'
     if q and q.strip():
         term = re.sub(r'[^\w -]', '', q.strip(), flags=re.UNICODE)[:80]
         if term:
@@ -189,7 +225,7 @@ async def update_product(
     payload = request.model_dump(exclude_unset=True)
     if not payload:
         raise HTTPException(status_code=400, detail='No product changes supplied')
-    if any(field in payload and payload[field] is None for field in ('sku', 'product_name', 'is_active')):
+    if any(field in payload and payload[field] is None for field in ('sku', 'product_name', 'is_active', 'track_stock')):
         raise HTTPException(status_code=422, detail='Product fields cannot be null')
     rows = await product_request(
         'PATCH', business_id, user['access_token'], product_id=product_id, payload=payload,

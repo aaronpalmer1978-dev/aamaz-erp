@@ -190,8 +190,8 @@ try {
   await db.query("DELETE FROM public.business_member_permissions WHERE membership_id=$1", [adminMembershipA]);
 
   const productInsert = await asUser('authenticated', ownerA,
-    "INSERT INTO public.business_products(business_id,sku,product_name,category) VALUES ('" +
-    businessA + "','SYN-001','Synthetic Product','Test') RETURNING id,sku");
+    "INSERT INTO public.business_products(business_id,sku,product_name,category,base_unit,track_stock) VALUES ('" +
+    businessA + "','SYN-001','Synthetic Product','Test','each',true) RETURNING id,sku");
   const productId = productInsert.rows[0].id;
   const productCreateAudit = await db.query(
     "SELECT actor_user_id,action,details FROM public.business_audit_events WHERE entity_id=$1",
@@ -454,8 +454,8 @@ try {
     newBusinessInventorySetting.rows.length === 1
     && newBusinessInventorySetting.rows[0].posting_enabled === false);
   const businessCProduct = await asUser('authenticated', ownerC,
-    "INSERT INTO public.business_products(business_id,sku,product_name) VALUES ('" +
-    businessC + "','SYN-C-001','Synthetic Other Business Product') RETURNING id");
+    "INSERT INTO public.business_products(business_id,sku,product_name,base_unit,track_stock) VALUES ('" +
+    businessC + "','SYN-C-001','Synthetic Other Business Product','each',true) RETURNING id");
   const businessCProductId = businessCProduct.rows[0].id;
   await db.query(
     'UPDATE public.business_inventory_settings SET posting_enabled=true WHERE business_id=$1',
@@ -752,10 +752,10 @@ try {
     WHERE business_id=$1 AND entity_type='sales_order'`,[businessA]);
   check('order capture, reservation, fulfilment and cancellation each leave audit events',salesAudit.rows[0].n===7);
 
-  const stocktakeProductRows = await db.query(`INSERT INTO public.business_products(business_id,sku,product_name)
-    VALUES ($1,'SYN-TAKE-002','Synthetic Count Item 2'),
-      ($1,'SYN-TAKE-003','Synthetic Count Item 3'),
-      ($1,'SYN-TAKE-004','Synthetic Count Item 4')
+  const stocktakeProductRows = await db.query(`INSERT INTO public.business_products(business_id,sku,product_name,base_unit,track_stock)
+    VALUES ($1,'SYN-TAKE-002','Synthetic Count Item 2','each',true),
+      ($1,'SYN-TAKE-003','Synthetic Count Item 3','each',true),
+      ($1,'SYN-TAKE-004','Synthetic Count Item 4','each',true)
     RETURNING id,sku`,[businessA]);
   const stocktakeProducts = Object.fromEntries(stocktakeProductRows.rows.map(row=>[row.sku,row.id]));
   const countedProductId = stocktakeProducts['SYN-TAKE-002'];

@@ -45,6 +45,9 @@ const staffA = '20000000-0000-0000-0000-000000000003';
 const parentA = '30000000-0000-0000-0000-000000000001';
 const componentA = '30000000-0000-0000-0000-000000000002';
 const otherProduct = '30000000-0000-0000-0000-000000000004';
+const hardwareA = '30000000-0000-0000-0000-000000000005';
+const unitlessA = '30000000-0000-0000-0000-000000000006';
+const unitlessRoot = '30000000-0000-0000-0000-000000000007';
 
 try {
   await db.exec(`
@@ -80,11 +83,14 @@ try {
       ('${businessA}','${ownerA}','owner',true),
       ('${businessA}','${staffA}','staff',true),
       ('${businessB}','${ownerB}','owner',true);
-    INSERT INTO public.business_products(business_id,id,sku,product_name) VALUES
-      ('${businessA}','${parentA}','SYN-AAZ-PLN-001','Synthetic Planned Product'),
-      ('${businessA}','${componentA}','SYN-CMP-PLN-001','Synthetic Planned Component'),
-      ('${businessA}','30000000-0000-0000-0000-000000000003','SYN-PKG-PLN-001','Synthetic Package'),
-      ('${businessB}','${otherProduct}','OTHER-PLAN-001','Other Tenant Product');
+    INSERT INTO public.business_products(business_id,id,sku,product_name,base_unit) VALUES
+      ('${businessA}','${parentA}','SYN-AAZ-PLN-001','Synthetic Planned Product','each'),
+      ('${businessA}','${componentA}','SYN-CMP-PLN-001','Synthetic Planned Component','kg'),
+      ('${businessA}','30000000-0000-0000-0000-000000000003','SYN-PKG-PLN-001','Synthetic Package','each'),
+      ('${businessA}','${hardwareA}','SYN-HDW-PLN-001','Synthetic Hardware','each'),
+      ('${businessA}','${unitlessA}','SYN-UNT-PLN-001','Synthetic Unitless Item',NULL),
+      ('${businessA}','${unitlessRoot}','SYN-UNT-ROOT-001','Synthetic Unitless Root',NULL),
+      ('${businessB}','${otherProduct}','OTHER-PLAN-001','Other Tenant Product',NULL);
   `);
 
   const acl = (await db.query(`
@@ -97,12 +103,32 @@ try {
     'SELECT public.aamaz_create_product_recipe_version($1,$2,$3,$4::jsonb) AS result', [
       businessA, parentA, 'production-plan-recipe-001', JSON.stringify([
         {line_type:'PRINT',child_product_id:componentA,quantity:'3.125000',quantity_unit:'g',base_unit:'kg',conversion_to_base:'0.001000000',is_required:true},
-        {line_type:'HARDWARE',child_product_id:componentA,quantity:'2.000000',quantity_unit:'each',is_required:false},
+        {line_type:'HARDWARE',child_product_id:hardwareA,quantity:'2.000000',quantity_unit:'each',is_required:false},
         {line_type:'PACKAGING',child_product_id:'30000000-0000-0000-0000-000000000003',quantity:'1.000000',quantity_unit:'each',is_required:false},
       ]),
     ]);
   const recipeId = recipe.rows[0].result.recipe_version_id;
   check('synthetic recipe baseline is prepared for production planning', Boolean(recipeId));
+
+  const unitlessItemRecipe = await asUser('authenticated', ownerA,
+    'SELECT public.aamaz_create_product_recipe_version($1,$2,$3,$4::jsonb) AS result', [
+      businessA, parentA, 'production-plan-unitless-item-recipe', JSON.stringify([
+        {line_type:'PRINT',child_product_id:unitlessA,quantity:'1.000000',quantity_unit:'each'},
+      ]),
+    ]);
+  await expectError('plan RPC rejects recipe items without a configured base unit','authenticated',ownerA,
+    'SELECT public.aamaz_create_production_plan_draft($1,$2,$3,$4::numeric,$5::date,$6)', '23514',
+    [businessA,parentA,unitlessItemRecipe.rows[0].result.recipe_version_id,'1','2026-12-06','production-plan-unitless-item']);
+
+  const unitlessRootRecipe = await asUser('authenticated', ownerA,
+    'SELECT public.aamaz_create_product_recipe_version($1,$2,$3,$4::jsonb) AS result', [
+      businessA, unitlessRoot, 'production-plan-unitless-root-recipe', JSON.stringify([
+        {line_type:'PRINT',child_product_id:componentA,quantity:'1.000000',quantity_unit:'kg'},
+      ]),
+    ]);
+  await expectError('plan RPC rejects a product without a configured root base unit','authenticated',ownerA,
+    'SELECT public.aamaz_create_production_plan_draft($1,$2,$3,$4::numeric,$5::date,$6)', '23514',
+    [businessA,unitlessRoot,unitlessRootRecipe.rows[0].result.recipe_version_id,'1','2026-12-06','production-plan-unitless-root']);
 
   const created = await asUser('authenticated', ownerA,
     'SELECT public.aamaz_create_production_plan_draft($1,$2,$3,$4::numeric,$5::date,$6) AS result',
