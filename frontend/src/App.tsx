@@ -21,6 +21,7 @@ import StockBarcodeLabels from './components/StockBarcodeLabels'
 import BusinessRates from './components/BusinessRates'
 import ProductionPlanDrafts from './components/ProductionPlanDrafts'
 import ProcurementPlanDrafts from './components/ProcurementPlanDrafts'
+import PurchaseOrders from './components/PurchaseOrders'
 import './App.css'
 
 const sections = [
@@ -28,7 +29,7 @@ const sections = [
   { name: 'Sales & Markets', icon: ShoppingCart, items: ['Customers', 'Customer Orders', 'Market POS', 'Invoices & Payments', 'Market Reconciliation'] },
   { name: 'Production', icon: Factory, items: ['Production Schedule', 'Print Queue', 'Printer Management', 'Maintenance'] },
   { name: 'Inventory & Products', icon: Package, items: ['Products & SKUs', 'Print Stock Barcodes', 'Components & BOMs', 'Stock Control', 'Procurement Planning', 'Product Costing'] },
-  { name: 'Finance & Accounting', icon: CircleDollarSign, items: ['Suppliers', 'Supplier Product Catalog', 'Expenses & Purchases', 'Bank Reconciliation', 'General Ledger', 'GST & BAS', 'Financial Reports'] },
+  { name: 'Finance & Accounting', icon: CircleDollarSign, items: ['Suppliers', 'Supplier Product Catalog', 'Purchase Orders', 'Expenses & Purchases', 'Bank Reconciliation', 'General Ledger', 'GST & BAS', 'Financial Reports'] },
   { name: 'Business Intelligence', icon: BarChart3, items: ['Sales Trending', 'Demand Forecasting', 'Social Intelligence'] },
   { name: 'Administration', icon: Settings, items: ['Users & Permissions', 'Business Settings', 'Rates & Assumptions', 'Audit Logs', 'Data Import & Export'] },
 ]
@@ -152,6 +153,8 @@ function Dashboard({ business, logout }: DashboardProps) {
             <SupplierDirectory key={business.id} business={business} />
           ) : page === 'Supplier Product Catalog' ? (
             <SupplierProductCatalog key={business.id} business={business} />
+          ) : page === 'Purchase Orders' ? (
+            <PurchaseOrders key={business.id} business={business} />
           ) : page === 'General Ledger' ? (
             <AccountingDrafts key={business.id} business={business} />
           ) : page === 'Customers' ? (
