@@ -4,7 +4,7 @@ Updated 7 November 2026 (Australia/Perth). Completed means implemented and valid
 
 ## Current development milestone
 
-The active feature branch is `codex/product-recipe-foundation`, based on `codex/operational-audit-history`. Draft PR [#16](https://github.com/aaronpalmer1978-dev/aamaz-erp/pull/16) is open on top of the source-audit handoff in PR #14. All six GitHub validation jobs passed (database, backend and frontend on both push and pull request); CI reports five existing frontend lint findings in unrelated components, three Node.js 20 action deprecation warnings and three runner migration notices. PR #16 remains a draft and is not merged. P4b adds a non-posting recipe catalog only. The source audit, consolidated [transaction-rule matrix](ERP_TRANSACTION_RULE_MATRIX.md), and [gap analysis/development sequence](ERP_SCRIPT_AUDIT.md#consolidated-gap-analysis-and-development-order) were committed before implementation.
+Draft PR [#17](https://github.com/aaronpalmer1978-dev/aamaz-erp/pull/17), on `codex/accounting-draft-foundation`, is open and marked Draft above recipe PR #16. All six GitHub CI jobs passed on the current PR head `6788a08` (database, backend and frontend on push and pull_request). P6a account and journal drafts are committed and locally validated; no posting status or RPC is included. The source audit, [transaction-rule matrix](ERP_TRANSACTION_RULE_MATRIX.md), and [consolidated gap analysis and development plan](ERP_CONSOLIDATED_GAP_ANALYSIS.md) were committed before P6a implementation. Workbook structure and hidden backup schemas are documented in [ERP_WORKBOOK_STRUCTURE_AUDIT.md](ERP_WORKBOOK_STRUCTURE_AUDIT.md); targeted dropdown choices and header mappings are in [ERP_LOOKUP_RULES.md](ERP_LOOKUP_RULES.md). A live all-sheets search found no formula text in either source workbook. The Master export still has a blank extra `Sheet3`, and several dropdown lists conflict or differ by workflow. No branch is merged or deployed.
 
 ### P2b — Admin-reviewed stocktake and stale-count protection
 
@@ -26,7 +26,7 @@ The active feature branch is `codex/product-recipe-foundation`, based on `codex/
 
 **Intentional limits and decisions:** No order price, GST, invoice, payment, refund, shipping/address snapshot, production queue, market POS or accounting journal is created. The current role boundary allows owner/Admin only, and Admin requires explicit `sales_markets` action grants; the UI only exposes capture to owners because customer contact access is owner-only. Confirm whether this is the intended staff workflow. The `online` channel is currently an internally captured order type, not a public web checkout integration.
 
-**Next:** Begin with the non-posting canonical product-configuration/recipe catalog in the matrix plan. Reconcile Product Build Lines versus Product BOM using synthetic fixtures, add explicit units/conversions and validation, and keep recipes from creating stock or money events. Market POS stock posting remains gated until the posting role/approval rule is approved; tender/settlement and invoice/payment accounting remain disabled until their policies are approved.
+**Next:** P4b is complete in draft PR #16. The current local worktree has begun P6a, a non-posting account catalog and balanced journal-draft foundation. Market POS stock posting remains gated until its authorizer/approval rule is approved; tender, settlement and invoice/payment accounting remain disabled until their policies are approved.
 
 ## Completed earlier milestone
 
@@ -135,7 +135,7 @@ The active feature branch is `codex/product-recipe-foundation`, based on `codex/
 
 ### P4b — Product configuration and recipe catalog (non-posting)
 
-**Status:** Implemented and locally validated on `codex/product-recipe-foundation`; draft PR is being prepared. Migration 018 adds immutable, tenant-scoped recipe revisions and lines; API and UI create/read draft versions; no source rows are imported and there is no production/stock/cost/accounting posting path. The complete transaction matrix and development sequence are in [ERP_TRANSACTION_RULE_MATRIX.md](ERP_TRANSACTION_RULE_MATRIX.md).
+**Status:** Implemented and locally validated on `codex/product-recipe-foundation`; [draft PR #16](https://github.com/aaronpalmer1978-dev/aamaz-erp/pull/16) is open above PR #14. Migration 018 adds immutable, tenant-scoped recipe revisions and lines; API and UI create/read draft versions; no source rows are imported and there is no production/stock/cost/accounting posting path. The current gap analysis and development sequence are in [ERP_CONSOLIDATED_GAP_ANALYSIS.md](ERP_CONSOLIDATED_GAP_ANALYSIS.md).
 
 **Acceptance criteria:** One canonical, versioned recipe representation for sellable products, printable components, hardware and nested builds; explicit quantity units/conversions and required/optional state; positive-quantity and reference validation; duplicate-line handling; self/cycle rejection; safe retirement/version history; tenant isolation, server/API authorization and transactional audit; synthetic fixture reconciliation against both Product Build Lines and Product BOM; no stock or money postings from recipe edits.
 
@@ -160,6 +160,16 @@ The active feature branch is `codex/product-recipe-foundation`, based on `codex/
 **Acceptance criteria:** Approved source events create balanced double-entry journals transactionally; posted entries are immutable; corrections reverse and replace; every posting retains source/audit references; trial balance reconciles in synthetic fixtures.
 
 **Blockers:** Chart of accounts, accounting basis, GST, period close and correction approvals require accountant/business decisions.
+
+### P6a — Configurable account catalog and balanced journal drafts (non-posting)
+
+**Status:** Implemented and locally validated on `codex/accounting-draft-foundation`, based on the P4b recipe branch. Audit and plan commit `52da76d` and implementation commit `b4a3679` are in draft PR [#17](https://github.com/aaronpalmer1978-dev/aamaz-erp/pull/17), stacked on PR #16; later docs-only handoff updates are also included. Backend: 165 passed. Disposable PostgreSQL WASM: 153 existing database assertions, 21 recipe assertions and 34 accounting-draft assertions passed. Frontend build passed; lint exited 0 with five existing warnings in unrelated components. All six GitHub CI jobs passed on the current PR head `6788a08`; the pull_request run shows warnings and notices, including Node.js 20 action deprecation warnings and existing frontend lint warnings, but no failed jobs. The PR remains open and marked Draft. The existing owner-only audit screen now filters accounting-account and journal-draft events while exposing changed-field names only.
+
+**Scope:** Business-scoped configurable account definitions with no seeded account codes; decimal-string inputs; exact balanced journal draft versions; idempotency, audit and void history. Drafts do not affect stock, cash, AR/AP or ledger balances. There is no post RPC, posted state, GST mapping, revenue/COGS recognition or opening-balance import.
+
+**Acceptance criteria:** API and database both validate exact cents and balanced totals; tenant and finance-action boundaries agree; direct table writes are denied; revisions/lines are append-only; duplicate commands are safe; audit failure rolls back the transaction; drafts serialize monetary values without binary floats; UI clearly labels work as draft-only; owner-only business audit filters expose accounting account/journal draft event types without values; no live or shared database is used. Local checks and GitHub CI pass; full Supabase/PostgREST transport and browser end-to-end validation remain outstanding.
+
+**Dependencies/decisions:** Account codes, tax/account mappings, cash/accrual, GST rounding/attribution, recognition and posting/period approval are unresolved. Do not seed a chart, activate posting or grant finance actions to additional roles without approval.
 
 ### P7 — GST/BAS reporting
 
