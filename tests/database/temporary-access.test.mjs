@@ -566,6 +566,192 @@ try {
     "SELECT count(*)::int AS n FROM public.business_customers WHERE customer_name='Synthetic Rollback Customer'");
   check('failed customer audit leaves no customer row', customerRollback.rows[0].n === 0);
 
+  await asUser('authenticated', ownerA,
+    "UPDATE public.business_products SET is_active=true WHERE id='"+productId+"'");
+
+  const orderLinesTwo = JSON.stringify([{product_id:productId,quantity:'2.000'}]);
+  const capturedOrder = await asUser('authenticated', ownerA,
+    'SELECT public.aamaz_create_sales_order($1,$2,$3,$4::jsonb,$5) AS result',
+    [businessA,customerId,'manual',orderLinesTwo,'sales-order-create-001']);
+  const salesOrderId = capturedOrder.rows[0].result.order_id;
+  const captureReplay = await asUser('authenticated', ownerA,
+    'SELECT public.aamaz_create_sales_order($1,$2,$3,$4::jsonb,$5) AS result',
+    [businessA,customerId,'manual',orderLinesTwo,'sales-order-create-001']);
+  check('quantity-only order capture is tenant-scoped and idempotent',
+    capturedOrder.rows[0].result.status==='captured' && captureReplay.rows[0].result.replayed===true
+    && captureReplay.rows[0].result.order_id===salesOrderId);
+  await expectUserError('staff cannot create an order through the database RPC', 'authenticated', staffA,
+    'SELECT public.aamaz_create_sales_order($1,$2,$3,$4::jsonb,$5)', '42501',
+    [businessA,customerId,'manual',orderLinesTwo,'staff-order-create-001']);
+  await expectUserError('order idempotency keys cannot be reused for changed data', 'authenticated', ownerA,
+    'SELECT public.aamaz_create_sales_order($1,$2,$3,$4::jsonb,$5)', '22023',
+    [businessA,customerId,'manual',JSON.stringify([{product_id:productId,quantity:'1.000'}]),'sales-order-create-001']);
+  await expectUserError('orders cannot reference another business customer', 'authenticated', ownerA,
+    'SELECT public.aamaz_create_sales_order($1,$2,$3,$4::jsonb,$5)', 'P0002',
+    [businessA,sameSourceOtherBusiness.rows[0].id,'manual',orderLinesTwo,'cross-customer-order-001']);
+  await expectUserError('orders cannot contain duplicate product lines', 'authenticated', ownerA,
+    'SELECT public.aamaz_create_sales_order($1,$2,$3,$4::jsonb,$5)', '22023',
+    [businessA,customerId,'manual',JSON.stringify([
+      {product_id:productId,quantity:'1.000'},{product_id:productId,quantity:'1.000'}
+    ]),'duplicate-product-order-001']);
+
+  await db.query('UPDATE public.business_inventory_settings SET posting_enabled=false WHERE business_id=$1',[businessA]);
+  await expectUserError('captured order cannot reserve stock while inventory posting is disabled', 'authenticated', ownerA,
+    'SELECT public.aamaz_transition_sales_order($1,$2,$3,$4::jsonb,$5,$6)', '55000',
+    [businessA,salesOrderId,'reserve','[]',null,'sales-order-reserve-disabled-001']);
+  await db.query('UPDATE public.business_inventory_settings SET posting_enabled=true WHERE business_id=$1',[businessA]);
+  await db.exec(`CREATE FUNCTION public.reject_sales_order_audit()
+    RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN
+      IF NEW.entity_type = 'sales_order' THEN
+        RAISE EXCEPTION 'synthetic sales order audit failure' USING ERRCODE='23514';
+      END IF;
+      RETURN NEW;
+    END; $$;
+    CREATE TRIGGER reject_sales_order_audit BEFORE INSERT ON public.business_audit_events
+      FOR EACH ROW EXECUTE FUNCTION public.reject_sales_order_audit();`);
+  await expectUserError('reservation and audit commit atomically', 'authenticated', ownerA,
+    'SELECT public.aamaz_transition_sales_order($1,$2,$3,$4::jsonb,$5,$6)', '23514',
+    [businessA,salesOrderId,'reserve','[]',null,'sales-order-reserve-audit-001']);
+  await db.exec('DROP TRIGGER reject_sales_order_audit ON public.business_audit_events; DROP FUNCTION public.reject_sales_order_audit();');
+  const afterReserveAuditFailure = await db.query(`SELECT o.status,
+    (SELECT count(*)::int FROM public.business_stock_reservation_events e WHERE e.order_id=o.id) AS reservations,
+    (SELECT count(*)::int FROM public.business_sales_order_events e WHERE e.order_id=o.id) AS events
+    FROM public.business_sales_orders o WHERE o.id=$1`,[salesOrderId]);
+  check('failed reservation audit leaves order and reservation ledgers unchanged',
+    afterReserveAuditFailure.rows[0].status==='captured'
+    && afterReserveAuditFailure.rows[0].reservations===0
+    && afterReserveAuditFailure.rows[0].events===1);
+
+  await expectUserError('admin database RPC requires explicit sales creation permission', 'authenticated', adminA,
+    'SELECT public.aamaz_create_sales_order($1,$2,$3,$4::jsonb,$5)', '42501',
+    [businessA,customerId,'manual',orderLinesTwo,'admin-order-create-denied-002']);
+  await db.query(`INSERT INTO public.business_member_permissions
+    (business_id,membership_id,module_key,can_view,can_create,can_approve)
+    VALUES ($1,$2,'sales_markets',true,true,true)`,[businessA,adminMembershipA]);
+  await db.query(`UPDATE public.business_member_permissions SET can_view=false
+    WHERE membership_id=$1 AND module_key='inventory_products'`,[adminMembershipA]);
+  await expectUserError('sales create grant cannot bypass an explicit inventory view denial', 'authenticated', adminA,
+    'SELECT public.aamaz_create_sales_order($1,$2,$3,$4::jsonb,$5)', '42501',
+    [businessA,customerId,'manual',orderLinesTwo,'admin-no-inventory-view-001']);
+  await db.query(`UPDATE public.business_member_permissions SET can_view=true
+    WHERE membership_id=$1 AND module_key='inventory_products'`,[adminMembershipA]);
+  await db.query(`DELETE FROM public.business_member_permissions
+    WHERE membership_id=$1 AND module_key='sales_markets'`,[adminMembershipA]);
+
+  const beforeReservation = await db.query(
+    'SELECT quantity_on_hand FROM public.business_stock_control WHERE business_id=$1 AND product_id=$2',
+    [businessA,productId]);
+  const reserved = await asUser('authenticated',ownerA,
+    'SELECT public.aamaz_transition_sales_order($1,$2,$3,$4::jsonb,$5,$6) AS result',
+    [businessA,salesOrderId,'reserve','[]',null,'sales-order-reserve-001']);
+  const afterReservation = await db.query(`SELECT s.quantity_on_hand,
+    sum(l.reserved_quantity-l.fulfilled_quantity-l.released_quantity)::numeric(18,3) AS active_reserved
+    FROM public.business_stock_control s JOIN public.business_sales_order_lines l
+      ON l.business_id=s.business_id AND l.product_id=s.product_id
+    WHERE s.business_id=$1 AND s.product_id=$2 GROUP BY s.quantity_on_hand`,[businessA,productId]);
+  check('reservation reduces available stock without changing physical on-hand',
+    reserved.rows[0].result.status==='reserved'
+    && beforeReservation.rows[0].quantity_on_hand===afterReservation.rows[0].quantity_on_hand
+    && afterReservation.rows[0].active_reserved==='2.000');
+  await expectUserError('adjustments cannot consume stock already reserved for orders', 'authenticated', adminA,
+    'SELECT public.aamaz_record_inventory_adjustment($1,$2,$3,$4,$5,$6)', '23514',
+    [businessA,productId,-2,'Synthetic reserved stock guard','reserved-floor-001',null]);
+  await expectUserError('admin cannot reserve or fulfil orders without explicit sales approval', 'authenticated', adminA,
+    'SELECT public.aamaz_transition_sales_order($1,$2,$3,$4::jsonb,$5,$6)', '42501',
+    [businessA,salesOrderId,'reserve','[]',null,'admin-order-approve-denied-001']);
+
+  const orderLineId = (await db.query(
+    'SELECT id FROM public.business_sales_order_lines WHERE order_id=$1',[salesOrderId])).rows[0].id;
+  const partialFulfil = JSON.stringify([{line_id:orderLineId,quantity:'1.000'}]);
+  const fulfilledPart = await asUser('authenticated',ownerA,
+    'SELECT public.aamaz_transition_sales_order($1,$2,$3,$4::jsonb,$5,$6) AS result',
+    [businessA,salesOrderId,'fulfil',partialFulfil,null,'sales-order-fulfil-001']);
+  const fulfilReplay = await asUser('authenticated',ownerA,
+    'SELECT public.aamaz_transition_sales_order($1,$2,$3,$4::jsonb,$5,$6) AS result',
+    [businessA,salesOrderId,'fulfil',JSON.stringify([{line_id:orderLineId,quantity:'1'}]),null,'sales-order-fulfil-001']);
+  const afterPartialFulfil = await db.query(`SELECT s.quantity_on_hand,
+    l.reserved_quantity,l.fulfilled_quantity,l.released_quantity,o.status
+    FROM public.business_stock_control s
+    JOIN public.business_sales_order_lines l ON l.business_id=s.business_id AND l.product_id=s.product_id
+    JOIN public.business_sales_orders o ON o.id=l.order_id
+    WHERE o.id=$1`,[salesOrderId]);
+  check('partial fulfilment deducts stock once and idempotent replay does not deduct twice',
+    fulfilledPart.rows[0].result.status==='partially_fulfilled'
+    && fulfilReplay.rows[0].result.replayed===true
+    && afterPartialFulfil.rows[0].quantity_on_hand==='2.000'
+    && afterPartialFulfil.rows[0].fulfilled_quantity==='1.000'
+    && afterPartialFulfil.rows[0].status==='partially_fulfilled');
+  await expectUserError('fulfilment cannot exceed the unfulfilled reservation', 'authenticated', ownerA,
+    'SELECT public.aamaz_transition_sales_order($1,$2,$3,$4::jsonb,$5,$6)', '22023',
+    [businessA,salesOrderId,'fulfil',JSON.stringify([{line_id:orderLineId,quantity:'2.000'}]),null,'sales-order-fulfil-too-much-001']);
+  const cancelled = await asUser('authenticated',ownerA,
+    'SELECT public.aamaz_transition_sales_order($1,$2,$3,$4::jsonb,$5,$6) AS result',
+    [businessA,salesOrderId,'cancel','[]','Customer cancelled remaining quantity','sales-order-cancel-001']);
+  const cancelReplay = await asUser('authenticated',ownerA,
+    'SELECT public.aamaz_transition_sales_order($1,$2,$3,$4::jsonb,$5,$6) AS result',
+    [businessA,salesOrderId,'cancel','[]','Customer cancelled remaining quantity','sales-order-cancel-001']);
+  const cancelledLine = await db.query(`SELECT o.status,l.reserved_quantity,l.fulfilled_quantity,
+    l.released_quantity,s.quantity_on_hand FROM public.business_sales_orders o
+    JOIN public.business_sales_order_lines l ON l.business_id=o.business_id AND l.order_id=o.id
+    JOIN public.business_stock_control s ON s.business_id=l.business_id AND s.product_id=l.product_id
+    WHERE o.id=$1`,[salesOrderId]);
+  check('cancellation releases only the remaining reservation and preserves fulfilled stock deduction',
+    cancelled.rows[0].result.status==='cancelled' && cancelReplay.rows[0].result.replayed===true
+    && cancelledLine.rows[0].reserved_quantity==='2.000'
+    && cancelledLine.rows[0].fulfilled_quantity==='1.000'
+    && cancelledLine.rows[0].released_quantity==='1.000'
+    && cancelledLine.rows[0].quantity_on_hand==='2.000');
+
+  const orderLinesOne = JSON.stringify([{product_id:productId,quantity:'2.000'}]);
+  const secondOrder = await asUser('authenticated',ownerA,
+    'SELECT public.aamaz_create_sales_order($1,$2,$3,$4::jsonb,$5) AS result',
+    [businessA,customerId,'online',orderLinesOne,'sales-order-create-002']);
+  const secondOrderId = secondOrder.rows[0].result.order_id;
+  await asUser('authenticated',ownerA,
+    'SELECT public.aamaz_transition_sales_order($1,$2,$3,$4::jsonb,$5,$6)',
+    [businessA,secondOrderId,'reserve','[]',null,'sales-order-reserve-002']);
+  const secondLineId = (await db.query(
+    'SELECT id FROM public.business_sales_order_lines WHERE order_id=$1',[secondOrderId])).rows[0].id;
+  const fullFulfil = await asUser('authenticated',ownerA,
+    'SELECT public.aamaz_transition_sales_order($1,$2,$3,$4::jsonb,$5,$6) AS result',
+    [businessA,secondOrderId,'fulfil',JSON.stringify([{line_id:secondLineId,quantity:'2.000'}]),null,'sales-order-fulfil-002']);
+  const fullFulfilReplay = await asUser('authenticated',ownerA,
+    'SELECT public.aamaz_transition_sales_order($1,$2,$3,$4::jsonb,$5,$6) AS result',
+    [businessA,secondOrderId,'fulfil',JSON.stringify([{line_id:secondLineId,quantity:'2'}]),null,'sales-order-fulfil-002']);
+  check('fully fulfilled order reaches a terminal state and supports safe replay',
+    fullFulfil.rows[0].result.status==='fulfilled' && fullFulfilReplay.rows[0].result.replayed===true);
+  await expectUserError('fully fulfilled orders cannot be cancelled or restocked by cancellation', 'authenticated', ownerA,
+    'SELECT public.aamaz_transition_sales_order($1,$2,$3,$4::jsonb,$5,$6)', '22023',
+    [businessA,secondOrderId,'cancel','[]','Refund requested','sales-order-cancel-fulfilled-001']);
+  await expectUserError('adjustment reversal cannot silently restock an order fulfilment', 'authenticated', adminA,
+    'SELECT public.aamaz_record_inventory_adjustment($1,$2,$3,$4,$5,$6)', '22023',
+    [businessA,productId,2,'Synthetic attempted sale reversal','reversal-order-stock-001',
+      (await db.query("SELECT id FROM public.business_stock_movements WHERE movement_type='order_fulfilment' AND source_order_id=$1 LIMIT 1",[secondOrderId])).rows[0].id]);
+
+  const stockReconcile = await db.query(`SELECT s.quantity_on_hand,
+    sum(m.quantity_delta)::numeric(18,3) AS movement_total,
+    count(*) FILTER (WHERE m.movement_type='order_fulfilment')::int AS order_deductions
+    FROM public.business_stock_control s JOIN public.business_stock_movements m
+      ON m.business_id=s.business_id AND m.product_id=s.product_id
+    WHERE s.business_id=$1 AND s.product_id=$2 GROUP BY s.quantity_on_hand`,[businessA,productId]);
+  const orderMovementSource = await db.query(`SELECT source_type,source_order_id,source_order_line_id,actor_user_id
+    FROM public.business_stock_movements WHERE movement_type='order_fulfilment'
+    ORDER BY created_at LIMIT 1`);
+  check('fulfilment movement ledger reconciles to Stock Control and retains order provenance',
+    stockReconcile.rows[0].quantity_on_hand==='0.000'
+    && stockReconcile.rows[0].movement_total==='0.000'
+    && stockReconcile.rows[0].order_deductions===2
+    && orderMovementSource.rows[0].source_type==='sales_order'
+    && orderMovementSource.rows[0].actor_user_id===ownerA);
+  await expectUserError('authenticated clients cannot directly edit sales order lines', 'authenticated', ownerA,
+    "UPDATE public.business_sales_order_lines SET quantity=99 WHERE order_id='"+salesOrderId+"'",'42501');
+  await expectUserError('authenticated clients cannot directly insert reservation events', 'authenticated', ownerA,
+    "INSERT INTO public.business_stock_reservation_events(business_id,order_id,order_line_id,event_id,product_id,event_type,quantity) VALUES ('"+
+      businessA+"','"+salesOrderId+"','"+orderLineId+"','"+capturedOrder.rows[0].result.order_id+"','"+productId+"','released',1)",'42501');
+  const salesAudit = await db.query(`SELECT count(*)::int AS n FROM public.business_audit_events
+    WHERE business_id=$1 AND entity_type='sales_order'`,[businessA]);
+  check('order capture, reservation, fulfilment and cancellation each leave audit events',salesAudit.rows[0].n===7);
+
   const initialGrant = grantPayload(viewerMembershipA);
   const granted = await asService(`SELECT public.aamaz_manage_temporary_access(
     $1::uuid,$2::uuid,'grant',$3::jsonb
@@ -709,6 +895,7 @@ try {
   console.log(`SUMMARY ${passed} database assertions passed; PostgreSQL WASM, synthetic data only.`);
 } catch (error) {
   console.error(`DATABASE VALIDATION FAILED: ${error.message}\n${error.stack ?? ''}`);
+  console.error(JSON.stringify({position:error.position,detail:error.detail,context:error.context,routine:error.routine}));
   process.exitCode = 1;
 } finally {
   await db.close();
