@@ -4,7 +4,7 @@ Updated 7 November 2026 (Australia/Perth). Completed means implemented and valid
 
 ## Current development milestone
 
-Current implementation branch `codex/stock-barcode-labels` is building P2c on top of supplier-catalogue draft PR [#18](https://github.com/aaronpalmer1978-dev/aamaz-erp/pull/18), which is stacked on P6a draft PR #17. PR #18 is open and marked Draft. P6a account and journal drafts remain locally validated with no posting status or RPC. Source audit, [transaction-rule matrix](ERP_TRANSACTION_RULE_MATRIX.md), [consolidated gap analysis and development plan](ERP_CONSOLIDATED_GAP_ANALYSIS.md), workbook structure and lookup choices are recorded in the linked audit documents. PR #18's push checks passed and its pull-request checks were still running at the last check. No branch is merged or deployed.
+Current implementation branch `codex/stock-barcode-labels` implements P2c and is available as [draft PR #20](https://github.com/aaronpalmer1978-dev/aamaz-erp/pull/20), stacked on supplier-catalogue draft PR [#18](https://github.com/aaronpalmer1978-dev/aamaz-erp/pull/18) and P6a draft PR #17. PR #20 push checks passed; its pull-request frontend check passed while database and backend checks were running at last verification. P6a account and journal drafts remain locally validated with no posting status or RPC. Source audit, [transaction-rule matrix](ERP_TRANSACTION_RULE_MATRIX.md), [consolidated gap analysis and development plan](ERP_CONSOLIDATED_GAP_ANALYSIS.md), workbook structure and lookup choices are recorded in the linked audit documents. No branch is merged or deployed.
 
 ### P3c — Supplier item catalogue and explicit pack conversions (non-posting)
 
@@ -133,7 +133,7 @@ Current implementation branch `codex/stock-barcode-labels` is building P2c on to
 
 ### P2c — Stock barcode label printing
 
-**Status:** Implemented on `codex/stock-barcode-labels`, based on P3c commit `73143e8`. The UI loads active products through the existing `inventory_products` view permission, supports complete bounded pagination, search, selection, per-SKU quantity and adjustable dimensions, then renders browser-printable Code 128 labels from the internal SKU. Printing makes no database write. Local validation is complete; draft PR creation is pending.
+**Status:** Implemented on `codex/stock-barcode-labels`, commit `82c3582`, based on P3c commit `73143e8`; available as [draft PR #20](https://github.com/aaronpalmer1978-dev/aamaz-erp/pull/20), stacked on PR #18 and PR #17. The UI loads active products through the existing `inventory_products` view permission, supports complete bounded pagination, search, selection, per-SKU quantity and adjustable dimensions, then renders browser-printable Code 128 labels from the internal SKU. Printing makes no database write. Local validation is complete; PR push checks passed, with the database and backend pull-request checks running and the frontend check passed at last verification.
 
 **Priority:** Next non-posting workflow after P3c. Print labels from internal product SKUs; printing has no stock or money effect.
 
