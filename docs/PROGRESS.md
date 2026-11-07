@@ -66,6 +66,7 @@ Updated 7 November 2026 (Australia/Perth).
 
 - The user supplied `AAMAZ_All_AppsScript_Source.zip`. Its SHA-256 (`E324FE12E2EA36FDF6D2EF76937503E0D72B4A85777EDE8F7AF6AE9555300F72`) exactly matches the 92-file archive inventoried in `ERP_SCRIPT_AUDIT.md` (73 Master ERP, 16 Social Intelligence, 3 Maintenance). The source was not executed, the live Sheets were not changed, and the raw ZIP remains outside Git.
 - Reviewed the existing findings and transaction matrix against the owner-pasted Stock, Sales & Accounting rules. The audit distinguishes observed script behavior from target requirements and unresolved policy. Updated the development sequence because stocktake and order fulfilment are implemented on draft PRs #11–#13; the P2a/P2b inventory-control increments are complete on that unmerged draft stack, while the overall stock workflow remains incomplete.
+- Corrected the workbook-to-ERP status map to match the current draft branches, and removed stale statements that said inventory, stocktake, customer orders or business audit were not yet implemented.
 - Current safe gate: market POS must not post stock until the market posting role/approval rule is decided. Financial posting remains disabled pending accountant/business decisions. Workbook formulas, hidden tabs, installed triggers and deployed-source correspondence are not established by this source archive.
 - No code, migration or runtime behavior changed in this audit refresh. Working branch remains `codex/stocktake-approval`; documentation is the only modified content.
 
