@@ -2,6 +2,14 @@
 
 Updated 7 November 2026 (Australia/Perth).
 
+## Apps Script audit and next milestone
+
+- Complete source audit written in `docs/ERP_SCRIPT_AUDIT.md`; reconciliation updated in `docs/ERP_HANDOVER_RECONCILIATION.md`. The ZIP hash is recorded there. The source remains outside Git.
+- Main finding: source supports stock movement ledgers, some replay guards, market reconciliation, finance subledgers and production scheduling, but not new-ERP-level tenant permissions or atomic cross-sheet transactions. Online/manual order reservations, fulfillment stock deductions, packaging consumption, material consumption in production completion, balanced journals, Xero/AP/BAS integration and authorized stocktake selection are missing or partial.
+- The user-supplied transaction rules now govern the new ERP; source mismatches are explicit regression requirements. GST, posting times for accrual/accounting, deposit treatment, account mappings, valuation capitalization and approval thresholds stay disabled pending business/accountant decisions.
+- **Next:** P2 Inventory movement and stocktake, in a disposable synthetic database with all posting flags default-off. No stock data will be imported and no shared schema or live system will be changed. Full plan and acceptance criteria are in `docs/ERP_BACKLOG.md` and `docs/ERP_SCRIPT_AUDIT.md`.
+- Audit branch: `codex/apps-script-source-audit`, based on P9a commit `566cb90`. The source audit is a separate documentation commit; no P2 code has been changed yet.
+
 ## Current milestone handoff
 
 - Repository: aaronpalmer1978-dev/aamaz-erp.
@@ -16,7 +24,7 @@ Updated 7 November 2026 (Australia/Perth).
 - Draft PR #3: https://github.com/aaronpalmer1978-dev/aamaz-erp/pull/3, stacked against codex/temporary-access-review (PR #2). GitHub shows all six CI jobs succeeded (database/backend/frontend for push and pull_request); it remains a draft.
 - Draft PR #5: https://github.com/aaronpalmer1978-dev/aamaz-erp/pull/5, base `codex/milestone-1-9-db-enforcement` and stacked on PR #3. After refresh, GitHub showed all six jobs succeeded (database/backend/frontend for push and pull_request), no merge conflicts, and 8 warnings/3 notices. The warnings are the five existing frontend lint findings and three Node.js 20 action deprecation notices; the three notices are runner-image migration notices. The diagnostics tool itself could not read results in this session.
 - PR status checked earlier in this run: PR #1 is merged; PR #2 is draft. Do not assume their contents were in the original local checkout.
-- Google Sheets: both requested workbooks are accessible read-only in Edge. This session has no connected structured Sheets document session. Further header review captured Stock Control, Suppliers, Stock Purchases and Active Orders. Active Orders headers span the order/customer/product totals/deposit/status/fulfillment/shipping/tracking/personalization/market-reference areas; sampled T2 Line Total showed no formula and Y2 Fulfilment Method showed a dropdown control. No order/customer row values were copied. The Apps Script editor currently accessible is a separate Social Intelligence project; no ERP Master-bound project is confirmed, no script has been executed, and full source/trigger review remains outstanding. Formula/validation inspection remains sampled, and hidden backup tabs remain uninspected to avoid changing visibility. No workbook data was exported or imported. Handover claims are summarized with verification status in ERP_HANDOVER_RECONCILIATION.md.
+- Google Sheets: both requested workbooks are accessible read-only in Edge. This session has no connected structured Sheets document session. Further header review captured Stock Control, Suppliers, Stock Purchases and Active Orders. Active Orders headers span the order/customer/product totals/deposit/status/fulfillment/shipping/tracking/personalization/market-reference areas; sampled T2 Line Total showed no formula and Y2 Fulfilment Method showed a dropdown control. No order/customer row values were copied. A complete user-supplied source ZIP is available and has now been statically audited for Master ERP, Social Intelligence and Maintenance in ERP_SCRIPT_AUDIT.md. No script was executed; deployed version, live triggers, formulas and hidden backup contents remain unverified. Formula/validation inspection remains sampled, and hidden backup tabs remain uninspected to avoid changing visibility. No workbook data was exported or imported. Handover claims are summarized with verification status in ERP_HANDOVER_RECONCILIATION.md.
 - GitHub access: authenticated Edge showed PR #2, #3, #5, #6, #8 and #9 open as drafts. Unauthenticated page fetches return 404 because the repository is private; open the links in a browser signed in to `aaronpalmer1978-dev`.
 - Database: no production/shared Supabase access or writes. The local disposable PGlite harness uses synthetic identities only.
 
@@ -44,7 +52,7 @@ Updated 7 November 2026 (Australia/Perth).
 - Supplier contact fields are visible in the source, and a supplier account-number field is present. Do not store or import account details without an explicit security decision; supplier/purchasing lifecycle rules remain open.
 - Customer contacts and addresses are treated as private and are owner-only in this foundation. The business meaning and access rules for `Trusted Customer?`, the distinction between `Internal` and `Personal`, freeform Notes and Active? transitions need business input. Contact and address values are redacted from audit snapshots.
 - GST, accounting basis/chart, invoice numbering, period close, approval thresholds and opening balances still need business/accountant decisions.
-- Workbook formula/validation inspection and Apps Script review were sampled, not exhaustive. Hidden backup tab contents remain uninspected because the UI exposes them through an unhide action. The Social Intelligence script project is accessible; ERP Master's linked script is still unconfirmed and no script has been run.
+- Workbook formula/validation inspection remains sampled, not exhaustive. Hidden backup tab contents remain uninspected because the UI exposes them through an unhide action. The complete provided Apps Script source ZIP has been audited as text only; installed triggers and deployed-source correspondence were not verified. No script has been run.
 
 ## Next actions
 
