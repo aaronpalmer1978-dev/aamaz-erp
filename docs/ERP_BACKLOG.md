@@ -4,6 +4,8 @@ Updated 7 November 2026 (Australia/Perth). Completed means implemented and valid
 
 ## Current development milestone
 
+The active feature branch is `codex/operational-audit-history`; draft PR [#14](https://github.com/aaronpalmer1978-dev/aamaz-erp/pull/14) is stacked on the stocktake PR #13. This is a read-only audit-history increment and does not alter stock posting, financial posting, or database schema.
+
 ### P2b — Admin-reviewed stocktake and stale-count protection
 
 **Status:** Implemented and validated in commit `02391be` on `codex/stocktake-approval`; [draft PR #13](https://github.com/aaronpalmer1978-dev/aamaz-erp/pull/13) is open stacked on customer-order stock lifecycle PR #12. Stocktake counts do not post. Owners/Admins can create a session and save counts; only an exact `admin` role with inventory approval permission can review, post, close or cancel. Posting remains behind the existing default-off inventory gate, and no authenticated setting path enables it.
@@ -38,11 +40,13 @@ Updated 7 November 2026 (Australia/Perth). Completed means implemented and valid
 
 ### P9b — Operational audit history
 
-**Status:** Implemented on `codex/operational-audit-history`, based on the current stocktake draft stack. The owner-only business audit view can now filter the existing transactional records for stock movements, sales orders and stocktakes alongside products, suppliers and customers. No schema or posting behavior changed.
+**Status:** Implemented in commit `b66541c` on `codex/operational-audit-history`; draft PR [#14](https://github.com/aaronpalmer1978-dev/aamaz-erp/pull/14) is stacked on PR #13. The owner-only business audit view can filter existing transactional records for stock movements, sales orders and stocktakes alongside products, suppliers and customers. No schema or posting behavior changed.
 
 **Acceptance criteria:** Keep the active-business and owner/Administration view checks; filter only the allowlisted event types; expose event actor, action, entity ID and timestamp while never returning audit detail values; reject unsupported entity filters; retain bounded pagination; verify each new event filter and redaction with synthetic API fixtures and run the regression suite/build/lint.
 
 **Validation:** Full Python suite 152 passed; disposable PostgreSQL WASM suite 151 assertions passed on synthetic data; frontend build passed; lint exited 0 with the five existing findings outside the audit view. No live data or shared database was used.
+
+**CI:** When checked after opening PR #14, four checks had succeeded and two were still in progress. Refresh the PR checks before treating remote CI as complete.
 
 **Limits:** Existing transaction records use `stock_movement`, `sales_order` and `stocktake` entity types. This adds a read-only index to those events; it does not prove a full production workflow or replace module-specific ledgers.
 
