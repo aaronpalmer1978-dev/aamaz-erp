@@ -75,3 +75,9 @@ Updated 7 November 2026 (Australia/Perth).
 1. Keep PRs #11–#13 as drafts; the latest PR #13 head previously showed all six CI checks passing. Refresh the live status before any handoff.
 2. Continue with market POS stock posting only after the owner approves its role/approval matrix. Keep settlement, invoice, payment, GST/BAS and accounting postings disabled pending their decisions.
 3. Preserve the original checkout and preservation archive. Never import live workbook rows, apply shared schema changes, deploy, or merge without explicit approval.
+
+## 7 November 2026 — live workbook and trigger inventory
+
+- Read-only All Sheets menu confirmed the eight hidden master migration-backup tab names without unhiding or selecting them. Their contents remain unread. The master and social visible-tab inventory remains 117 and 26 tabs respectively.
+- Read-only Apps Script trigger pages for the connected account showed 0 Master ERP triggers, one Social Intelligence spreadsheet-open trigger (`SOCIAL_NAV_OnOpen`), and four time-based Maintenance triggers (`amScheduledWeekly`, `amScheduledMonthly`, `amScheduledAnnual`, `amScheduledDailyReview`). No trigger was created, edited, deleted or run. Another collaborator's triggers cannot be ruled out from this account's view.
+- No structured Sheets document session is connected. Formula and validation discovery remains sampled; deployed versions, hidden-tab contents and other collaborators' access/trigger state remain unverified.
