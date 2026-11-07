@@ -4,7 +4,7 @@ Updated 7 November 2026 (Australia/Perth). Completed means implemented and valid
 
 ## Current development milestone
 
-Current implementation branch `codex/stock-barcode-labels` implements P2c and is available as [draft PR #20](https://github.com/aaronpalmer1978-dev/aamaz-erp/pull/20), stacked on supplier-catalogue draft PR [#18](https://github.com/aaronpalmer1978-dev/aamaz-erp/pull/18) and P6a draft PR #17. PR #20 push checks passed; its pull-request frontend check passed while database and backend checks were running at last verification. P6a account and journal drafts remain locally validated with no posting status or RPC. Source audit, [transaction-rule matrix](ERP_TRANSACTION_RULE_MATRIX.md), [consolidated gap analysis and development plan](ERP_CONSOLIDATED_GAP_ANALYSIS.md), workbook structure and lookup choices are recorded in the linked audit documents. No branch is merged or deployed.
+Current implementation branch `codex/effective-dated-rates` implements P3d, based on P2c barcode draft PR [#20](https://github.com/aaronpalmer1978-dev/aamaz-erp/pull/20), which is stacked on supplier-catalogue draft PR [#18](https://github.com/aaronpalmer1978-dev/aamaz-erp/pull/18) and P6a draft PR #17. P3d local validation is complete; its commit, push and draft PR are pending. P2c is print-only and no barcode stock/media/scanner assumptions have been made. P6a account and journal drafts remain non-posting. Source audit, [transaction-rule matrix](ERP_TRANSACTION_RULE_MATRIX.md), [consolidated gap analysis and development plan](ERP_CONSOLIDATED_GAP_ANALYSIS.md), workbook structure and lookup choices are recorded in the linked audit documents. No branch is merged or deployed.
 
 ### P3c — Supplier item catalogue and explicit pack conversions (non-posting)
 
@@ -135,7 +135,7 @@ Current implementation branch `codex/stock-barcode-labels` implements P2c and is
 
 **Status:** Implemented on `codex/stock-barcode-labels`, commit `82c3582`, based on P3c commit `73143e8`; available as [draft PR #20](https://github.com/aaronpalmer1978-dev/aamaz-erp/pull/20), stacked on PR #18 and PR #17. The UI loads active products through the existing `inventory_products` view permission, supports complete bounded pagination, search, selection, per-SKU quantity and adjustable dimensions, then renders browser-printable Code 128 labels from the internal SKU. Printing makes no database write. Local validation is complete; PR push checks passed, with the database and backend pull-request checks running and the frontend check passed at last verification.
 
-**Priority:** Next non-posting workflow after P3c. Print labels from internal product SKUs; printing has no stock or money effect.
+**Priority:** Completed after P3c as a non-posting stock workflow. Print labels from internal product SKUs; printing has no stock or money effect.
 
 **Acceptance criteria:** Select one or more active products visible under the existing backend `inventory_products` permission, set a label count per SKU, render a Code 128 barcode containing the exact internal SKU, include product name/SKU text, provide a browser print preview and printer-friendly layout with adjustable label dimensions, and keep the screen usable without exposing supplier/customer details. Reconcile generated Code 128 payloads to synthetic product SKUs; reject unsupported SKU characters instead of silently truncating them. Product loading uses bounded tenant-scoped pagination. Printing only reads product data and creates no database, stock, reservation or accounting event.
 
@@ -145,11 +145,15 @@ Current implementation branch `codex/stock-barcode-labels` implements P2c and is
 
 ### P3d — Effective-dated GST and costing assumptions (non-posting)
 
+**Status:** Implemented and locally validated on `codex/effective-dated-rates`, based on P2c PR #20; commit and draft PR are pending. The append-only tenant rate history preserves the existing configured GST rate, otherwise seeds applicable taxable GST at 10%, and seeds the supplied PLA/PETG/TPU/ABS, electricity, printer draw and optional labour estimates. The business configuration UI supports viewing history and adding effective-dated versions and corrections. Both API and database require business-configuration view and edit permission for changes. These rates are configuration only and create no stock or financial event.
+
 **Priority:** Implement before invoice tax calculation, product costing or production valuation.
 
 **Acceptance criteria:** Provide owner/admin business-configuration controls for future-dated, append-only rate versions; retain the existing default taxable GST rate of 10%, with the supplied taxable, GST-free, input-taxed and out-of-scope classifications; allow later GST-rate changes without rewriting historical versions; configure filament estimates by PLA/PETG/TPU/ABS per kg, electricity tariff per kWh, printer draw per kW, and optional labour per hour using exact decimal strings; record who changed what, when it takes effect and why; validate tenant scope and rate/unit bounds in API and database; no invoice, GST, stock valuation, COGS, journal or other posting is created.
 
 **Limits/decisions:** Cost assumptions remain estimates and do not change inventory valuation or accounting. Existing transactions must snapshot the applicable rate at transaction time. Accountant sign-off on tax attribution, rounding, invoice use and BAS remains required. Owner/admin editing reuses the existing Business Configuration permission; no broader finance role is inferred.
+
+**Validation:** Backend `189 passed`; disposable PostgreSQL WASM database suite `261 assertions passed` across all suites, using synthetic data; frontend production build passed; lint exited 0 with five existing warnings in unrelated components; `git diff --check` passed. Full Supabase/PostgREST transport remains outstanding.
 
 ### P4 — Sales order-to-fulfilment-to-invoice-to-payment
 

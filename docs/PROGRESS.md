@@ -2,6 +2,14 @@
 
 Updated 7 November 2026 (Australia/Perth).
 
+## 7 November 2026 — P3d effective-dated rates implementation
+
+- Implemented P3d on `codex/effective-dated-rates`, based on barcode-label draft PR #20. The versioned rate ledger preserves an existing tenant GST setting (or uses 10% as the initial taxable rate), then seeds PLA/PETG/TPU/ABS per-kg estimates, electricity per-kWh, printer draw and optional labour assumptions. Each version is tenant-scoped, append-only, effective-dated, auditable, idempotent and records its actor and reason; corrections link to prior versions. Legacy GST edits are blocked from bypassing version history.
+- Added a Rates & Assumptions business configuration screen and API. Both API and database require business-configuration view and edit permissions. Decimal values stay exact strings through the UI/API and `numeric(18,6)` in PostgreSQL. Existing GST classifications remain distinct. Configuration only: it does not calculate transaction tax or post to invoices, inventory valuation, COGS, journals, stock or money.
+- Validation recorded for the implementation: backend `189 passed`; all disposable PostgreSQL WASM suites passed `261 assertions` with synthetic data; frontend production build passed; lint exited 0 with five existing warnings in unrelated components; `git diff --check` passed. Full Supabase/PostgREST transport is not covered. The feature is not yet committed or pushed; the draft PR is pending.
+- P2c stock barcode printing remains available in draft PR #20, stacked above PR #18 and PR #17. It prints Code 128 labels for internal product SKUs, with selectable counts, adjustable dimensions and browser print preview; it has no stock or accounting effect. Physical label dimensions, printer and scanner compatibility still need an in-person sample test.
+- No shared Supabase, live Sheets, production data, deployment, merge or paid resource was changed. Next: review and commit this feature, push the branch, open a draft PR above #20, and capture current CI state.
+
 ## 7 November 2026 — P3c supplier catalogue validation and P2c handoff
 
 - Completed P3c supplier item references on `codex/supplier-product-catalog`: owner-only supplier/product mappings, exact decimal pack conversions, inactive/duplicate/tenant checks, transactional audit and a value-redacted audit filter. The catalogue stores no prices/tax, purchase orders, receipts, stock movements or accounting entries. Migration 020 is local-only and tested against disposable PostgreSQL WASM with synthetic fixtures.

@@ -22,6 +22,7 @@ from sales import router as sales_router
 from recipes import router as recipes_router
 from accounting import router as accounting_router
 from supplier_products import router as supplier_products_router
+from business_rates import router as business_rates_router
 
 app = FastAPI(title='AAMAZ ERP API', version='0.1.8.1')
 app.include_router(users_router)
@@ -38,6 +39,7 @@ app.include_router(sales_router)
 app.include_router(recipes_router)
 app.include_router(accounting_router)
 app.include_router(supplier_products_router)
+app.include_router(business_rates_router)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=['http://localhost:5173'],
@@ -58,7 +60,6 @@ class BusinessSettingsUpdate(BaseModel):
     state_region: str | None = Field(default=None, max_length=100)
     postcode: str | None = Field(default=None, max_length=12)
     gst_registered: bool | None = None
-    gst_rate: float | None = Field(default=None, ge=0, le=1)
     invoice_prefix: str | None = Field(default=None, min_length=1, max_length=20)
     invoice_due_days: int | None = Field(default=None, ge=0, le=365)
     invoice_notes: str | None = Field(default=None, max_length=4000)

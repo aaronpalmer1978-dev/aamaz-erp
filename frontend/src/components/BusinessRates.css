@@ -1,0 +1,51 @@
+.rates-layout{display:grid;gap:18px;color:#16314a}
+.rates-header,.rates-section-heading{display:flex;justify-content:space-between;align-items:center;gap:14px}
+.rates-header h2{margin:0 0 5px;font-size:25px;color:#103b62}
+.rates-header p{margin:0;color:#64748b;font-size:13px}
+.rates-eyebrow{margin:0 0 6px!important;color:#2677a7!important;font-size:10px!important;font-weight:800;letter-spacing:.11em}
+.rates-secondary,.rates-primary,.rates-correct{display:inline-flex;align-items:center;justify-content:center;gap:7px;border-radius:7px;padding:9px 12px;font-size:12px;font-weight:700;cursor:pointer}
+.rates-secondary{background:#fff;border:1px solid #c7d6e2;color:#234a68}
+.rates-primary{background:#0b5d8b;border:1px solid #0b5d8b;color:#fff}
+.rates-primary:disabled,.rates-secondary:disabled{opacity:.55;cursor:not-allowed}
+.rates-notice,.rates-message{display:flex;align-items:flex-start;gap:9px;margin:0;padding:11px 13px;border-radius:8px;font-size:12px;line-height:1.5}
+.rates-notice{background:#f0f7fc;border:1px solid #cfe1ee;color:#315874}
+.rates-notice svg{flex:0 0 auto;margin-top:1px}
+.rates-message{display:block}
+.rates-error{background:#fff1f0;border:1px solid #f1c6c2;color:#922b20}
+.rates-success{background:#effaf3;border:1px solid #bce4ca;color:#21633a}
+.rates-current,.rates-editor,.rates-history{background:#fff;border:1px solid #dce5ed;border-radius:11px;padding:16px;box-shadow:0 3px 12px rgba(17,51,78,.04)}
+.rates-section-heading{margin-bottom:13px}
+.rates-section-heading h3{margin:0 0 3px;font-size:16px;color:#173d5c}
+.rates-section-heading span,.rates-muted{color:#718096;font-size:11px}
+.rates-section-heading>svg{color:#5682a0}
+.rates-current-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px}
+.rates-current-card{display:flex;flex-direction:column;gap:5px;padding:11px;border:1px solid #e2eaf0;border-radius:8px;background:#f9fbfd;min-width:0}
+.rates-current-card>span{font-size:11px;color:#526d82}
+.rates-current-card strong{font-size:16px;color:#153e5e;overflow-wrap:anywhere}
+.rates-current-card small{font-size:10px;color:#8493a1}
+.rates-form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.rates-field{display:flex;flex-direction:column;gap:5px;min-width:0}
+.rates-field>span{font-size:11px;font-weight:700;color:#35556d}
+.rates-field input,.rates-field select,.rates-field textarea{width:100%;min-height:38px;box-sizing:border-box;border:1px solid #cdd9e3;border-radius:7px;background:#fff;color:#173d5c;padding:8px 10px;font:inherit;font-size:12px}
+.rates-field textarea{resize:vertical}
+.rates-field input[aria-invalid=true]{border-color:#c54638;outline-color:#c54638}
+.rates-field input:disabled,.rates-field select:disabled,.rates-field textarea:disabled{background:#f1f4f6;color:#718096}
+.rates-field small{font-size:10px;line-height:1.45;color:#718096}
+.rates-wide{grid-column:1/-1}
+.rates-correction-note{margin:12px 0 0;padding:9px 11px;border-radius:7px;background:#fff8e8;border:1px solid #f0d796;color:#745515;font-size:11px;overflow-wrap:anywhere}
+.rates-editor-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:13px}
+.rates-table-scroll{overflow:auto;max-width:100%}
+.rates-table{width:100%;border-collapse:collapse;min-width:760px;font-size:11px}
+.rates-table th,.rates-table td{padding:9px 8px;border-bottom:1px solid #e7edf2;text-align:left;vertical-align:top}
+.rates-table th{color:#607a8e;font-size:10px;text-transform:uppercase;letter-spacing:.04em;white-space:nowrap}
+.rates-table td{color:#37566d}
+.rates-table td:first-child strong,.rates-table td:first-child small{display:block}
+.rates-table td:first-child small{margin-top:3px;color:#8593a0;font-size:9px}
+.rates-table td:nth-child(2){font-weight:700;white-space:nowrap;color:#183f5d}
+.rates-status{display:inline-block;padding:3px 7px;border-radius:999px;background:#edf2f6;color:#64748b;font-weight:700;white-space:nowrap}
+.rates-status.current{background:#e8f7ed;color:#21633a}
+.rates-status.scheduled{background:#fff4da;color:#865f09}
+.rates-status.superseded{background:#f0f1f3;color:#75808a}
+.rates-correct{padding:5px 8px;background:#f1f7fb;border:1px solid #cddfea;color:#175d87}
+@media(max-width:980px){.rates-current-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:640px){.rates-header{align-items:flex-start;flex-direction:column}.rates-form-grid{grid-template-columns:1fr}.rates-wide{grid-column:auto}.rates-current-grid{grid-template-columns:1fr 1fr}.rates-current,.rates-editor,.rates-history{padding:12px}}
