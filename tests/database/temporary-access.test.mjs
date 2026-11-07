@@ -752,6 +752,211 @@ try {
     WHERE business_id=$1 AND entity_type='sales_order'`,[businessA]);
   check('order capture, reservation, fulfilment and cancellation each leave audit events',salesAudit.rows[0].n===7);
 
+  const stocktakeProductRows = await db.query(`INSERT INTO public.business_products(business_id,sku,product_name)
+    VALUES ($1,'SYN-TAKE-002','Synthetic Count Item 2'),
+      ($1,'SYN-TAKE-003','Synthetic Count Item 3'),
+      ($1,'SYN-TAKE-004','Synthetic Count Item 4')
+    RETURNING id,sku`,[businessA]);
+  const stocktakeProducts = Object.fromEntries(stocktakeProductRows.rows.map(row=>[row.sku,row.id]));
+  const countedProductId = stocktakeProducts['SYN-TAKE-002'];
+  const unselectedProductId = stocktakeProducts['SYN-TAKE-003'];
+  const blankProductId = stocktakeProducts['SYN-TAKE-004'];
+  await asUser('authenticated',adminA,
+    'SELECT public.aamaz_record_inventory_adjustment($1,$2,$3,$4,$5,$6)',
+    [businessA,countedProductId,4,'Synthetic stocktake starting balance','take-seed-002',null]);
+  await asUser('authenticated',adminA,
+    'SELECT public.aamaz_record_inventory_adjustment($1,$2,$3,$4,$5,$6)',
+    [businessA,unselectedProductId,2,'Synthetic stocktake starting balance','take-seed-003',null]);
+  await db.query('UPDATE public.business_inventory_settings SET posting_enabled=false WHERE business_id=$1',[businessA]);
+  const selectedProductArray='{'+[productId,countedProductId,unselectedProductId,blankProductId].join(',')+'}';
+  const createdStocktake = await asUser('authenticated',ownerA,
+    'SELECT public.aamaz_create_stocktake($1,$2::uuid[],$3) AS result',
+    [businessA,selectedProductArray,'stocktake-create-001']);
+  const stocktakeId=createdStocktake.rows[0].result.stocktake_id;
+  const createReplay = await asUser('authenticated',ownerA,
+    'SELECT public.aamaz_create_stocktake($1,$2::uuid[],$3) AS result',
+    [businessA,'{'+[blankProductId,unselectedProductId,countedProductId,productId].join(',')+'}','stocktake-create-001']);
+  check('stocktake creation snapshots only selected products and replays one session',
+    createdStocktake.rows[0].result.line_count===4
+    && createReplay.rows[0].result.replayed===true
+    && createReplay.rows[0].result.stocktake_id===stocktakeId);
+  await expectUserError('stocktake rejects duplicate product selections','authenticated',ownerA,
+    'SELECT public.aamaz_create_stocktake($1,$2::uuid[],$3)','22023',
+    [businessA,'{'+productId+','+productId+'}','stocktake-duplicate-product']);
+  await expectUserError('business cannot start a second open stocktake','authenticated',ownerA,
+    'SELECT public.aamaz_create_stocktake($1,$2::uuid[],$3)','55000',
+    [businessA,'{'+productId+'}','stocktake-second-open']);
+  const stocktakeLineRows=await db.query(
+    'SELECT id,product_id,opening_quantity FROM public.business_stocktake_lines WHERE stocktake_id=$1',[stocktakeId]);
+  const stocktakeLineIds=Object.fromEntries(stocktakeLineRows.rows.map(row=>[row.product_id,row.id]));
+  const zeroCount=await asUser('authenticated',ownerA,
+    'SELECT public.aamaz_save_stocktake_count($1,$2,$3,$4,$5) AS result',
+    [businessA,stocktakeId,stocktakeLineIds[productId],0,'stocktake-count-zero-001']);
+  const zeroCountReplay=await asUser('authenticated',ownerA,
+    'SELECT public.aamaz_save_stocktake_count($1,$2,$3,$4,$5) AS result',
+    [businessA,stocktakeId,stocktakeLineIds[productId],0,'stocktake-count-zero-001']);
+  await asUser('authenticated',ownerA,
+    'SELECT public.aamaz_save_stocktake_count($1,$2,$3,$4,$5)',
+    [businessA,stocktakeId,stocktakeLineIds[countedProductId],6,'stocktake-count-item2-001']);
+  await asUser('authenticated',ownerA,
+    'SELECT public.aamaz_save_stocktake_count($1,$2,$3,$4,$5)',
+    [businessA,stocktakeId,stocktakeLineIds[unselectedProductId],5,'stocktake-count-item3-001']);
+  const blankAndZero=await db.query(`SELECT product_id,counted_quantity,baseline_quantity
+    FROM public.business_stocktake_lines WHERE stocktake_id=$1 ORDER BY product_id`,[stocktakeId]);
+  const zeroLine=blankAndZero.rows.find(row=>row.product_id===productId);
+  const blankLine=blankAndZero.rows.find(row=>row.product_id===blankProductId);
+  check('stocktake records zero as a count, preserves blank as uncounted, and count replay is safe',
+    Number(zeroCount.rows[0].result.counted_quantity)===0
+    && zeroCountReplay.rows[0].result.replayed===true
+    && zeroLine.counted_quantity==='0.000' && blankLine.counted_quantity===null
+    && blankLine.baseline_quantity===null);
+  await expectUserError('stocktake owner cannot bypass Admin-only review','authenticated',ownerA,
+    'SELECT public.aamaz_review_stocktake($1,$2,$3::uuid[],$4)','42501',
+    [businessA,stocktakeId,'{'+stocktakeLineIds[countedProductId]+'}','stocktake-owner-review-001']);
+  await db.query(`UPDATE public.business_member_permissions SET can_approve=false
+    WHERE membership_id=$1 AND module_key='inventory_products'`,[adminMembershipA]);
+  await expectUserError('Admin requires explicit inventory approval for stocktake review','authenticated',adminA,
+    'SELECT public.aamaz_review_stocktake($1,$2,$3::uuid[],$4)','42501',
+    [businessA,stocktakeId,'{'+stocktakeLineIds[countedProductId]+'}','stocktake-admin-review-denied']);
+  await db.query(`UPDATE public.business_member_permissions SET can_approve=true
+    WHERE membership_id=$1 AND module_key='inventory_products'`,[adminMembershipA]);
+
+  await db.query('UPDATE public.business_inventory_settings SET posting_enabled=true WHERE business_id=$1',[businessA]);
+  await asUser('authenticated',adminA,
+    'SELECT public.aamaz_record_inventory_adjustment($1,$2,$3,$4,$5,$6)',
+    [businessA,countedProductId,1,'Synthetic movement after count','take-move-before-review',null]);
+  await expectUserError('stocktake review rejects movement after count until recount','authenticated',adminA,
+    'SELECT public.aamaz_review_stocktake($1,$2,$3::uuid[],$4)','40001',
+    [businessA,stocktakeId,'{'+stocktakeLineIds[countedProductId]+'}','stocktake-stale-review-001']);
+  await asUser('authenticated',ownerA,
+    'SELECT public.aamaz_save_stocktake_count($1,$2,$3,$4,$5)',
+    [businessA,stocktakeId,stocktakeLineIds[countedProductId],7,'stocktake-recount-review-001']);
+  await db.query('UPDATE public.business_inventory_settings SET posting_enabled=false WHERE business_id=$1',[businessA]);
+  const reviewDisabled = await asUser('authenticated',adminA,
+    'SELECT public.aamaz_review_stocktake($1,$2,$3::uuid[],$4) AS result',
+    [businessA,stocktakeId,'{'+stocktakeLineIds[countedProductId]+'}','stocktake-review-disabled-001']);
+  check('Admin can review only an explicit current nonzero variance while stock posting is disabled',
+    reviewDisabled.rows[0].result.status==='reviewed'
+    && reviewDisabled.rows[0].result.selected_count===1);
+  await expectUserError('stocktake posting remains blocked while inventory posting is disabled','authenticated',adminA,
+    'SELECT public.aamaz_post_stocktake($1,$2,$3)','55000',
+    [businessA,stocktakeId,'stocktake-post-disabled-001']);
+
+  await db.query('UPDATE public.business_inventory_settings SET posting_enabled=true WHERE business_id=$1',[businessA]);
+  await asUser('authenticated',adminA,
+    'SELECT public.aamaz_record_inventory_adjustment($1,$2,$3,$4,$5,$6)',
+    [businessA,countedProductId,1,'Synthetic movement after Admin review','take-move-after-review',null]);
+  await expectUserError('stocktake posting rejects movement after review until recount and reapproval','authenticated',adminA,
+    'SELECT public.aamaz_post_stocktake($1,$2,$3)','40001',
+    [businessA,stocktakeId,'stocktake-post-stale-001']);
+  const staleState=await db.query(`SELECT s.status,c.quantity_on_hand,
+    (SELECT count(*)::int FROM public.business_stock_movements m
+      WHERE m.source_stocktake_id=s.id) AS posted_movements
+    FROM public.business_stocktakes s JOIN public.business_stock_control c
+      ON c.business_id=s.business_id AND c.product_id=$2
+    WHERE s.id=$1`,[stocktakeId,countedProductId]);
+  check('stale post leaves reviewed session and stock unchanged with no partial movement',
+    staleState.rows[0].status==='reviewed'
+    && staleState.rows[0].quantity_on_hand==='6.000'
+    && staleState.rows[0].posted_movements===0);
+
+  await asUser('authenticated',ownerA,
+    'SELECT public.aamaz_save_stocktake_count($1,$2,$3,$4,$5)',
+    [businessA,stocktakeId,stocktakeLineIds[countedProductId],8,'stocktake-recount-post-001']);
+  await asUser('authenticated',adminA,
+    'SELECT public.aamaz_review_stocktake($1,$2,$3::uuid[],$4)',
+    [businessA,stocktakeId,'{'+stocktakeLineIds[countedProductId]+'}','stocktake-review-post-001']);
+  await db.exec(`CREATE FUNCTION public.reject_stocktake_audit()
+    RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN
+      IF NEW.action='stocktake_adjusted' THEN
+        RAISE EXCEPTION 'synthetic stocktake audit failure' USING ERRCODE='23514';
+      END IF;
+      RETURN NEW;
+    END; $$;
+    CREATE TRIGGER reject_stocktake_audit BEFORE INSERT ON public.business_audit_events
+      FOR EACH ROW EXECUTE FUNCTION public.reject_stocktake_audit();`);
+  await expectUserError('stocktake audit failure rolls back every stock movement and balance update','authenticated',adminA,
+    'SELECT public.aamaz_post_stocktake($1,$2,$3)','23514',
+    [businessA,stocktakeId,'stocktake-audit-rollback-001']);
+  await db.exec('DROP TRIGGER reject_stocktake_audit ON public.business_audit_events; DROP FUNCTION public.reject_stocktake_audit();');
+  const afterStocktakeAuditFailure=await db.query(`SELECT s.status,c.quantity_on_hand,
+    (SELECT count(*)::int FROM public.business_stock_movements m WHERE m.source_stocktake_id=s.id) AS movements
+    FROM public.business_stocktakes s JOIN public.business_stock_control c
+      ON c.business_id=s.business_id AND c.product_id=$2 WHERE s.id=$1`,[stocktakeId,countedProductId]);
+  check('failed stocktake audit leaves the reviewed count and all balances intact',
+    afterStocktakeAuditFailure.rows[0].status==='reviewed'
+    && afterStocktakeAuditFailure.rows[0].quantity_on_hand==='6.000'
+    && afterStocktakeAuditFailure.rows[0].movements===0);
+
+  const postedStocktake=await asUser('authenticated',adminA,
+    'SELECT public.aamaz_post_stocktake($1,$2,$3) AS result',
+    [businessA,stocktakeId,'stocktake-post-final-001']);
+  const postedReplay=await asUser('authenticated',adminA,
+    'SELECT public.aamaz_post_stocktake($1,$2,$3) AS result',
+    [businessA,stocktakeId,'stocktake-post-final-001']);
+  const postRows=await db.query(`SELECT l.product_id,l.is_selected,s.quantity_on_hand
+    FROM public.business_stocktake_lines l
+    LEFT JOIN public.business_stock_control s ON s.business_id=l.business_id AND s.product_id=l.product_id
+    WHERE l.stocktake_id=$1 ORDER BY l.product_id`,[stocktakeId]);
+  const stocktakeMovement=await db.query(`SELECT movement_type,quantity_delta,quantity_before,quantity_after,
+    source_type,source_stocktake_id,source_stocktake_line_id,stock_revision_after,actor_user_id
+    FROM public.business_stock_movements WHERE source_stocktake_id=$1`,[stocktakeId]);
+  const stocktakeReconcile=await db.query(`SELECT s.quantity_on_hand,
+    sum(m.quantity_delta)::numeric(18,3) AS movement_total
+    FROM public.business_stock_control s JOIN public.business_stock_movements m
+      ON m.business_id=s.business_id AND m.product_id=s.product_id
+    WHERE s.business_id=$1 AND s.product_id=$2 GROUP BY s.quantity_on_hand`,
+    [businessA,countedProductId]);
+  check('selected stocktake variance posts once with source, revision, Admin audit and exact ledger reconciliation',
+    postedStocktake.rows[0].result.status==='posted'
+    && postedStocktake.rows[0].result.posted_lines===1
+    && postedReplay.rows[0].result.replayed===true
+    && stocktakeMovement.rows.length===1
+    && stocktakeMovement.rows[0].movement_type==='stocktake_increase'
+    && stocktakeMovement.rows[0].quantity_delta==='2.000'
+    && stocktakeMovement.rows[0].source_type==='stocktake'
+    && stocktakeMovement.rows[0].source_stocktake_line_id===stocktakeLineIds[countedProductId]
+    && stocktakeMovement.rows[0].actor_user_id===adminA
+    && stocktakeMovement.rows[0].stock_revision_after===4
+    && stocktakeReconcile.rows[0].quantity_on_hand==='8.000'
+    && stocktakeReconcile.rows[0].movement_total==='8.000'
+    && postRows.rows.find(row=>row.product_id===unselectedProductId).quantity_on_hand==='2.000'
+    && postRows.rows.find(row=>row.product_id===blankProductId).quantity_on_hand===null);
+  await expectUserError('authenticated users cannot directly rewrite stocktake lines','authenticated',adminA,
+    "UPDATE public.business_stocktake_lines SET counted_quantity=99 WHERE stocktake_id='"+stocktakeId+"'",'42501');
+  await expectUserError('authenticated users cannot directly insert stocktake events','authenticated',adminA,
+    "INSERT INTO public.business_stocktake_events(business_id,stocktake_id,event_type,idempotency_key) VALUES ('"+
+      businessA+"','"+stocktakeId+"','reviewed','forged-stocktake-event')",'42501');
+  const closedTake=await asUser('authenticated',adminA,
+    'SELECT public.aamaz_close_stocktake($1,$2,$3) AS result',
+    [businessA,stocktakeId,'stocktake-close-001']);
+  check('Admin closes posted stocktake with an append-only lifecycle event',
+    closedTake.rows[0].result.status==='closed');
+  const cancelledTake=await asUser('authenticated',ownerA,
+    'SELECT public.aamaz_create_stocktake($1,$2::uuid[],$3) AS result',
+    [businessA,'{'+productId+'}','stocktake-cancel-create-001']);
+  const cancelledTakeId=cancelledTake.rows[0].result.stocktake_id;
+  const cancelledResult=await asUser('authenticated',adminA,
+    'SELECT public.aamaz_cancel_stocktake($1,$2,$3,$4) AS result',
+    [businessA,cancelledTakeId,'Synthetic test cancellation','stocktake-cancel-001']);
+  const cancelledReplay=await asUser('authenticated',adminA,
+    'SELECT public.aamaz_cancel_stocktake($1,$2,$3,$4) AS result',
+    [businessA,cancelledTakeId,'Synthetic test cancellation','stocktake-cancel-001']);
+  check('Admin cancellation is audited and idempotent without any stock posting',
+    cancelledResult.rows[0].result.status==='cancelled'
+    && cancelledReplay.rows[0].result.replayed===true);
+
+  const businessCStocktake=await asUser('authenticated',ownerC,
+    'SELECT public.aamaz_create_stocktake($1,$2::uuid[],$3) AS result',
+    [businessC,'{'+businessCProductId+'}','stocktake-business-c-001']);
+  const otherTenantTakes=await asUser('authenticated',ownerA,
+    'SELECT id FROM public.business_stocktakes WHERE business_id=$1',[businessC]);
+  await expectUserError('stocktake RPC rejects another business owner','authenticated',ownerA,
+    'SELECT public.aamaz_create_stocktake($1,$2::uuid[],$3)','42501',
+    [businessC,'{'+businessCProductId+'}','stocktake-cross-business-001']);
+  check('stocktake session rows remain isolated by business RLS',
+    Boolean(businessCStocktake.rows[0].result.stocktake_id) && otherTenantTakes.rows.length===0);
+
   const initialGrant = grantPayload(viewerMembershipA);
   const granted = await asService(`SELECT public.aamaz_manage_temporary_access(
     $1::uuid,$2::uuid,'grant',$3::jsonb

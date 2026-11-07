@@ -198,3 +198,227 @@ def test_stock_and_movement_reads_are_scoped_to_requested_business(monkeypatch):
     assert status.status_code == 200
     assert status.json()['posting_enabled'] is False
     assert all(params['business_id'] == f'eq.{BUSINESS}' for _, params in calls)
+
+
+def test_owner_starts_stocktake_with_only_explicitly_selected_products(monkeypatch):
+    set_context('owner')
+    permission_rows(monkeypatch)
+    captured = {}
+
+    async def capture_rpc(name, token, payload):
+        captured.update(name=name, token=token, payload=payload)
+        return {'stocktake_id': OTHER, 'status': 'draft', 'line_count': 1, 'replayed': False}
+
+    monkeypatch.setattr(inventory, 'stocktake_rpc', capture_rpc)
+    with TestClient(__import__('main').app) as client:
+        response = client.request('POST',
+            f'/api/business/{BUSINESS}/inventory/stocktakes',
+            json={'product_ids': [OTHER], 'idempotency_key': '  take-001  '},
+        )
+
+    assert response.status_code == 201
+    assert response.json()['status'] == 'draft'
+    assert captured == {
+        'name': 'aamaz_create_stocktake',
+        'token': 'test-token',
+        'payload': {
+            'p_business_id': BUSINESS,
+            'p_product_ids': [OTHER],
+            'p_idempotency_key': 'take-001',
+        },
+    }
+
+
+def test_duplicate_product_selection_is_rejected_before_database_call(monkeypatch):
+    set_context('owner')
+    calls = []
+
+    async def unexpected(*args, **kwargs):
+        calls.append(args)
+        raise AssertionError('Invalid stocktake selection reached the database')
+
+    monkeypatch.setattr(inventory, 'stocktake_rpc', unexpected)
+    with TestClient(__import__('main').app) as client:
+        response = client.request('POST',
+            f'/api/business/{BUSINESS}/inventory/stocktakes',
+            json={'product_ids': [OTHER, OTHER], 'idempotency_key': 'take-duplicate'},
+        )
+    assert response.status_code == 422
+    assert calls == []
+
+
+def test_count_api_preserves_blank_and_zero_and_uses_user_token(monkeypatch):
+    set_context('owner')
+    permission_rows(monkeypatch)
+    captured = []
+
+    async def capture_rpc(name, token, payload):
+        captured.append((name, token, payload))
+        return {'stocktake_id': OTHER, 'line_id': OTHER, 'status': 'draft', 'replayed': False}
+
+    monkeypatch.setattr(inventory, 'stocktake_rpc', capture_rpc)
+    with TestClient(__import__('main').app) as client:
+        blank = client.request('POST',
+            f'/api/business/{BUSINESS}/inventory/stocktakes/{OTHER}/lines/{OTHER}/count',
+            json={'counted_quantity': None, 'idempotency_key': 'count-blank'},
+        )
+        counted_zero = client.request('POST',
+            f'/api/business/{BUSINESS}/inventory/stocktakes/{OTHER}/lines/{OTHER}/count',
+            json={'counted_quantity': '0', 'idempotency_key': 'count-zero'},
+        )
+
+    assert blank.status_code == 200
+    assert counted_zero.status_code == 200
+    assert captured[0][0] == 'aamaz_save_stocktake_count'
+    assert captured[0][1] == 'test-token'
+    assert captured[0][2]['p_counted_quantity'] is None
+    assert captured[1][2]['p_counted_quantity'] == '0'
+
+
+def test_stocktake_count_rejects_negative_and_excess_precision():
+    set_context('owner')
+    with TestClient(__import__('main').app) as client:
+        negative = client.request('POST',
+            f'/api/business/{BUSINESS}/inventory/stocktakes/{OTHER}/lines/{OTHER}/count',
+            json={'counted_quantity': '-1', 'idempotency_key': 'count-negative'},
+        )
+        precise = client.request('POST',
+            f'/api/business/{BUSINESS}/inventory/stocktakes/{OTHER}/lines/{OTHER}/count',
+            json={'counted_quantity': '1.0001', 'idempotency_key': 'count-precise'},
+        )
+    assert negative.status_code == 422
+    assert precise.status_code == 422
+
+
+def test_only_admin_can_review_even_if_owner_has_default_inventory_approval(monkeypatch):
+    set_context('owner')
+    calls = []
+
+    async def unexpected(*args, **kwargs):
+        calls.append(args)
+        raise AssertionError('Non-admin review reached the database')
+
+    monkeypatch.setattr(inventory, 'stocktake_rpc', unexpected)
+    with TestClient(__import__('main').app) as client:
+        response = client.request('POST',
+            f'/api/business/{BUSINESS}/inventory/stocktakes/{OTHER}/review',
+            json={'selected_line_ids': [OTHER], 'idempotency_key': 'review-owner'},
+        )
+    assert response.status_code == 403
+    assert calls == []
+
+
+def test_admin_with_explicit_inventory_approval_can_review_selected_lines(monkeypatch):
+    set_context('admin')
+    permission_rows(monkeypatch, [{
+        'module_key': 'inventory_products', 'can_view': True, 'can_approve': True,
+    }])
+    captured = {}
+
+    async def capture_rpc(name, token, payload):
+        captured.update(name=name, token=token, payload=payload)
+        return {'stocktake_id': OTHER, 'status': 'reviewed', 'selected_count': 1, 'replayed': False}
+
+    monkeypatch.setattr(inventory, 'stocktake_rpc', capture_rpc)
+    with TestClient(__import__('main').app) as client:
+        response = client.request('POST',
+            f'/api/business/{BUSINESS}/inventory/stocktakes/{OTHER}/review',
+            json={'selected_line_ids': [OTHER], 'idempotency_key': 'review-admin-001'},
+        )
+
+    assert response.status_code == 200
+    assert captured['name'] == 'aamaz_review_stocktake'
+    assert captured['token'] == 'test-token'
+    assert captured['payload']['p_selected_line_ids'] == [OTHER]
+    assert captured['payload']['p_idempotency_key'] == 'review-admin-001'
+
+
+def test_admin_review_requires_explicit_inventory_approval(monkeypatch):
+    set_context('admin')
+    permission_rows(monkeypatch, [{'module_key': 'inventory_products', 'can_view': True, 'can_approve': False}])
+
+    async def unexpected(*args, **kwargs):
+        raise AssertionError('Admin without approval reached the database')
+
+    monkeypatch.setattr(inventory, 'stocktake_rpc', unexpected)
+    with TestClient(__import__('main').app) as client:
+        response = client.request('POST',
+            f'/api/business/{BUSINESS}/inventory/stocktakes/{OTHER}/review',
+            json={'selected_line_ids': [OTHER], 'idempotency_key': 'review-no-grant'},
+        )
+    assert response.status_code == 403
+
+
+def test_stocktake_list_surfaces_exact_movement_revision_and_variance(monkeypatch):
+    set_context('staff')
+    line_id = '44444444-4444-4444-8444-444444444444'
+    stocktake_id = '55555555-5555-4555-8555-555555555555'
+    permission_rows(monkeypatch, tables={
+        'business_stocktakes': [{
+            'id': stocktake_id, 'status': 'draft', 'created_by': OTHER,
+            'created_at': '2026-11-07T00:00:00Z', 'reviewed_by': None,
+            'reviewed_at': None, 'posted_by': None, 'posted_at': None,
+            'closed_at': None, 'cancelled_at': None,
+        }],
+        'business_stocktake_lines': [{
+            'id': line_id, 'stocktake_id': stocktake_id, 'product_id': OTHER,
+            'opening_quantity': '4.000', 'counted_quantity': '6.000',
+            'baseline_quantity': '4.000', 'baseline_revision': 2,
+            'count_recorded_at': '2026-11-07T00:00:00Z', 'is_selected': False,
+        }],
+        'business_products': [{
+            'id': OTHER, 'sku': 'SYN-001', 'product_name': 'Synthetic Product', 'is_active': True,
+        }],
+        'business_stock_control': [{
+            'product_id': OTHER, 'quantity_on_hand': '5.000', 'stock_revision': 3,
+        }],
+    })
+    calls = []
+    original = inventory.query_rows
+
+    async def capture(table, token, params, **kwargs):
+        calls.append((table, params.copy()))
+        return await original(table, token, params, **kwargs)
+
+    monkeypatch.setattr(inventory, 'query_rows', capture)
+    with TestClient(__import__('main').app) as client:
+        response = client.get(f'/api/business/{BUSINESS}/inventory/stocktakes')
+
+    assert response.status_code == 200
+    line = response.json()['active']['lines'][0]
+    assert line['variance'] == '2.000'
+    assert line['movement_count_since_count'] == 1
+    assert line['stock_changed_after_count'] is True
+    assert line['current_quantity'] == '5.000'
+    assert line['product']['sku'] == 'SYN-001'
+    assert all(params['business_id'] == f'eq.{BUSINESS}' for _, params in calls)
+
+
+def test_stale_stocktake_rpc_error_is_returned_as_conflict(monkeypatch):
+    set_context('admin')
+    permission_rows(monkeypatch, [{'module_key': 'inventory_products', 'can_view': True, 'can_approve': True}])
+    real_async_client = inventory.httpx.AsyncClient
+
+    class FakeClient:
+        def __new__(cls, **kwargs):
+            if 'transport' in kwargs:
+                return real_async_client(**kwargs)
+            return super().__new__(cls)
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *args):
+            pass
+
+        async def post(self, *args, **kwargs):
+            return SimpleNamespace(status_code=409, json=lambda: {'code': '40001'})
+
+    monkeypatch.setattr(inventory.httpx, 'AsyncClient', FakeClient)
+    with TestClient(__import__('main').app) as client:
+        response = client.request('POST',
+            f'/api/business/{BUSINESS}/inventory/stocktakes/{OTHER}/post',
+            json={'idempotency_key': 'stale-post-001'},
+        )
+    assert response.status_code == 409
+    assert 'Stock changed after the count' in response.json()['detail']

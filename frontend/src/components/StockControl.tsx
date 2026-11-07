@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import type { BusinessContext } from './AuthGate'
 import { supabase } from '../lib/supabase'
 import './StockControl.css'
+import Stocktakes from './Stocktakes'
 
 type StockRow = {
   product_id: string
@@ -82,9 +83,11 @@ export default function StockControl({ business }: { business: BusinessContext }
       </div>
 
       {!status?.posting_enabled && <div className="stock-disabled-note" role="status">
-        Stock changes are disabled for this development milestone. No adjustment controls are available.
+        Manual stock adjustments and stocktake posting are disabled. Count entry and Admin review remain non-posting.
       </div>}
       {error && <div className="stock-error" role="alert">{error}</div>}
+
+      <Stocktakes business={business} />
 
       <div className="stock-panel">
         <div className="stock-panel-heading"><div><h3>Current stock</h3><p>Authoritative Stock Control balances for {business.name}.</p></div></div>

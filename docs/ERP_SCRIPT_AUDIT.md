@@ -31,6 +31,10 @@ The owner subsequently supplied the full `AAMAZ ERP — Stock, Sales & Accountin
 
 The matrix below separates exported-source observations from those target statuses. Where the supplied rules explicitly call a policy unresolved, it remains disabled or excluded from implementation.
 
+### New-ERP implementation status after the audit
+
+The audit findings have since been converted into staged, default-off foundations: temporary-access database enforcement (PR #3), product/supplier/customer masters (PRs #5, #6 and #8), business audit history (PR #9), inventory movement controls (PR #11), customer-order reservation/fulfilment (PR #12), and Admin-reviewed selected-line stocktakes with count-revision checks (PR #13 in preparation). These are feature-branch drafts, not merged or deployed. The isolated PGlite tests use synthetic identities and data. No shared Supabase change or live workbook posting occurred. The staged implementation still excludes market POS, packaging, production, invoices, payments and accounting until each source event and unresolved policy is handled.
+
 ## Source inventory
 
 The archive's three `.clasp.json` files are omitted from the filenames below because they contain script project identifiers. All other exported source files are inventoried here.
