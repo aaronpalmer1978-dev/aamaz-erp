@@ -1097,11 +1097,11 @@ try {
     WHERE action LIKE 'temporary_access_%'`)).rows[0].n;
   check('only successful grant/revoke operations write audit entries', auditCount === 3, `rows=${auditCount}`);
 
-  const purchasingGrant = async (membershipId, canCreate, canApprove, reason) => asService(
+  const purchasingGrant = async (membershipId, canCreate, canApprove, canReceive, reason) => asService(
     `SELECT public.aamaz_manage_purchasing_permissions(
-      $1::uuid,$2::uuid,$3::uuid,$4::boolean,$5::boolean,$6::text
+      $1::uuid,$2::uuid,$3::uuid,$4::boolean,$5::boolean,$6::boolean,$7::text
     ) AS result`,
-    [businessA, ownerA, membershipId, canCreate, canApprove, reason],
+    [businessA, ownerA, membershipId, canCreate, canApprove, canReceive, reason],
   );
   const purchasingAccess = async (userId, action) => asUser('authenticated', userId,
     'SELECT public.aamaz_has_module_action_access($1::uuid,\'purchasing\',$2::text) AS allowed',
@@ -1112,7 +1112,8 @@ try {
   const purchasingDefaults = [
     await purchasingView(ownerA), await purchasingView(adminA), await purchasingView(staffA),
     await purchasingAccess(ownerA, 'create'), await purchasingAccess(adminA, 'approve'),
-    await purchasingAccess(staffA, 'create'),
+    await purchasingAccess(staffA, 'create'), await purchasingAccess(ownerA, 'receive'),
+    await purchasingAccess(adminA, 'receive'), await purchasingAccess(staffA, 'receive'),
   ];
   check('database role defaults remain intact before individual grants',
     purchasingDefaults[0].rows[0].allowed === true
@@ -1120,12 +1121,16 @@ try {
     && purchasingDefaults[2].rows[0].allowed === false
     && purchasingDefaults[3].rows[0].allowed === true
     && purchasingDefaults[4].rows[0].allowed === false
-    && purchasingDefaults[5].rows[0].allowed === false);
+    && purchasingDefaults[5].rows[0].allowed === false
+    && purchasingDefaults[6].rows[0].allowed === true
+    && purchasingDefaults[7].rows[0].allowed === false
+    && purchasingDefaults[8].rows[0].allowed === false);
 
   const staffCreateGrant = await purchasingGrant(
-    staffMembershipA, true, false, 'Synthetic delegated purchasing coverage');
+    staffMembershipA, true, false, false, 'Synthetic delegated purchasing coverage');
   const staffCreateAccess = await purchasingAccess(staffA, 'create');
   const staffApproveAccess = await purchasingAccess(staffA, 'approve');
+  const staffReceiveAccess = await purchasingAccess(staffA, 'receive');
   const staffPurchasingView = await purchasingView(staffA);
   const staffGrantRow = await db.query(`SELECT role FROM public.business_memberships WHERE id=$1`, [staffMembershipA]);
   const staffGrantAudit = await db.query(`SELECT actor_user_id,target_user_id,details
@@ -1137,28 +1142,58 @@ try {
     && staffPurchasingView.rows[0].allowed === true
     && staffCreateAccess.rows[0].allowed === true
     && staffApproveAccess.rows[0].allowed === false
+    && staffReceiveAccess.rows[0].allowed === false
     && staffGrantAudit.rows[0].actor_user_id === ownerA
     && staffGrantAudit.rows[0].target_user_id === staffA
     && staffGrantAudit.rows[0].details.reason === 'Synthetic delegated purchasing coverage');
 
+  const viewerReceiveGrant = await purchasingGrant(
+    viewerMembershipA, false, false, true, 'Synthetic delegated receiver coverage');
+  const viewerReceiveAccess = await purchasingAccess(viewerA, 'receive');
+  const viewerCreateAccess = await purchasingAccess(viewerA, 'create');
+  const viewerPurchasingView = await purchasingView(viewerA);
+  const viewerGrantRow = await db.query(`SELECT role FROM public.business_memberships WHERE id=$1`, [viewerMembershipA]);
+  const viewerGrantAudit = await db.query(`SELECT actor_user_id,target_user_id,details
+    FROM public.business_access_audit WHERE action='purchasing_permissions_updated'
+      AND target_user_id=$1 ORDER BY id DESC LIMIT 1`, [viewerA]);
+  check('Owner can give a read-only member receive-only access without changing role or granting create',
+    viewerReceiveGrant.rows[0].result.can_receive === true
+    && viewerGrantRow.rows[0].role === 'read_only'
+    && viewerPurchasingView.rows[0].allowed === true
+    && viewerReceiveAccess.rows[0].allowed === true
+    && viewerCreateAccess.rows[0].allowed === false
+    && viewerGrantAudit.rows[0].actor_user_id === ownerA
+    && viewerGrantAudit.rows[0].target_user_id === viewerA
+    && viewerGrantAudit.rows[0].details.after.can_receive === true);
+  await expectUserError('member cannot directly add a receive grant to their permission row',
+    'authenticated', viewerA,
+    `UPDATE public.business_member_permissions SET can_receive=false
+      WHERE business_id='${businessA}' AND membership_id='${viewerMembershipA}' AND module_key='purchasing'`,
+    '42501');
+  const receiveOutsidePurchasing = await asUser('authenticated', ownerA,
+    "SELECT public.aamaz_has_module_action_access($1::uuid,'sales_markets','receive') AS allowed",
+    [businessA]);
+  check('receive action is restricted to the purchasing module',
+    receiveOutsidePurchasing.rows[0].allowed === false);
+
   await expectError('non-Admin member cannot receive purchase approval grant',
     `SELECT public.aamaz_manage_purchasing_permissions(
-      '${businessA}','${ownerA}','${staffMembershipA}',false,true,'Invalid role test')`, '42501');
+      '${businessA}','${ownerA}','${staffMembershipA}',false,true,false,'Invalid role test')`, '42501');
   await expectError('Admin cannot grant purchasing permissions',
     `SELECT public.aamaz_manage_purchasing_permissions(
-      '${businessA}','${adminA}','${staffMembershipA}',true,false,'Synthetic denied test')`, '42501');
+      '${businessA}','${adminA}','${staffMembershipA}',true,false,false,'Synthetic denied test')`, '42501');
   await expectError('owner cannot grant purchasing permissions to self',
     `SELECT public.aamaz_manage_purchasing_permissions(
-      '${businessA}','${ownerA}','${ownerMembershipA}',true,false,'Synthetic self test')`, '42501');
+      '${businessA}','${ownerA}','${ownerMembershipA}',true,false,false,'Synthetic self test')`, '42501');
   await expectError('purchasing permission target must belong to this business',
     `SELECT public.aamaz_manage_purchasing_permissions(
-      '${businessA}','${ownerA}','${inactiveBusinessMembership}',true,false,'Synthetic tenant test')`, 'P0002');
+      '${businessA}','${ownerA}','${inactiveBusinessMembership}',true,false,false,'Synthetic tenant test')`, 'P0002');
   await expectError('purchasing permission reason is required',
     `SELECT public.aamaz_manage_purchasing_permissions(
-      '${businessA}','${ownerA}','${staffMembershipA}',true,false,'  ')`, '22023');
+      '${businessA}','${ownerA}','${staffMembershipA}',true,false,false,'  ')`, '22023');
 
   const adminApproveGrant = await purchasingGrant(
-    adminMembershipA, false, true, 'Synthetic explicitly assigned approval');
+    adminMembershipA, false, true, false, 'Synthetic explicitly assigned approval');
   const adminApproveAccess = await purchasingAccess(adminA, 'approve');
   const adminCreateAccess = await purchasingAccess(adminA, 'create');
   check('Admin can approve only after explicit grant and receives no implicit create permission',
@@ -1176,15 +1211,17 @@ try {
 
   const secondOwnerRpc = await asService(
     `SELECT public.aamaz_manage_purchasing_permissions(
-      $1::uuid,$2::uuid,$3::uuid,false,false,'Synthetic revocation') AS result`,
+      $1::uuid,$2::uuid,$3::uuid,false,false,false,'Synthetic revocation') AS result`,
     [businessA, ownerA, staffMembershipA],
   );
   const afterPurchasingRevoke = await purchasingAccess(staffA, 'create');
+  const afterReceiveRevoke = await purchasingAccess(staffA, 'receive');
   const deletedStaffGrant = await db.query(`SELECT count(*)::int AS n FROM public.business_member_permissions
     WHERE membership_id=$1 AND module_key='purchasing'`, [staffMembershipA]);
   check('owner revokes the individual grant by resetting flags; no stale permission row remains',
     secondOwnerRpc.rows[0].result.changed === true
     && afterPurchasingRevoke.rows[0].allowed === false
+    && afterReceiveRevoke.rows[0].allowed === false
     && deletedStaffGrant.rows[0].n === 0);
 
   await db.exec(`CREATE FUNCTION public.reject_purchasing_access_audit()
@@ -1198,7 +1235,7 @@ try {
       FOR EACH ROW EXECUTE FUNCTION public.reject_purchasing_access_audit();`);
   await expectError('purchasing audit failure rolls back the added permission',
     `SELECT public.aamaz_manage_purchasing_permissions(
-      '${businessA}','${ownerA}','${staffMembershipA}',true,false,'Synthetic rollback')`, '23514');
+      '${businessA}','${ownerA}','${staffMembershipA}',true,false,true,'Synthetic rollback')`, '23514');
   await db.exec('DROP TRIGGER reject_purchasing_access_audit ON public.business_access_audit; DROP FUNCTION public.reject_purchasing_access_audit();');
   const afterPurchasingAuditFailure = await db.query(`SELECT count(*)::int AS n FROM public.business_member_permissions
     WHERE membership_id=$1 AND module_key='purchasing'`, [staffMembershipA]);
@@ -1215,6 +1252,15 @@ try {
     downgradedRole.rows[0].role === 'manager'
     && downgradedApproval.rows[0].allowed === false
     && removedApproval.rows[0].n === 0);
+
+  await asService(`SELECT public.aamaz_manage_access(
+    $1::uuid,$2::uuid,'member_role',$3::jsonb) AS result`,
+    [businessA, ownerA, JSON.stringify({membership_id:viewerMembershipA,role:'manager'})]);
+  const downgradedReceive = await purchasingAccess(viewerA, 'receive');
+  const removedReceiverGrant = await db.query(`SELECT count(*)::int AS n FROM public.business_member_permissions
+    WHERE membership_id=$1 AND module_key='purchasing'`, [viewerMembershipA]);
+  check('role change clears an individual goods-receive grant',
+    downgradedReceive.rows[0].allowed === false && removedReceiverGrant.rows[0].n === 0);
 
   console.log(`SUMMARY ${passed} database assertions passed; PostgreSQL WASM, synthetic data only.`);
 } catch (error) {

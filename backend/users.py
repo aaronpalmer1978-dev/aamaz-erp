@@ -29,17 +29,18 @@ ROLE_DEFAULTS = {
 def default_permissions(role: str) -> dict:
     """Report the existing settings editor boundary and keep other writes owner-only."""
     visible = ROLE_DEFAULTS.get(role, set())
-    return {
-        module: {
+    permissions = {}
+    for module in MODULE_KEYS:
+        actions = ACTIONS + (('receive',) if module == 'purchasing' else ())
+        permissions[module] = {
             f'can_{action}': module in visible and (
                 role == 'owner'
                 or action == 'view'
                 or (role == 'admin' and module == 'business_configuration' and action == 'edit')
             )
-            for action in ACTIONS
+            for action in actions
         }
-        for module in MODULE_KEYS
-    }
+    return permissions
 
 
 def apply_temporary_view_grants(
@@ -158,7 +159,7 @@ async def resolve_effective_permissions(
     membership_id: str,
 ) -> tuple[dict, list[dict]]:
     overrides = await query_rows('business_member_permissions', user['access_token'], {
-        'select': 'module_key,can_view,can_create,can_edit,can_delete,can_approve',
+        'select': 'module_key,can_view,can_create,can_edit,can_delete,can_approve,can_receive',
         'business_id': f'eq.{business_id}',
         'membership_id': f'eq.{membership_id}',
     })
@@ -175,6 +176,9 @@ async def resolve_effective_permissions(
                     or override.get(f'can_{action}') is True
                     for action in ACTIONS
                 }
+                permissions[module]['can_receive'] = (
+                    membership['role'] == 'owner' or override.get('can_receive') is True
+                )
                 if membership['role'] not in {'owner', 'admin'}:
                     permissions[module]['can_approve'] = False
             else:
@@ -236,7 +240,7 @@ async def require_module_action(
     action: str,
 ) -> dict:
     """Enforce an effective action permission before a resource mutation."""
-    if action not in ACTIONS or action == 'view':
+    if (action not in ACTIONS and not (module_key == 'purchasing' and action == 'receive')) or action == 'view':
         raise HTTPException(status_code=400, detail='Invalid module action')
     membership = require_business_role(str(business_id), set(ROLE_DEFAULTS), business)
     rows = await query_rows('business_memberships', user['access_token'], {

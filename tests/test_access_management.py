@@ -21,8 +21,47 @@ def test_role_group_defaults_remain_the_baseline():
     assert all(owner.values())
     assert admin['can_view'] is True
     assert all(admin[f'can_{action}'] is False for action in ('create', 'edit', 'delete', 'approve'))
+    assert admin['can_receive'] is False
     assert all(value is False for value in manager.values())
     assert all(value is False for value in staff.values())
+
+
+@pytest.mark.parametrize(('granted', 'expected_status'), [(True, 200), (False, 403)])
+def test_receive_action_requires_its_own_member_grant(monkeypatch, granted, expected_status):
+    async def rows(table, token, params, **kwargs):
+        if table == 'business_memberships':
+            return [{'id': OTHER}]
+        if table == 'business_member_permissions':
+            return [{'module_key': 'purchasing', 'can_view': True, 'can_create': True,
+                     'can_edit': False, 'can_delete': False, 'can_approve': False,
+                     'can_receive': granted}]
+        raise AssertionError(f'unexpected table: {table}')
+
+    monkeypatch.setattr(users, 'require_business_role', lambda *_args, **_kwargs: {'role': 'staff'})
+    monkeypatch.setattr(users, 'query_rows', rows)
+    user = {'access_token': 'synthetic', 'user_id': USER}
+    business = {'business_id': BUSINESS}
+
+    if granted:
+        result = asyncio.run(users.require_module_action(
+            BUSINESS, user, business, 'purchasing', 'receive',
+        ))
+        assert result['role'] == 'staff'
+    else:
+        with pytest.raises(HTTPException) as exc:
+            asyncio.run(users.require_module_action(
+                BUSINESS, user, business, 'purchasing', 'receive',
+            ))
+        assert exc.value.status_code == expected_status
+
+
+def test_receive_action_is_not_valid_outside_purchasing(monkeypatch):
+    user = {'access_token': 'synthetic', 'user_id': USER}
+    with pytest.raises(HTTPException) as exc:
+        asyncio.run(users.require_module_action(
+            BUSINESS, user, {'business_id': BUSINESS}, 'sales_markets', 'receive',
+        ))
+    assert exc.value.status_code == 400
 
 
 @pytest.mark.parametrize('role', ['staff', 'manager', 'accountant', 'read_only'])
@@ -30,7 +69,8 @@ def test_member_grant_adds_purchasing_actions_without_changing_role_defaults(mon
     async def rows(table, token, params, **kwargs):
         assert table == 'business_member_permissions'
         return [{'module_key': 'purchasing', 'can_view': True, 'can_create': True,
-                 'can_edit': False, 'can_delete': False, 'can_approve': True}]
+                 'can_edit': False, 'can_delete': False, 'can_approve': True,
+                 'can_receive': True}]
 
     monkeypatch.setattr(users, 'query_rows', rows)
     result = asyncio.run(users.resolve_effective_permissions(
@@ -41,6 +81,7 @@ def test_member_grant_adds_purchasing_actions_without_changing_role_defaults(mon
     assert permissions['purchasing']['can_view'] is True
     assert permissions['purchasing']['can_create'] is True
     assert permissions['purchasing']['can_approve'] is False
+    assert permissions['purchasing']['can_receive'] is True
     baseline = users.default_permissions(role)
     for module in baseline:
         if module != 'purchasing':
@@ -55,7 +96,8 @@ def test_member_grant_adds_purchasing_actions_without_changing_role_defaults(mon
     {'unexpected': True},
 ])
 def test_purchasing_permission_request_is_strict_and_auditable(changes):
-    payload = {'can_create': True, 'can_approve': False, 'reason': 'Coverage while owner away'}
+    payload = {'can_create': True, 'can_approve': False, 'can_receive': True,
+               'reason': 'Coverage while owner away'}
     with pytest.raises(ValidationError):
         PurchasingPermissionChange(**(payload | changes))
 
@@ -70,7 +112,8 @@ def test_owner_can_save_additional_access_through_privileged_rpc(monkeypatch):
         return {'membership_id': str(membership_id), 'changed': True}
 
     monkeypatch.setattr('access_management.privileged_purchasing_permission_rpc', rpc)
-    request = {'can_create': True, 'can_approve': False, 'reason': 'Coverage during leave'}
+    request = {'can_create': True, 'can_approve': False, 'can_receive': True,
+               'reason': 'Coverage during leave'}
     with TestClient(main.app) as client:
         response = client.request('PUT',
             f'/api/business/{BUSINESS}/users/{OTHER}/purchasing-permissions', json=request,
@@ -96,7 +139,8 @@ def test_only_owner_can_manage_additional_purchasing_access(monkeypatch, role):
     with TestClient(main.app) as client:
         response = client.request('PUT',
             f'/api/business/{BUSINESS}/users/{OTHER}/purchasing-permissions',
-            json={'can_create': True, 'can_approve': False, 'reason': 'Synthetic test'},
+            json={'can_create': True, 'can_approve': False, 'can_receive': True,
+                  'reason': 'Synthetic test'},
         )
     assert response.status_code == 403
 
@@ -107,14 +151,16 @@ def test_owner_can_read_only_the_selected_membership_grant(monkeypatch):
 
     async def rows(table, token, params, **kwargs):
         observed.update(table=table, token=token, params=params, kwargs=kwargs)
-        return [{'can_create': True, 'can_approve': False}]
+        return [{'can_create': True, 'can_approve': False, 'can_receive': True}]
 
     monkeypatch.setattr('access_management.query_rows', rows)
     with TestClient(main.app) as client:
         response = client.get(f'/api/business/{BUSINESS}/users/{OTHER}/purchasing-permissions')
 
     assert response.status_code == 200
-    assert response.json() == {'membership_id': OTHER, 'can_create': True, 'can_approve': False}
+    assert response.json() == {
+        'membership_id': OTHER, 'can_create': True, 'can_approve': False, 'can_receive': True,
+    }
     assert observed['table'] == 'business_member_permissions'
     assert observed['params']['business_id'] == f'eq.{BUSINESS}'
     assert observed['params']['membership_id'] == f'eq.{OTHER}'
@@ -130,6 +176,8 @@ def test_purchasing_permission_rpc_fails_closed_without_privileged_credentials(m
     with pytest.raises(HTTPException) as exc:
         asyncio.run(__import__('access_management').privileged_purchasing_permission_rpc(
             BUSINESS, USER, OTHER,
-            PurchasingPermissionChange(can_create=True, can_approve=False, reason='Synthetic test'),
+            PurchasingPermissionChange(
+                can_create=True, can_approve=False, can_receive=True, reason='Synthetic test',
+            ),
         ))
     assert exc.value.status_code == 503

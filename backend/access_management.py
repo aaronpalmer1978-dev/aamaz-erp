@@ -53,6 +53,7 @@ class PermissionChange(StrictModel):
 class PurchasingPermissionChange(StrictModel):
     can_create: StrictBool
     can_approve: StrictBool
+    can_receive: StrictBool
     reason: str = Field(min_length=3, max_length=500)
 
     @field_validator('reason')
@@ -119,6 +120,7 @@ async def privileged_purchasing_permission_rpc(
         'p_membership_id': str(membership_id),
         'p_can_create': payload['can_create'],
         'p_can_approve': payload['can_approve'],
+        'p_can_receive': payload['can_receive'],
         'p_reason': payload['reason'],
     }
     try:
@@ -204,17 +206,18 @@ async def get_purchasing_permissions(
 ):
     require_owner(business_id, business)
     rows = await query_rows('business_member_permissions', user['access_token'], {
-        'select': 'can_create,can_approve',
+        'select': 'can_create,can_approve,can_receive',
         'business_id': f'eq.{business_id}',
         'membership_id': f'eq.{membership_id}',
         'module_key': 'eq.purchasing',
         'limit': '1',
     })
-    current = rows[0] if rows else {'can_create': False, 'can_approve': False}
+    current = rows[0] if rows else {'can_create': False, 'can_approve': False, 'can_receive': False}
     return {
         'membership_id': str(membership_id),
         'can_create': current.get('can_create') is True,
         'can_approve': current.get('can_approve') is True,
+        'can_receive': current.get('can_receive') is True,
     }
 
 

@@ -6,7 +6,7 @@ import './UsersPermissions.css'
 
 type Role = 'owner' | 'admin' | 'manager' | 'staff' | 'accountant' | 'read_only'
 type AssignableRole = Exclude<Role, 'owner'>
-type PermissionFlags = { can_view: boolean; can_create: boolean; can_edit: boolean; can_delete: boolean; can_approve: boolean }
+type PermissionFlags = { can_view: boolean; can_create: boolean; can_edit: boolean; can_delete: boolean; can_approve: boolean; can_receive?: boolean }
 type ModuleKey = 'dashboard' | 'sales_markets' | 'production' | 'inventory_products' | 'finance_accounting' | 'business_intelligence' | 'administration' | 'roster' | 'business_configuration' | 'purchasing'
 type UserProfile = { user_id: string; email: string; first_name: string; last_name: string; display_name: string; phone: string }
 type ProfilesResponse = { profiles: UserProfile[] }
@@ -23,7 +23,7 @@ type InvitationResponse = { invitation_id: string; status: string }
 type Invitation = { id: string; email: string; proposed_role: AssignableRole; status: 'pending' | 'accepted' | 'revoked' | 'expired'; created_at: string; expires_at: string; accepted_at: string | null }
 type InvitationsResponse = { invitations: Invitation[]; limit: number }
 type TemporaryAccessResponse = { grants: TemporaryGrant[]; limit: number }
-type PurchasingPermissions = { membership_id: string; can_create: boolean; can_approve: boolean }
+type PurchasingPermissions = { membership_id: string; can_create: boolean; can_approve: boolean; can_receive: boolean }
 
 const BASE = 'http://127.0.0.1:8000'
 const roles: AssignableRole[] = ['admin', 'manager', 'staff', 'accountant', 'read_only']
@@ -262,6 +262,7 @@ export default function UsersPermissions({ business }: { business: BusinessConte
       await api(`${root}/users/${selected.id}/purchasing-permissions`, 'PUT', {
         can_create: purchasingPermissions.can_create,
         can_approve: purchasingPermissions.can_approve,
+        can_receive: purchasingPermissions.can_receive,
         reason: purchasingReason.trim(),
       })
       setPurchasingReason('')
@@ -358,11 +359,12 @@ export default function UsersPermissions({ business }: { business: BusinessConte
               <div className="up-controls"><label>Role<select value={roleChoice} onChange={event => setRoleChoice(event.target.value as AssignableRole)}>{roles.map(role => <option key={role} value={role}>{role}</option>)}</select></label><button type="button" className="up-button up-primary" disabled={busy} onClick={changeRole}>Save role</button><button type="button" className="up-button up-secondary" disabled={busy} onClick={changeActive}>{selected.is_active ? 'Suspend membership' : 'Reactivate membership'}</button></div>
               <div className="up-divider" />
               <h4>Additional purchasing access</h4>
-              <p className="up-muted">This adds individual permissions on top of the selected member’s role-group defaults. It never changes their role or grants Owner access. Purchase orders stay internal and non-posting; receiving, stock, supplier payments and accounting remain disabled.</p>
+              <p className="up-muted">This adds individual permissions on top of the selected member’s role-group defaults. It never changes their role or grants Owner access. Purchase orders stay internal and non-posting; the receive grant does not post stock. Supplier payments and accounting remain disabled.</p>
               {purchasingPermissionError && <div className="up-notice up-error" role="alert"><AlertCircle size={18} /> {purchasingPermissionError}</div>}
               {!purchasingPermissions ? <p className="up-muted">Loading purchasing permissions…</p> : <div className="up-form up-purchasing-permissions">
                 <label className="up-checkbox"><input type="checkbox" checked={purchasingPermissions.can_create} onChange={event => setPurchasingPermissions({ ...purchasingPermissions, can_create: event.target.checked })} /> Allow creating purchase order drafts</label>
                 <label className="up-checkbox"><input type="checkbox" checked={purchasingPermissions.can_approve} disabled={selected.role !== 'admin'} onChange={event => setPurchasingPermissions({ ...purchasingPermissions, can_approve: event.target.checked })} /> Allow approving purchase orders (Admin role and explicit grant required)</label>
+                <label className="up-checkbox"><input type="checkbox" checked={purchasingPermissions.can_receive} onChange={event => setPurchasingPermissions({ ...purchasingPermissions, can_receive: event.target.checked })} /> Allow recording delivered quantities (Owner or specifically granted receiver)</label>
                 {selected.role !== 'admin' && <p className="up-muted">Approval access is available only to members in the Admin group. Changing this member’s role clears their individual access grants.</p>}
                 <label>Reason<input required minLength={3} maxLength={500} value={purchasingReason} onChange={event => setPurchasingReason(event.target.value)} placeholder="Why is this extra purchasing access needed?" /></label>
                 <button type="button" className="up-button up-primary" disabled={busy || !selected.is_active || !purchasingReason.trim() || purchasingReason.trim().length < 3} onClick={savePurchasingPermissions}>Save additional access</button>
