@@ -1,0 +1,111 @@
+# AAMAZ ERP consolidated gap analysis and development plan
+
+Updated 7 November 2026 (Australia/Perth). This is the current, dependency-ordered plan for replacing the operational workflows in the AAMAZ Master ERP, Social Intelligence and Maintenance Apps Script projects.
+
+## Evidence and scope
+
+- The user-provided `AAMAZ_All_AppsScript_Source.zip` was verified at `C:\Users\aaron\AAMAZ-Development\AAMAZ_All_AppsScript_Source.zip`. SHA-256: `E324FE12E2EA36FDF6D2EF76937503E0D72B4A85777EDE8F7AF6AE9555300F72`. It contains 92 files: 73 Master ERP, 16 Social Intelligence, and 3 Maintenance. The full inventory and source-specific findings are in [ERP_SCRIPT_AUDIT.md](ERP_SCRIPT_AUDIT.md).
+- The ZIP was read as source code only. No Apps Script function, trigger, setup, repair, test, or migration was executed. The archive is not proof that these are the deployed project versions. Workbook formulas, named ranges, hidden-sheet contents, live data, effective sharing, other collaborators' triggers, and deployed-version correspondence are outside this ZIP audit.
+- The user's pasted **Stock, Sales & Accounting Transaction Rules** are the target requirements. The ZIP is evidence of old implementation behavior, not an instruction to reproduce it. Where the two differ, the target requirement governs the new ERP. Questions left open in the supplied rules remain open here.
+- [ERP_TRANSACTION_RULE_MATRIX.md](ERP_TRANSACTION_RULE_MATRIX.md) is the detailed event-level reference: stock/money timing, observed old-system behavior, authorizer evidence, audit/idempotency, reversal and replacement-system status. [ERP_MIGRATION_PLAN.md](ERP_MIGRATION_PLAN.md) separately governs any future data conversion.
+
+## Current application state
+
+The new ERP has draft, unmerged foundations for temporary access, products, suppliers, customers, business and operational audit, inventory movements, order reservation/fulfilment, Admin-reviewed stocktake, and a non-posting recipe catalog. These feature branches are not deployed and do not change shared Supabase. Stock posting remains default-off. There is no complete market POS, packaging, purchasing/receiving, production, invoice/payment, posted general ledger, GST/BAS, or tested Social Intelligence import workflow.
+
+The current local branch is `codex/accounting-draft-foundation`, based on the recipe-catalog branch. It contains uncommitted P6a work for configurable account definitions and balanced, versioned **draft-only** journals. The disposable database test reports 33 assertions passing; backend and frontend regression validation is pending. The migration has no journal-posting RPC or `posted` status. Treat this as work in progress, not a completed or enabled accounting system. Preserve the working tree and validate it before committing or opening a draft PR.
+
+Earlier draft PRs and implementation details are summarized in [ERP_BACKLOG.md](ERP_BACKLOG.md) and [PROGRESS.md](PROGRESS.md). Draft PRs are review artifacts only; no branch is merged or deployed by this plan.
+
+## Consolidated gap analysis
+
+| Workstream | Observed in the exported projects | Confirmed target behavior | Main gap and safe boundary |
+| --- | --- | --- | --- |
+| Stock and item identity | Master ERP has Stock Control, movement history, weighted-average purchase costing, adjustments, stocktakes, variants and shared stock helper functions. Several callers use different posting moments; some have no stable replay key or approval check. | Stock Control is authoritative; every posted change has a source-linked movement; reservations do not change on-hand; negative stock is blocked; corrections are linked and append-only. | Complete shared SKU/variant/location identity and reconcile every posting path. Keep each posting command default-off until its permission and database/API enforcement are tested. |
+| Sales and fulfilment | Manual orders do not reserve physical stock; fulfilment changes status without deducting it. Quick Sale deducts immediately. Market POS records the sale first and waits for reconciliation to move stock. | Orders reserve without reducing on-hand; fulfilled units deduct once; Market POS deducts at sale post; invoice/payment/history must not repeat stock deduction. | Order reservation and fulfilment foundations are draft work. Market stock post, packaging-at-Packed, returns and channel-wide sale reconciliation remain incomplete. Market posting authorizer and any second approver are unresolved. |
+| Invoicing and payments | Invoice draft/review/manual-send queue exists; payment supports partial receipts and linked reversals. The paths use sheet writes, not an atomic ledger; “Recorded” does not mean bank-cleared. | One invoice per Order ID; inclusive retail prices show GST separately; prepare/review/send are separate; decimal money; receipts, allocations and corrections are auditable. | No new-ERP invoice, payment, credit/refund or bank-clearing lifecycle. Do not infer deposits, clearance, revenue recognition or refund policy. Email and financial posting stay disabled pending permissions and accountant decisions. |
+| GST and accounting | Source uses JavaScript `Number`, `/11` GST calculations, a 10% default, estimated build costs and weighted-average purchase cost. No full tax-code model, GL, AP/AR double entry, BAS engine or Xero connector was found. | Applicable taxable supplies use 10%; support taxable/GST-free/input-taxed/out-of-scope; use decimal arithmetic and balanced entries; distinguish estimates from valuation. | Basis, tax attribution, rounding, chart, account mappings, inventory valuation, capitalization, revenue/COGS timing, clearing, refunds and periods require accountant/business decisions. P6a drafts may validate setup but must never imply posted balances. |
+| Manufacturing and recipes | Build and BOM structures support PRINT/HARDWARE/BUILD; sellable BOMs also use PACKAGING. The queue falls back between two recipe sources; neither minimum schema contains units. Production completion adds output, but the inspected call path does not issue consumed materials. A legacy resolver substitutes quantity 1 for missing/zero/negative quantity. | Versioned recipes; explicit identity/units; actual components/materials consumed at an approved event; output, failed work, scrap and rework traceable; estimated costs separate from actual valuation. | Recipe catalog is draft-only. Confirm canonical BOM source, units/conversions, yields, reusable-build stock meaning, material profiles, consumption timing and production permissions before execution/posting. Reject invalid quantities; do not copy the legacy fallback. |
+| Market and GBM | Market takings compare cash/EFTPOS to recorded sales and record variance notes; no bank settlement journal. GBM prize quantities can move stock at event close, but shortages may still leave the event posted. Token custody and trending treatment are not established by source. | Market stock moves at sale post; tenders/provider settlement remain separate. GBM prizes use sellable stock; reusable tokens are separate and excluded from product sales trending. | Market posting and settlement controls are incomplete. Resolve authorizers, shortage behavior, partial counts, void/reversal, token custody and prize RRP implementation. |
+| Social Intelligence | CSV imports are hash/batch logged and resumable; posts start unreviewed, exports require review/approval, and scoring reads approved data. The receiver creates Draft campaigns. A scoring connection names an old Master ERP Test Copy. | Social metrics/forecasts are advisory evidence and cannot create stock, sales, money or production events directly. | No tested multi-tenant ERP integration. Agree permitted fields, tenant/product mapping, review authority, retention and versioned import contract before importing. |
+| Security, audit and maintenance | Many old mutation handlers rely on project/workbook sharing instead of explicit role checks. Audit is spread across several sheets and sometimes best-effort. Maintenance records tests/backups and schedules checks, but its backup comparison does not verify scripts, permissions, external dependencies or restoration. | Enforce business isolation and permissions in API and database; transactional audit and linked corrections; privacy-aware retention; backup/restore evidence. | Keep effective permissions explicit; do not equate a UI stamp or actor field with approval. Add restore drills, migration evidence and safe handling of repair/reset functions. The connected trigger view is not complete proof of all collaborators' triggers. |
+
+The event-by-event authorizer, audit and correction details are in the transaction matrix. Where the source has no role check, the matrix says so; it does not guess who could invoke a deployment. The only explicitly confirmed replacement-system approval assignment in the supplied rules is Admin approval for stocktake variances. Other approvers require owner/accountant direction.
+
+## Dependency-ordered development plan
+
+Each milestone stays on a feature branch, uses synthetic fixtures and runs API, database and UI validation appropriate to the change. “Posting” below means an irreversible business stock or financial event, not creation of a draft record.
+
+### 0. Preserve and review existing draft stack
+
+Keep existing stacked PR bases intact; refresh CI and resolve review failures without loosening access control. Do not merge or deploy. Keep feature gates off. Confirm the M1.9 API/database tests before any later access feature is enabled.
+
+**Acceptance:** branch ancestry is preserved; database/API/UI checks pass on the intended head; no shared Supabase or live workbook changes.
+
+### 1. Finish P6a accounting configuration and draft validation
+
+Complete the already-started account catalog and balanced journal drafts only. Do not seed account codes, invent accounting mappings, update balances, create a posted state, or add a post RPC. Restrict writes through the existing finance permission policy; do not grant new non-owner roles without approval. A draft revision or void must retain history and audit evidence.
+
+**Acceptance:** exact decimal-string input; balanced-to-cent validation in API and database; business isolation and direct-write denial; append-only revisions; idempotent commands; sanitized errors; audit rollback; no GL balance or stock effect; no production/shared database use. Run the complete backend, disposable database and frontend regression suites before commit.
+
+### 2. Resolve the market POS authorizer, then complete sale-post stock handling
+
+The target event is clear, but the authorizer is not. Until the owner confirms who may post and whether a second approval is required, implement no enabled market posting path. Once confirmed, atomically record sale, one stock movement and audit; reject shortages; make replay harmless; keep cash/EFTPOS/provider settlement independent; reverse through linked events.
+
+**Acceptance:** synthetic market sale-to-stock reconciliation, duplicate/retry, shortage, tenant, permission, approval, audit rollback and reversal tests; default-off gate remains off outside synthetic testing.
+
+### 3. Complete packing and shared stock identity
+
+Define which SKUs/locations are physically stock-tracked and how component, variant, packaging and sellable identities share stock. At Packed, deduct only recorded packaging use. Fulfilment remains the single finished-stock deduction for an order; invoices, payment and Sales History cannot deduct again.
+
+**Acceptance:** explicit unit conversions; idempotent packed event; append-only movement; unused packaging retained; order/reservation/fulfilment/pack reconciliation; correction does not edit a posted movement. Confirm packing and fulfilment permissions before enabling.
+
+### 4. Purchasing and receiving
+
+Separate purchase order, partial receipt, supplier invoice/AP and supplier payment. Receiving changes stock once. Supplier bills and payments affect accounting only after tax, account and approval rules are approved.
+
+**Acceptance:** synthetic PO-to-receipt quantity/cost reconciliation, duplicate invoice and partial receipt handling, tenant isolation, permission, transactional movement/audit and linked correction. Resolve approval thresholds, backorders and receipt authorization first.
+
+### 5. Production execution
+
+Use the canonical versioned recipe model to plan jobs, reserve/issue materials, record output and handle failed or partial prints, scrap and rework. Confirm whether reusable builds are physical stock and when actual consumption occurs. Keep estimated labour/electricity/material costs separate from valuation; no WIP/COGS posting without accountant approval.
+
+**Acceptance:** synthetic BOM input/output/yield reconciliation; idempotent job issue/completion; failure, return-to-stock and scrap cases; capacity/permission checks; atomic movements and audit; linked reversals.
+
+### 6. Complete order-to-invoice-to-payment and market settlement
+
+Implement one invoice per Order ID, explicit draft/review/send states, reviewed-before-send, receipts and allocations, credit/refund corrections, and separate market tenders/settlements. Preserve stock boundaries. Do not send email or post financial entries until the relevant permission and accounting policy is approved.
+
+**Acceptance:** decimal reconciliation from order to invoice to partial/full receipt; GST shown separately on inclusive prices; no repeated stock movement; linked correction/reversal; idempotent references; no overpayment/deposit/clearing behavior until decided.
+
+### 7. Posted accounting, GST and BAS
+
+Only after accountant sign-off, map approved operational events to balanced journals with atomic posting, immutable source linkage, period control and linked reversal/replacement. Build GST workpapers and BAS reconciliation from approved tax-coded events. Treat Xero connectivity as a separate approved integration, not as a substitute for ledger correctness.
+
+**Acceptance:** accountant-approved chart and policy fixture; exact ledger/AR/AP/stock valuation reconciliation; balanced trial balance; tax-code/rounding and BAS period reconciliation; permission and maker/checker tests; reversal and closed-period tests. Keep real postings disabled until separately approved and deployed.
+
+### 8. Social Intelligence integration
+
+Keep the import advisory and review-gated, with source hash, contract version, tenant mapping and retention. Do not let imported trends generate operational events automatically.
+
+**Acceptance:** approved/sanitized export fixture, source-hash replay protection, schema validation, duplicate and correction handling, tenant-safe product linking, audit redaction, and proof no stock/money/production event is generated.
+
+### 9. Maintenance, migration and release readiness
+
+Build backup/restore drills, maintenance audit evidence, source-to-target field mapping, cleanup and duplicate queues, opening-balance reconciliation, trial imports and rollback. Keep original Sheets read-only and raw customer/financial data out of GitHub.
+
+**Acceptance:** synthetic restore and migration rehearsals with row counts and financial/quantity reconciliations; documented rollback; explicit live-migration approval before any real data is loaded.
+
+## Decisions that remain open
+
+1. **Permissions and approvals:** market sale posting and second approval; stock adjustments/write-offs; packing; fulfilment; purchasing/receipt; production issue/completion; invoice prepare/review/send; payment, refund and reconciliation; finance draft creation; period close. Do not infer these from the old UI, source actor fields or workbook sharing.
+2. **Inventory/product semantics:** shared SKU identity across AAZ/CMP/FIL/TPL, variants, components, packaging and GBM; tracked-item selection; locations and ownership; reservation expiry/backorders; transfers; shortage exceptions (negative stock remains blocked).
+3. **Production:** canonical recipe source; item base units and pack conversions; yield; material profile; reusable-build physical stock; consumption timing; failed print, scrap and rework treatment; authorization.
+4. **Purchasing:** approval thresholds, partial/backorder behavior, supplier invoice/AP, tax treatment and payment process.
+5. **Accounting:** cash/accrual basis; chart codes/mappings; GST tax categories/attribution and line-versus-invoice rounding; deposits; clearing accounts, processor fees and settlement; inventory valuation; labour/electricity capitalization; revenue/COGS timing; refunds/overpayments; BAS periods; period close and correction policy.
+6. **Market/GBM:** partial event behavior, event close approver, token custody/recovery, prize RRP implementation and reporting exclusions.
+7. **Social/maintenance:** import authority/allowed fields/retention and tenant mapping; backup target/retention and restore acceptance.
+
+## Safety boundary
+
+Source Sheets are read-only references. Do not execute exported scripts against them, copy live rows into the ERP, change shared Supabase schema/data/privileges/auth settings, perform live migration, apply destructive database changes, deploy, merge, enable real stock/financial posting, or create paid resources without the required explicit approval. Continue all unblocked development on feature branches with synthetic data and disposable local databases.
