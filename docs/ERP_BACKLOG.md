@@ -14,7 +14,7 @@ Updated 7 November 2026 (Australia/Perth). Completed means implemented and valid
 
 **Intentional limits and decisions:** No order price, GST, invoice, payment, refund, shipping/address snapshot, production queue, market POS or accounting journal is created. The current role boundary allows owner/Admin only, and Admin requires explicit `sales_markets` action grants; the UI only exposes capture to owners because customer contact access is owner-only. Confirm whether this is the intended staff workflow. The `online` channel is currently an internally captured order type, not a public web checkout integration.
 
-**Next:** Complete P2 stocktake selected-line/Admin approval and market sale posting; then continue the sales invoice/payment lifecycle only after the accounting questions in C1–C5 are resolved. Keep all posting gates off outside disposable tests.
+**Next:** Complete P2b stocktake selected-line/Admin approval first, then market sale posting; then continue the sales invoice/payment lifecycle only after the accounting questions in C1–C5 are resolved. Keep all posting gates off outside disposable tests.
 
 ## Completed earlier milestone
 
@@ -58,7 +58,7 @@ Updated 7 November 2026 (Australia/Perth). Completed means implemented and valid
 
 ### P2 — Inventory movement and stocktake vertical slice
 
-**Status:** P2a is implemented on `codex/inventory-foundation`; P4a now implements quantity-only customer order reservations, fulfilment and cancellation on the stacked `codex/sales-stock-lifecycle` branch. Both migrations remain unapplied to shared Supabase and their gates stay off by default. P2b remains open for selected-line Admin stocktakes, market sale posting, packaging use and future locations/transfers. No live balances or postings are authorized.
+**Status:** P2a is implemented on `codex/inventory-foundation`; P4a now implements quantity-only customer order reservations, fulfilment and cancellation on the stacked `codex/sales-stock-lifecycle` branch. Both migrations remain unapplied to shared Supabase and their gates stay off by default. P2b remains open for selected-line Admin stocktakes, market sale posting, packaging use and future locations/transfers. Sales stock reservation/fulfilment is committed in `0c89923` and open as draft PR #12, stacked on inventory PR #11. No live balances or postings are authorized.
 
 **P2a validation:** Python 136 passed; disposable PostgreSQL WASM suite 106 assertions passed; frontend TypeScript/Vite build passed; lint exited 0 with the existing five warnings in unrelated components and none in `StockControl`. Coverage includes disabled-by-default settings for existing/new businesses, API and RLS tenant boundaries, explicit admin approval, idempotent adjustments, negative-stock rejection, linked one-time reversals, movement-to-balance reconciliation, and audit-failure rollback. Posting was enabled only for synthetic businesses inside the disposable test database; no migration was applied to shared Supabase.
 
