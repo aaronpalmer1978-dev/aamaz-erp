@@ -9,7 +9,7 @@ Updated 7 November 2026 (Australia/Perth).
 - Plans do not contain prices or tax and do not approve or place orders, receive goods, or change stock, cost, AP, cash or journals. Audit records contain field names/counts only. Purchase approvers, non-owner access, partial/backorder receiving and supplier invoice/GST/payment policy remain unresolved; actual PO and receipt work stays gated.
 - Validation: full backend suite `218 passed`; full disposable PostgreSQL WASM migration/regression suite passed, including 21 new procurement assertions with synthetic identities/data; frontend production build passed; lint exited 0 with five existing warnings in unrelated components; `git diff --check` passed. Full Supabase/PostgREST transport and authenticated browser integration remain outstanding.
 - Barcode requirement reconfirmed: P2c is already implemented in [draft PR #20](https://github.com/aaronpalmer1978-dev/aamaz-erp/pull/20) and integrated in this branch under **Inventory & Products → Print Stock Barcodes**. It prints adjustable Code 128 labels for internal product SKUs without changing stock or money. Automated payload checks and all six PR checks passed; physical label/printer/scanner verification remains open.
-- P7a is locally validated and ready for commit/branch review. No shared Supabase, live Sheets, production data, deployment, merge or paid resource was changed.
+- P7a is committed as `03b1236` on `codex/procurement-plan-drafts`; push and draft PR creation are the next handoff steps. No shared Supabase, live Sheets, production data, deployment, merge or paid resource was changed.
 
 ## 7 November 2026 — P4c sales-order history pagination
 
