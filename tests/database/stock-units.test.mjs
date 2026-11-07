@@ -57,12 +57,12 @@ try {
   await db.exec(`
     INSERT INTO public.businesses(id,legal_name,is_active)
       VALUES ('${business}','Synthetic Unit Business',true);
-    INSERT INTO public.business_products(business_id,id,sku,product_name,base_unit) VALUES
-      ('${business}','${stockProduct}','SYN-STOCK-UNIT','Synthetic stock unit','kg'),
-      ('${business}','${unitlessProduct}','SYN-NO-UNIT','Synthetic unitless stock',NULL),
-      ('${business}','${untrackedProduct}','SYN-UNTRACKED','Synthetic no balance','each'),
-      ('${business}','${countProduct}','SYN-COUNT-UNIT','Synthetic count unit','g'),
-      ('${business}','${countUnitlessProduct}','SYN-COUNT-UNSET','Synthetic unset count',NULL);
+    INSERT INTO public.business_products(business_id,id,sku,product_name,base_unit,track_stock) VALUES
+      ('${business}','${stockProduct}','SYN-STOCK-UNIT','Synthetic stock unit','kg',true),
+      ('${business}','${unitlessProduct}','SYN-NO-UNIT','Synthetic unitless stock',NULL,false),
+      ('${business}','${untrackedProduct}','SYN-UNTRACKED','Synthetic no balance','each',true),
+      ('${business}','${countProduct}','SYN-COUNT-UNIT','Synthetic count unit','g',true),
+      ('${business}','${countUnitlessProduct}','SYN-COUNT-UNSET','Synthetic unset count',NULL,false);
     INSERT INTO public.business_stock_control(business_id,product_id,quantity_on_hand)
       VALUES ('${business}','${stockProduct}',3);
     INSERT INTO public.business_customers(business_id,id,customer_type,customer_name)

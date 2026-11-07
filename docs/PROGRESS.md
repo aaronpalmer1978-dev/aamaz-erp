@@ -2,6 +2,14 @@
 
 Updated 7 November 2026 (Australia/Perth).
 
+## 7 November 2026 — P2d stock-only barcode scope and purchasing-access decisions
+
+- Added `business_products.track_stock`, default false for all existing and new products. No source workbook values are imported or inferred. Owners can explicitly classify products in Product Master; a base unit is required. Changes are included in product audit snapshots, and disabling tracking after stock/order/count history is blocked.
+- Stock balance/movement/order-line/count inserts and updates now require an explicitly tracked product at database triggers. Stocktake selection and the barcode API filter active tracked products; the print screen tells an Owner how to enable tracking when none are available. Printing remains Code 128, client-only and non-posting.
+- The database workflow runner now includes `stock-units.test.mjs`, which existed but was omitted from the CI `npm test` script, plus a new synthetic stock-tracking regression file. Full validation: backend `222 passed`; disposable PostgreSQL WASM `345 assertions passed`; frontend TypeScript/Vite build passed; lint exited 0 with five pre-existing warnings in unrelated files; `git diff --check` passed. No shared Supabase migration or production data was touched. Commit is pending.
+- Owner decisions recorded: Owners create purchase orders; Owner can give selected members additional purchasing access without changing their role/group; Admin approval requires an explicit grant; partial receipts are allowed and keep the remainder open. The user confirms the expected access shape is each role group's defaults plus optional additional per-person access. Current system already defines role defaults, but the member permission editor currently handles view overrides only and temporary access is view-only; additive non-owner action grants are not implemented yet.
+- Next: finish P2d full validation and commit on `codex/product-base-units`, then implement audited, revocable additive `purchasing.create` and `purchasing.approve` grants without Owner promotion. PO/approval remains non-posting; keep receiving disabled until the receiver role is explicitly confirmed. Preserve partial receipt behavior in the PO model.
+
 ## 7 November 2026 — Source inventory-unit crosswalk
 
 - Read only header rows from the local `AAMAZ ERP Master.xlsx` export (29 October 2026) and confirmed the live Master Sheet remains accessible read-only. No product, stock, purchase, customer or transaction row values were read.

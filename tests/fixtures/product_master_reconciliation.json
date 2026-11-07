@@ -18,6 +18,7 @@
     "description": null,
     "category": "Toys",
     "sub_category": null,
-    "base_unit": null
+    "base_unit": null,
+    "track_stock": false
   }
 }

@@ -14,6 +14,7 @@ type Product = {
   category: string | null
   sub_category: string | null
   base_unit: string | null
+  track_stock: boolean
   is_active: boolean
   created_at: string
   updated_at: string
@@ -38,11 +39,12 @@ type FormValues = {
   category: string
   sub_category: string
   base_unit: string
+  track_stock: boolean
 }
 
 const BASE = 'http://127.0.0.1:8000'
 const emptyForm = (): FormValues => ({
-  sku: '', legacy_sku: '', product_name: '', description: '', category: '', sub_category: '', base_unit: '',
+  sku: '', legacy_sku: '', product_name: '', description: '', category: '', sub_category: '', base_unit: '', track_stock: false,
 })
 
 async function api<T>(path: string, method = 'GET', body?: unknown): Promise<T> {
@@ -130,6 +132,7 @@ export default function ProductCatalog({ business }: { business: BusinessContext
       category: product.category ?? '',
       sub_category: product.sub_category ?? '',
       base_unit: product.base_unit ?? '',
+      track_stock: product.track_stock,
     })
     setNotice('')
     setError('')
@@ -209,7 +212,7 @@ export default function ProductCatalog({ business }: { business: BusinessContext
         <div>
           <p className="pc-eyebrow">INVENTORY &amp; PRODUCTS</p>
           <h2 id="pc-title">Product master</h2>
-          <p className="pc-muted">Business-scoped SKU and product descriptions. Pricing, GST, stock balances and live imports are not part of this milestone.</p>
+          <p className="pc-muted">Business-scoped product details and explicit stock classification. Prices, GST and live imports are not part of this screen.</p>
         </div>
         <span className="pc-chip"><PackagePlus size={16} /> No tax or price fields</span>
       </header>
@@ -227,7 +230,8 @@ export default function ProductCatalog({ business }: { business: BusinessContext
               <label>Product name<input required maxLength={160} value={form.product_name} onChange={event => setForm({ ...form, product_name: event.target.value })} /></label>
               <label>Category<input maxLength={100} value={form.category} onChange={event => setForm({ ...form, category: event.target.value })} /></label>
               <label>Subcategory<input maxLength={100} value={form.sub_category} onChange={event => setForm({ ...form, sub_category: event.target.value })} /></label>
-              <label>Inventory base unit<input maxLength={24} placeholder="e.g. each, g, kg" value={form.base_unit} onChange={event => setForm({ ...form, base_unit: event.target.value })} /><small>Optional. Enter the unit confirmed for this product; changing a unit after it is used requires a controlled migration.</small></label>
+              <label>Inventory base unit<input required={form.track_stock} maxLength={24} placeholder="e.g. each, g, kg" value={form.base_unit} onChange={event => setForm({ ...form, base_unit: event.target.value })} /><small>Enter the confirmed unit before enabling stock tracking. Changing a unit after it is used requires a controlled migration.</small></label>
+              <label className="pc-stock-toggle"><input type="checkbox" checked={form.track_stock} onChange={event => setForm({ ...form, track_stock: event.target.checked })} /> Track this product as stock <small>Only stock-tracked products appear in stock counts and barcode printing.</small></label>
               <label className="pc-wide">Description<textarea rows={3} maxLength={2000} value={form.description} onChange={event => setForm({ ...form, description: event.target.value })} /></label>
             </div>
             <div className="pc-actions">
@@ -245,15 +249,16 @@ export default function ProductCatalog({ business }: { business: BusinessContext
         </div>
         <div className="pc-table-wrap">
           <table className="pc-table">
-            <thead><tr><th>SKU</th><th>Product</th><th>Category</th><th>Inventory unit</th><th>State</th><th>Updated</th>{canManage && <th>Actions</th>}</tr></thead>
+            <thead><tr><th>SKU</th><th>Product</th><th>Category</th><th>Inventory unit</th><th>Stock tracking</th><th>State</th><th>Updated</th>{canManage && <th>Actions</th>}</tr></thead>
             <tbody>
-              {loading ? <tr><td colSpan={canManage ? 7 : 6}>Loading products…</td></tr> :
+              {loading ? <tr><td colSpan={canManage ? 8 : 7}>Loading products…</td></tr> :
                 products.map(product => (
                   <tr key={product.id} className={!product.is_active ? 'pc-inactive' : ''}>
                     <td><strong>{product.sku}</strong></td>
                     <td>{product.product_name}{product.legacy_sku && <small>Legacy SKU: {product.legacy_sku}</small>}{product.description && <small>{product.description}</small>}</td>
                     <td>{[product.category, product.sub_category].filter(Boolean).join(' / ') || '—'}</td>
                     <td>{product.base_unit ?? 'Not set'}</td>
+                    <td>{product.track_stock ? 'Tracked' : 'Non-stock'}</td>
                     <td>{product.is_active ? 'Active' : 'Archived'}</td>
                     <td>{new Date(product.updated_at).toLocaleString()}</td>
                     {canManage && <td className="pc-row-actions">
@@ -265,7 +270,7 @@ export default function ProductCatalog({ business }: { business: BusinessContext
                     </td>}
                   </tr>
                 ))}
-              {!loading && products.length === 0 && <tr><td colSpan={canManage ? 7 : 6}>No products found.</td></tr>}
+              {!loading && products.length === 0 && <tr><td colSpan={canManage ? 8 : 7}>No products found.</td></tr>}
             </tbody>
           </table>
         </div>

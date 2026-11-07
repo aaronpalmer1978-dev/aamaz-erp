@@ -242,7 +242,7 @@ async def list_stock_control(
         'limit': '1000',
     })
     products = await query_rows('business_products', user['access_token'], {
-        'select': 'id,sku,product_name,base_unit,is_active',
+        'select': 'id,sku,product_name,base_unit,track_stock,is_active',
         'business_id': f'eq.{business_id}',
         'limit': '1000',
     })
@@ -278,9 +278,10 @@ async def list_stocktake_products(
 ):
     await require_module_view(business_id, user, business, 'inventory_products')
     products = await query_rows('business_products', user['access_token'], {
-        'select': 'id,sku,product_name,is_active',
+        'select': 'id,sku,product_name,track_stock,is_active',
         'business_id': f'eq.{business_id}',
         'is_active': 'eq.true',
+        'track_stock': 'eq.true',
         'order': 'sku.asc,id.asc',
         'limit': '500',
     })

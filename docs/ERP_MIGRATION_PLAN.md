@@ -25,7 +25,7 @@ The targeted [lookup rules audit](ERP_LOOKUP_RULES.md) records all exported vali
 
 ## Inventory-unit source crosswalk (header-only)
 
-This crosswalk is based on headers and validation choices only. The `AAMAZ ERP Master.xlsx` local snapshot is dated 29 October 2026; no stock, purchase, product or customer row values were read. Source unit labels are evidence for migration design, not permission to populate units or combine stock identities.
+This crosswalk is based on headers and validation choices only. The `AAMAZ ERP Master.xlsx` local snapshot is dated 29 October 2026; no stock, purchase, product or customer row values were read. Source unit labels are evidence for migration design, not permission to populate units or combine stock identities. The replacement's `track_stock` flag defaults false; an Owner must explicitly reconcile each product before enabling it. No source `Track Stock?` or stocktake field is imported automatically, and tracking requires an explicit base unit.
 
 | Source item class | Unit/tracking evidence | Target mapping and unresolved point |
 | --- | --- | --- |

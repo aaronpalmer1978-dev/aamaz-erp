@@ -7,7 +7,7 @@ import { supabase } from '../lib/supabase'
 import { isCode128Sku } from '../lib/stockBarcodes.js'
 import './StockBarcodeLabels.css'
 
-type Product = { id: string; sku: string; product_name: string; is_active: boolean }
+type Product = { id: string; sku: string; product_name: string; track_stock: boolean; is_active: boolean }
 type ProductsResponse = { products: Product[]; limit: number; offset: number }
 
 const API_BASE = 'http://127.0.0.1:8000'
@@ -46,7 +46,7 @@ export default function StockBarcodeLabels({ business }: { business: BusinessCon
   useEffect(() => {
     let current = true
 
-    async function loadActiveProducts() {
+    async function loadTrackedProducts() {
       const { data, error: sessionError } = await supabase.auth.getSession()
       if (sessionError || !data.session) {
         throw new Error('Your session has expired. Please sign in again.')
@@ -54,20 +54,20 @@ export default function StockBarcodeLabels({ business }: { business: BusinessCon
 
       const result: Product[] = []
       for (let offset = 0; ; offset += PAGE_SIZE) {
-        const params = new URLSearchParams({ limit: String(PAGE_SIZE), offset: String(offset) })
+        const params = new URLSearchParams({ limit: String(PAGE_SIZE), offset: String(offset), stock_tracked_only: 'true' })
         const response = await fetch(`${API_BASE}/api/business/${business.id}/products?${params}`, {
           headers: { Authorization: `Bearer ${data.session.access_token}` },
         })
         const payload = await response.json().catch(() => ({})) as ProductsResponse & { detail?: string }
         if (!response.ok) throw new Error(payload.detail ?? `Unable to load products (${response.status})`)
         if (!Array.isArray(payload.products)) throw new Error('The product service returned an invalid response.')
-        result.push(...payload.products.filter(product => product.is_active))
+        result.push(...payload.products.filter(product => product.is_active && product.track_stock))
         if (payload.products.length < PAGE_SIZE) break
       }
       if (current) setProducts(result)
     }
 
-    void loadActiveProducts()
+    void loadTrackedProducts()
       .catch(caught => {
         if (current) {
           setProducts([])
@@ -158,7 +158,7 @@ export default function StockBarcodeLabels({ business }: { business: BusinessCon
       <div className="barcode-layout barcode-screen-only">
         <section className="barcode-panel" aria-labelledby="barcode-products-title">
           <div className="barcode-panel-heading">
-            <div><h3 id="barcode-products-title">Choose products</h3><span>{loading ? 'Loading…' : `${products.length} active products`}</span></div>
+            <div><h3 id="barcode-products-title">Choose stock items</h3><span>{loading ? 'Loading…' : `${products.length} active stock items`}</span></div>
             <div className="barcode-bulk-actions">
               <button type="button" onClick={() => setAllVisibleSelected(true)} disabled={loading || visibleProducts.length === 0}>Select shown</button>
               <button type="button" onClick={() => setAllVisibleSelected(false)} disabled={selectedProducts.length === 0}>Clear shown</button>
@@ -166,7 +166,7 @@ export default function StockBarcodeLabels({ business }: { business: BusinessCon
           </div>
           <label className="barcode-search"><Search size={16} /><input type="search" value={query} onChange={event => setQuery(event.target.value)} placeholder="Search SKU or product name" /></label>
           <div className="barcode-product-list">
-            {loading ? <p className="barcode-muted" role="status">Loading active products…</p> : visibleProducts.length === 0 ? <p className="barcode-muted">No active products match this search.</p> : visibleProducts.map(product => {
+            {loading ? <p className="barcode-muted" role="status">Loading active stock items…</p> : visibleProducts.length === 0 ? <p className="barcode-muted">No stock-tracked products match this search. An Owner can enable stock tracking in Products &amp; SKUs.</p> : visibleProducts.map(product => {
               const selected = Object.hasOwn(counts, product.id)
               return <div className={`barcode-product-row ${selected ? 'selected' : ''}`} key={product.id}>
                 <label className="barcode-product-select">
@@ -196,7 +196,7 @@ export default function StockBarcodeLabels({ business }: { business: BusinessCon
       </div>
 
       <section className="barcode-preview" aria-labelledby="barcode-preview-title" style={labelStyle}>
-        <div className="barcode-preview-heading barcode-screen-only"><div><h3 id="barcode-preview-title">Print preview</h3><p className="barcode-muted">{labels.length ? `${labels.length} labels · ${labelWidth} × ${labelHeight} mm each` : 'Select at least one active product to preview labels.'}</p></div></div>
+        <div className="barcode-preview-heading barcode-screen-only"><div><h3 id="barcode-preview-title">Print preview</h3><p className="barcode-muted">{labels.length ? `${labels.length} labels · ${labelWidth} × ${labelHeight} mm each` : 'Select at least one stock item to preview labels.'}</p></div></div>
         {labels.length > 0 && invalidSkuProducts.length === 0 ? (
           <div className="barcode-label-grid">
             {labels.map(({ product, copy }) => <article className="barcode-label" key={`${product.id}-${copy}`} aria-label={`Label ${copy} for ${product.sku}`}>

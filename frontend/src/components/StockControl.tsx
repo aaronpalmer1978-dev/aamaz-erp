@@ -9,7 +9,7 @@ type StockRow = {
   quantity_on_hand: string
   stock_unit: string | null
   updated_at: string
-  product: { id: string; sku: string; product_name: string; base_unit: string | null; is_active: boolean } | null
+  product: { id: string; sku: string; product_name: string; base_unit: string | null; track_stock: boolean; is_active: boolean } | null
 }
 
 type Movement = {
@@ -100,7 +100,7 @@ export default function StockControl({ business }: { business: BusinessContext }
               {loading ? <tr><td colSpan={5}>Loading current stock…</td></tr> :
                 stock.map(row => <tr key={row.product_id}>
                   <td><strong>{row.product?.sku ?? 'Unknown product'}</strong></td>
-                  <td>{row.product?.product_name ?? row.product_id}{row.product && !row.product.is_active && <small>Archived product</small>}</td>
+                  <td>{row.product?.product_name ?? row.product_id}{row.product && !row.product.is_active && <small>Archived product</small>}{row.product && !row.product.track_stock && <small>Not stock-tracked — Owner review required</small>}</td>
                   <td className="stock-quantity">{row.quantity_on_hand}</td>
                   <td>{row.stock_unit ?? 'Unit not recorded'}</td>
                   <td>{new Date(row.updated_at).toLocaleString()}</td>

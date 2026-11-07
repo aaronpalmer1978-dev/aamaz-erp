@@ -67,6 +67,20 @@ def test_product_base_unit_is_normalized_and_rejects_ambiguous_labels():
         )
 
 
+def test_stock_tracking_requires_an_explicit_inventory_unit():
+    request = products.ProductCreate(
+        sku='SYN-TRACK-001', product_name='Synthetic Tracked Item', base_unit='each', track_stock=True
+    )
+    assert request.track_stock is True
+    assert request.base_unit == 'each'
+
+    with pytest.raises(ValidationError):
+        products.ProductCreate(sku='SYN-TRACK-002', product_name='Missing Unit', track_stock=True)
+
+    with pytest.raises(ValidationError):
+        products.ProductUpdate(track_stock=True, base_unit=None)
+
+
 def test_staff_search_is_tenant_filtered_and_only_returns_active_by_default(monkeypatch):
     set_context('staff')
     product_rows(monkeypatch)
@@ -105,6 +119,24 @@ def test_product_list_supports_bounded_business_scoped_pagination(monkeypatch):
     assert captured['params']['limit'] == '500'
     assert captured['params']['offset'] == '500'
     assert captured['business_id'] == BUSINESS
+
+
+def test_barcode_product_query_is_limited_to_active_stock_tracked_items(monkeypatch):
+    set_context('staff')
+    product_rows(monkeypatch)
+    captured = {}
+
+    async def request(method, business_id, token, **kwargs):
+        captured.update(kwargs)
+        return []
+
+    monkeypatch.setattr(products, 'product_request', request)
+    with TestClient(main.app) as client:
+        response = client.get(f'/api/business/{BUSINESS}/products?stock_tracked_only=true')
+
+    assert response.status_code == 200
+    assert captured['params']['is_active'] == 'eq.true'
+    assert captured['params']['track_stock'] == 'eq.true'
 
 
 def test_product_list_rejects_unbounded_pagination(monkeypatch):
@@ -193,8 +225,10 @@ def test_empty_patch_and_null_required_fields_are_rejected(monkeypatch):
     with TestClient(main.app) as client:
         empty = client.patch(f'/api/business/{BUSINESS}/products/{OTHER}', json={})
         null_sku = client.patch(f'/api/business/{BUSINESS}/products/{OTHER}', json={'sku': None})
+        null_tracking = client.patch(f'/api/business/{BUSINESS}/products/{OTHER}', json={'track_stock': None})
     assert empty.status_code == 400
     assert null_sku.status_code == 422
+    assert null_tracking.status_code == 422
 
 
 def test_duplicate_product_response_is_sanitized(monkeypatch):
