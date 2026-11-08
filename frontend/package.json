@@ -8,7 +8,7 @@
     "dev:demo": "vite --mode demo",
     "build": "tsc -b && vite build",
     "lint": "oxlint",
-    "test:barcode": "node --test tests/stockBarcodes.test.mjs",
+    "test:barcode": "node --test tests/stockBarcodes.test.mjs tests/stockBarcodeTemplates.test.mjs",
     "preview": "vite preview"
   },
   "dependencies": {
