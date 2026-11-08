@@ -1,5 +1,11 @@
 # React + TypeScript + Vite
 
+## Synthetic local preview
+
+From this folder run `npm run dev:demo`, then open the local URL Vite prints (normally `http://localhost:5173`). The preview opens directly on Product Costing with synthetic sample products and rates. It does not connect to Supabase or save data outside the browser session. Other unfinished screens are still placeholders or require the local API.
+
+To run the authenticated development application instead, use `npm run dev` and configure a separate development Supabase project in `.env.local`. Never point the demo mode at a live business database.
+
 This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
 
 Currently, two official plugins are available:

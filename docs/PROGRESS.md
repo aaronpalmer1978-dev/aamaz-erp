@@ -1,6 +1,14 @@
 # AAMAZ ERP progress and handoff
 
-Updated 7 November 2026 (Australia/Perth).
+Updated 9 November 2026 (Australia/Perth).
+
+## 9 November 2026 — P0b saved product prices and local synthetic preview
+
+- Continued on feature branch `codex/market-event-pos`, based on product-costing PR #29 head `938344e`. Added migration 029 for append-only current-SKU price versions and API endpoints to save, resolve effective price and list exact-decimal price history. A user with existing inventory product edit access can choose the cost calculator suggestion or enter a different GST-inclusive price. Database code derives taxable GST registration/rate for the effective date, requires reason and idempotency key, links same-day corrections, audits in the same transaction, rejects client table writes and preserves old versions. Nothing creates a sale, changes stock, values inventory or posts to accounting. Variant pricing/inheritance is not implemented.
+- The Product Costing screen shows the current price and saved history and allows the selected price to be changed before saving. Added an isolated local synthetic demo mode (`frontend/.env.demo`, `npm run dev:demo`) which opens Product Costing without login or Supabase credentials. It forces the Supabase SDK to an unused loopback URL and keeps its sample price only in browser memory. The demo server is available at `http://127.0.0.1:5174/` in the current session. Other unfinished pages remain placeholders or need the local API.
+- Validation: Python suite `270 passed`; full disposable PostgreSQL/PGlite migration and regression suite passed, including `25` new product-price assertions; frontend TypeScript/Vite production build passed; lint exited 0 with five existing warnings in `AuthGate.tsx`, `BusinessSettings.tsx` and `UsersPermissions.tsx`; `git diff --check` passed. GitHub CI and full Supabase/PostgREST transport remain pending. No live/shared database, workbook, production data or financial posting setting was accessed.
+- Purchase orders remain part of Mod 2: [draft PR #30](https://github.com/aaronpalmer1978-dev/aamaz-erp/pull/30) is separate from this pricing/event branch, and all six checks passed on its latest verified head. PO/receipt processing is important for replenishment but does not block the first price/stock/market release while the existing Sheet remains available.
+- Next: create a draft PR for P0b, then continue the market event/POS vertical slice. Keep market sale stock posting disabled until API/database enforcement and the unresolved independent-approver requirement are reconciled. Keep GST rounding, refund/tender reversal and variant identity/inheritance decisions visible.
 
 ## 7 November 2026 — P0a batch product cost and price preview
 

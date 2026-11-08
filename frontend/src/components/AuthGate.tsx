@@ -26,16 +26,19 @@ type Props = {
   children: (business: BusinessContext, logout: () => Promise<void>) => ReactNode
 }
 
+const demoMode = import.meta.env.VITE_DEMO_MODE === 'true'
+
 export default function AuthGate({ children }: Props) {
   const [session, setSession] = useState<Session | null>(null)
   const [business, setBusiness] = useState<BusinessContext | null>(null)
-  const [loading, setLoading] = useState(true)
+  const [loading, setLoading] = useState(!demoMode)
   const [submitting, setSubmitting] = useState(false)
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [error, setError] = useState('')
 
   useEffect(() => {
+    if (demoMode) return
     let active = true
     let requestId = 0
 
@@ -141,6 +144,15 @@ export default function AuthGate({ children }: Props) {
       listener.subscription.unsubscribe()
     }
   }, [])
+
+  if (demoMode) {
+    return <>{children({
+      id: '10000000-0000-0000-0000-000000000001',
+      name: 'AAMAZ Synthetic Demo',
+      role: 'owner',
+      email: 'demo@example.invalid',
+    }, async () => {})}</>
+  }
 
   async function login(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault()

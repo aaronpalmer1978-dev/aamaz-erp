@@ -6,13 +6,13 @@ from typing import Annotated, Literal
 from uuid import UUID
 
 import httpx
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from auth import get_current_business, get_current_user, get_settings
 from business_rates import business_rate_request
 from products import product_request
-from users import require_module_view
+from users import require_module_action, require_module_view
 
 router = APIRouter(prefix='/api/business/{business_id}', tags=['Product costing'])
 
@@ -131,6 +131,61 @@ class ProductCostingPreview(BaseModel):
                 raise ValueError('Target gross margin must be at least 0% and less than 100%')
             if self.pricing_method == 'markup' and not Decimal('0') <= self.pricing_percentage <= Decimal('100000'):
                 raise ValueError('Markup must be between 0% and 100000%')
+        return self
+
+
+class ProductPriceSave(BaseModel):
+    model_config = ConfigDict(extra='forbid')
+    effective_on: date
+    price_inclusive: Decimal
+    tax_class: TaxClass
+    pricing_method: PriceMethod
+    pricing_percentage: Decimal | None = None
+    unit_cost_estimate: Decimal | None = None
+    rate_snapshot: dict = Field(default_factory=dict)
+    reason: str = Field(min_length=3, max_length=500)
+    idempotency_key: str = Field(min_length=1, max_length=120)
+
+    @field_validator('price_inclusive', mode='before')
+    @classmethod
+    def require_price_text(cls, value):
+        return require_decimal_text(value, price=True)
+
+    @field_validator('unit_cost_estimate', 'pricing_percentage', mode='before')
+    @classmethod
+    def require_optional_decimal_text(cls, value):
+        return require_decimal_text(value, allow_none=True)
+
+    @field_validator('reason', 'idempotency_key', mode='before')
+    @classmethod
+    def clean_text(cls, value):
+        return value.strip() if isinstance(value, str) else value
+
+    @field_validator('price_inclusive')
+    @classmethod
+    def require_positive_price(cls, value: Decimal):
+        if value <= 0:
+            raise ValueError('Selling price must be greater than zero')
+        return value
+
+    @model_validator(mode='after')
+    def validate_price_snapshot(self):
+        if self.effective_on < date.today():
+            raise ValueError('Selling price cannot be backdated')
+        if self.pricing_method == 'manual' and self.pricing_percentage is not None:
+            raise ValueError('Manual pricing cannot have a margin or markup percentage')
+        if self.pricing_method != 'manual' and self.pricing_percentage is None:
+            raise ValueError('Suggested pricing must retain the selected margin or markup percentage')
+        if self.pricing_method == 'target_margin' and not Decimal('0') <= self.pricing_percentage < Decimal('100'):
+            raise ValueError('Target gross margin must be at least 0% and less than 100%')
+        if self.pricing_method == 'markup' and not Decimal('0') <= self.pricing_percentage <= Decimal('100000'):
+            raise ValueError('Markup must be between 0% and 100000%')
+        if self.pricing_percentage is not None and self.pricing_percentage.as_tuple().exponent < -4:
+            raise ValueError('Pricing percentage supports at most four decimal places')
+        if self.unit_cost_estimate is not None and self.unit_cost_estimate < 0:
+            raise ValueError('Estimated unit cost cannot be negative')
+        if len(str(self.rate_snapshot).encode('utf-8')) > 12000:
+            raise ValueError('Rate snapshot is too large')
         return self
 
 
@@ -349,6 +404,48 @@ async def calculate_for_request(
     return estimate
 
 
+def product_price_error(status_code: int, body: dict) -> HTTPException:
+    code = body.get('code', '') if isinstance(body, dict) else ''
+    status = {
+        '42501': 403,
+        'P0002': 404,
+        '23505': 409,
+        '23503': 409,
+        '23514': 422,
+        '22023': 422,
+        '22003': 422,
+    }.get(code, 503 if status_code >= 500 else 422)
+    return HTTPException(status_code=status, detail='Product price request rejected')
+
+
+async def product_price_rpc(name: str, token: str, payload: dict):
+    settings = get_settings()
+    headers = {
+        'apikey': settings.supabase_publishable_key,
+        'Authorization': f'Bearer {token}',
+        'Content-Type': 'application/json',
+    }
+    try:
+        async with httpx.AsyncClient(timeout=15) as client:
+            response = await client.post(
+                f'{settings.supabase_url.rstrip("/")}/rest/v1/rpc/{name}',
+                headers=headers,
+                json=payload,
+            )
+    except httpx.HTTPError as exc:
+        raise HTTPException(status_code=503, detail='Product pricing service unavailable') from exc
+    if response.status_code >= 400:
+        try:
+            body = response.json()
+        except ValueError:
+            body = {}
+        raise product_price_error(response.status_code, body)
+    try:
+        return response.json()
+    except ValueError as exc:
+        raise HTTPException(status_code=503, detail='Invalid product pricing service response') from exc
+
+
 @router.post('/products/{product_id}/pricing/preview')
 async def preview_product_costing(
     business_id: UUID,
@@ -359,3 +456,87 @@ async def preview_product_costing(
 ):
     await require_module_view(business_id, user, business, 'inventory_products')
     return {'estimate': await calculate_for_request(business_id, product_id, request, user)}
+
+
+@router.post('/products/{product_id}/pricing/save')
+async def save_product_price(
+    business_id: UUID,
+    product_id: UUID,
+    request: ProductPriceSave,
+    user: Annotated[dict, Depends(get_current_user)],
+    business: Annotated[dict, Depends(get_current_business)],
+):
+    await require_module_view(business_id, user, business, 'inventory_products')
+    await require_module_action(business_id, user, business, 'inventory_products', 'edit')
+    products = await product_request(
+        'GET', business_id, user['access_token'], product_id=product_id,
+        params={'is_active': 'eq.true', 'limit': '2'},
+    )
+    if len(products) != 1:
+        raise HTTPException(status_code=404, detail='Active product not found')
+    result = await product_price_rpc('aamaz_save_business_product_price', user['access_token'], {
+        'p_business_id': str(business_id),
+        'p_product_id': str(product_id),
+        'p_effective_on': request.effective_on.isoformat(),
+        'p_price_inclusive': format(request.price_inclusive, '.2f'),
+        'p_tax_class': request.tax_class,
+        'p_pricing_method': request.pricing_method,
+        'p_pricing_percentage': format(request.pricing_percentage, 'f') if request.pricing_percentage is not None else None,
+        'p_unit_cost_estimate': format(request.unit_cost_estimate, 'f') if request.unit_cost_estimate is not None else None,
+        'p_rate_snapshot': request.rate_snapshot,
+        'p_reason': request.reason,
+        'p_idempotency_key': request.idempotency_key,
+    })
+    if not isinstance(result, dict) or not isinstance(result.get('price'), dict):
+        raise HTTPException(status_code=503, detail='Invalid product price response')
+    return result
+
+
+@router.get('/products/{product_id}/pricing/current')
+async def get_current_product_price(
+    business_id: UUID,
+    product_id: UUID,
+    user: Annotated[dict, Depends(get_current_user)],
+    business: Annotated[dict, Depends(get_current_business)],
+    as_of: Annotated[date, Query()],
+):
+    await require_module_view(business_id, user, business, 'inventory_products')
+    products = await product_request(
+        'GET', business_id, user['access_token'], product_id=product_id,
+        params={'is_active': 'eq.true', 'limit': '2'},
+    )
+    if len(products) != 1:
+        raise HTTPException(status_code=404, detail='Active product not found')
+    price = await product_price_rpc('aamaz_get_effective_business_product_price', user['access_token'], {
+        'p_business_id': str(business_id),
+        'p_product_id': str(product_id),
+        'p_as_of': as_of.isoformat(),
+    })
+    if price is not None and not isinstance(price, dict):
+        raise HTTPException(status_code=503, detail='Invalid current product price response')
+    return {'price': price, 'as_of': as_of.isoformat()}
+
+
+@router.get('/products/{product_id}/pricing/history')
+async def get_product_price_history(
+    business_id: UUID,
+    product_id: UUID,
+    user: Annotated[dict, Depends(get_current_user)],
+    business: Annotated[dict, Depends(get_current_business)],
+    limit: Annotated[int, Query(ge=1, le=100)] = 20,
+):
+    await require_module_view(business_id, user, business, 'inventory_products')
+    products = await product_request(
+        'GET', business_id, user['access_token'], product_id=product_id,
+        params={'is_active': 'eq.true', 'limit': '2'},
+    )
+    if len(products) != 1:
+        raise HTTPException(status_code=404, detail='Active product not found')
+    result = await product_price_rpc('aamaz_list_business_product_price_history', user['access_token'], {
+        'p_business_id': str(business_id),
+        'p_product_id': str(product_id),
+        'p_limit': limit,
+    })
+    if not isinstance(result, dict) or not isinstance(result.get('prices'), list):
+        raise HTTPException(status_code=503, detail='Invalid product price history response')
+    return result
