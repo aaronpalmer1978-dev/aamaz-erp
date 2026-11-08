@@ -5,7 +5,7 @@ import JsBarcode from 'jsbarcode'
 import type { BusinessContext } from './AuthGate'
 import { supabase } from '../lib/supabase'
 import { isCode128Sku } from '../lib/stockBarcodes.js'
-import { paginateStockLabels, STOCK_BARCODE_TEMPLATES } from '../lib/stockBarcodeTemplates.js'
+import { isValidLabelDimensions, paginateStockLabels, STOCK_BARCODE_TEMPLATES } from '../lib/stockBarcodeTemplates.js'
 import type { StockBarcodeTemplate } from '../lib/stockBarcodeTemplates.js'
 import './StockBarcodeLabels.css'
 
@@ -125,8 +125,7 @@ export default function StockBarcodeLabels({ business }: { business: BusinessCon
     const value = Number(counts[product.id])
     return Number.isInteger(value) && value > 0 ? sum + value : sum
   }, 0)
-  const dimensionsValid = Number.isInteger(labelWidth) && labelWidth >= 20 && labelWidth <= 100
-    && Number.isInteger(labelHeight) && labelHeight >= 15 && labelHeight <= 70
+  const dimensionsValid = isValidLabelDimensions(labelWidth, labelHeight)
   const firstPositionValid = template.kind !== 'sheet'
     || (Number.isInteger(firstLabelPosition) && firstLabelPosition >= 1 && firstLabelPosition <= template.columns! * template.rows!)
   const labels = invalidQuantityProducts.length === 0 && totalLabels <= MAX_LABELS_PER_BATCH
@@ -240,7 +239,7 @@ export default function StockBarcodeLabels({ business }: { business: BusinessCon
               <label>Width (mm)<input type="number" min={20} max={100} step={1} value={customLabelWidth} aria-invalid={!dimensionsValid} onChange={event => setCustomLabelWidth(Number(event.target.value))} /></label>
               <label>Height (mm)<input type="number" min={15} max={70} step={1} value={customLabelHeight} aria-invalid={!dimensionsValid} onChange={event => setCustomLabelHeight(Number(event.target.value))} /></label>
             </div>
-            {!dimensionsValid && <p className="barcode-validation" role="alert">Choose whole-number dimensions from 20–100 mm wide and 15–70 mm high.</p>}
+            {!dimensionsValid && <p className="barcode-validation" role="alert">Choose dimensions from 20–100 mm wide and 15–70 mm high.</p>}
           </>}
           <p className="barcode-muted">Print preview lets you choose a printer and paper. Check alignment on plain paper before using label stock.</p>
           {invalidQuantityProducts.length > 0 && <p className="barcode-validation" role="alert">Enter a whole number from 1 to {MAX_LABELS_PER_SKU} for each selected product.</p>}

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { paginateStockLabels, STOCK_BARCODE_TEMPLATES } from '../src/lib/stockBarcodeTemplates.js'
+import { isValidLabelDimensions, paginateStockLabels, STOCK_BARCODE_TEMPLATES } from '../src/lib/stockBarcodeTemplates.js'
 
 test('Avery L7160 preset matches the A4 label dimensions and grid', () => {
   const template = STOCK_BARCODE_TEMPLATES.find(item => item.id === 'avery-l7160')
@@ -22,6 +22,13 @@ test('labels fill a sheet then continue on the next sheet', () => {
   assert.equal(pages[0][20], 'label-21')
   assert.equal(pages[1][0], 'label-22')
   assert.equal(pages[1].filter(Boolean).length, 1)
+})
+
+test('label dimensions accept fractional millimetres used by sheet templates', () => {
+  assert.equal(isValidLabelDimensions(63.5, 38.1), true)
+  assert.equal(isValidLabelDimensions(50, 30), true)
+  assert.equal(isValidLabelDimensions(19.9, 30), false)
+  assert.equal(isValidLabelDimensions(50, 70.1), false)
 })
 
 test('partly used sheets start at the chosen slot and preserve blanks', () => {

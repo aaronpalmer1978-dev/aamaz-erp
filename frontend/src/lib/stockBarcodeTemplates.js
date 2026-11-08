@@ -23,6 +23,11 @@ export const STOCK_BARCODE_TEMPLATES = [
   },
 ]
 
+export function isValidLabelDimensions(widthMm, heightMm) {
+  return Number.isFinite(widthMm) && widthMm >= 20 && widthMm <= 100
+    && Number.isFinite(heightMm) && heightMm >= 15 && heightMm <= 70
+}
+
 export function paginateStockLabels(labels, slotsPerSheet, firstPosition = 1) {
   if (!Array.isArray(labels)) throw new TypeError('Labels must be an array.')
   if (!Number.isInteger(slotsPerSheet) || slotsPerSheet < 1) {

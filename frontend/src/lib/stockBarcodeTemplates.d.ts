@@ -15,4 +15,5 @@ export type StockBarcodeTemplate = {
 }
 
 export const STOCK_BARCODE_TEMPLATES: StockBarcodeTemplate[]
+export function isValidLabelDimensions(widthMm: number, heightMm: number): boolean
 export function paginateStockLabels<T>(labels: T[], slotsPerSheet: number, firstPosition?: number): Array<Array<T | null>>
