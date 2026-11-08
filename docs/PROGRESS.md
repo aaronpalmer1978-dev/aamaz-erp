@@ -16,7 +16,7 @@ Updated 9 November 2026 (Australia/Perth).
 - Fixed the local synthetic demo barcode page: it now starts with synthetic stock-tracked sample products and does not request a login session in demo mode. Production continues to fetch through the authenticated, tenant-scoped API. The synthetic demo has no connection to Supabase and does not save price or inventory data.
 - Recorded destination-specific import routing in `ERP_MODULE_ARCHITECTURE.md` and `ERP_BACKLOG.md`: Social/Facebook data routes to a Mod 4 importer; phone POS exports route to Mod 2 Market Reconciliation. Format-specific mappings remain unimplemented until sanitized source headers/files are supplied. Recorded the requested colour preferences as a possible Mod 8 Administration & Workspace item; scope and per-user versus business-wide behavior remain undecided.
 - Validation for this increment: barcode Code 128 and layout suite `6 passed`; frontend TypeScript/Vite production build passed; lint has five existing warnings in unrelated files and no warnings in `StockBarcodeLabels.tsx`; `git diff --check` passed. No backend, migration, live workbook, shared database, or posting behavior changed.
-- Branch: `codex/market-event-pos`; implementation pending commit and push. PR #31 remains the existing draft for price history; this label/demo change will be added to that branch. Physical print alignment is not yet validated. Local demo URL remains `http://127.0.0.1:5174/`.
+- Branch: `codex/market-event-pos`; implementation commit `9c355d4` is pushed and included in the existing draft PR #31 for price history. Physical print alignment is not yet validated. Local demo URL remains `http://127.0.0.1:5174/`.
 
 ## 7 November 2026 — P0a batch product cost and price preview
 
