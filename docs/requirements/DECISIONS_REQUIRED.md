@@ -129,11 +129,11 @@ These decisions do not block isolated development. They must be approved before 
 
 ### D-18 — Delegated permission matrix | Core, Mod 1–7 | **High before inviting staff**
 
-- **Question:** Before any second user is invited, which groups or Owner-granted actions may perform stock adjustments, returns, price overrides, trusted-customer production release, production start/retry, invoice review/send, refunds and financial close?
+- **Question:** Before enabling staff for each remaining action, which role groups receive a default and which people need an explicit Owner grant for stock adjustments, returns, price overrides, trusted-customer production release, production start/retry, invoice review/send, refunds and financial close?
 - **Current ERP:** The source audit found many mutation handlers rely on workbook/project access rather than explicit role checks. New app enforces tenant and action controls for implemented flows, but not every module workflow exists.
 - **Agreed:** Initial AAMAZ use is Owner-only; user groups have defaults plus individually granted extra access; approved market/PO permissions above remain in force.
-- **Recommendation:** Keep all not-yet-approved actions Owner-only until an action-by-action matrix is approved; never infer access from a UI button or old sheet role. **Alternatives:** broader group defaults improve coverage but expand write/approval risk; maker-checker adds separation but slows work.
-- **Priority / continue safely:** High before multi-user use. Yes for the Owner-only first release; no invitations or expanded permissions until reviewed.
+- **Recommendation:** Preserve the confirmed role-group defaults and additive Owner-grant model; keep only the unresolved actions Owner-only until their defaults/grants are explicitly mapped. Never infer access from a UI button or old sheet role. **Alternatives:** broader defaults expand write/approval risk; explicit per-user grants are narrower; maker-checker adds separation but slows work.
+- **Priority / continue safely:** High before granting these actions. Yes for the Owner-only first release and already-confirmed Manager/Staff market entry and PO grants; do not broaden unresolved actions until reviewed.
 
 ## Future Enhancements
 
