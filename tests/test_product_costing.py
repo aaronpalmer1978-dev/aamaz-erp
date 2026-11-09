@@ -177,6 +177,59 @@ def test_preview_endpoint_is_view_only_business_scoped_and_does_not_persist(monk
     assert checks == [(BUSINESS, 'inventory_products')]
 
 
+def test_business_viability_preview_needs_no_product_row_and_creates_no_product(monkeypatch):
+    set_context('staff')
+    calls = []
+
+    async def require_view(business_id, user, business, module):
+        calls.append(('view', str(business_id), module))
+
+    async def unexpected_product_lookup(*args, **kwargs):
+        raise AssertionError('TPL viability must not require an existing SKU')
+
+    async def read_gst(business_id, token):
+        calls.append(('gst', str(business_id), token))
+        return True
+
+    async def read_rates(business_id, token, request, gst_registered):
+        calls.append(('rates', request.units_per_batch, gst_registered))
+        return RATE_ROWS
+
+    monkeypatch.setattr(product_costing, 'require_module_view', require_view)
+    monkeypatch.setattr(product_costing, 'product_request', unexpected_product_lookup)
+    monkeypatch.setattr(product_costing, 'read_gst_registration', read_gst)
+    monkeypatch.setattr(product_costing, 'read_effective_rates', read_rates)
+    with TestClient(main.app) as client:
+        response = client.request('POST', f'/api/business/{BUSINESS}/product-costing/preview', json=body())
+
+    assert response.status_code == 200
+    estimate = response.json()['estimate']
+    assert estimate['unit_cost'] == '4.103800'
+    assert estimate['price_inclusive'] == '9.03'
+    assert 'product' not in estimate
+    assert calls == [('view', BUSINESS, 'inventory_products'), ('gst', BUSINESS, 'test-token'), ('rates', 10, True)]
+
+
+def test_business_viability_preview_checks_view_permission_before_reading_rates(monkeypatch):
+    set_context('staff')
+    calls = []
+
+    async def deny(*args):
+        raise HTTPException(status_code=403, detail='Insufficient module permissions')
+
+    async def unexpected(*args, **kwargs):
+        calls.append(True)
+        raise AssertionError('Denied TPL preview must not read business rates')
+
+    monkeypatch.setattr(product_costing, 'require_module_view', deny)
+    monkeypatch.setattr(product_costing, 'read_gst_registration', unexpected)
+    monkeypatch.setattr(product_costing, 'read_effective_rates', unexpected)
+    with TestClient(main.app) as client:
+        response = client.request('POST', f'/api/business/{BUSINESS}/product-costing/preview', json=body())
+    assert response.status_code == 403
+    assert calls == []
+
+
 def test_preview_endpoint_denies_cross_business_before_product_or_rate_reads(monkeypatch):
     set_context('owner')
     called = []

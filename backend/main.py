@@ -27,6 +27,7 @@ from production_plans import router as production_plans_router
 from procurement_plans import router as procurement_plans_router
 from product_costing import router as product_costing_router
 from market_events import router as market_events_router
+from product_templates import router as product_templates_router
 
 app = FastAPI(title='AAMAZ ERP API', version='0.1.8.1')
 app.include_router(users_router)
@@ -48,6 +49,7 @@ app.include_router(production_plans_router)
 app.include_router(procurement_plans_router)
 app.include_router(product_costing_router)
 app.include_router(market_events_router)
+app.include_router(product_templates_router)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=['http://localhost:5173'],

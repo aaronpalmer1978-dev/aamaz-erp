@@ -404,6 +404,17 @@ async def calculate_for_request(
     return estimate
 
 
+async def calculate_business_costing(
+    business_id: UUID,
+    request: ProductCostingPreview,
+    user: dict,
+) -> dict:
+    """Calculate viability before a sellable product/SKU exists."""
+    gst_registered = await read_gst_registration(business_id, user['access_token'])
+    rates = await read_effective_rates(business_id, user['access_token'], request, gst_registered)
+    return calculate_product_costing(request, rates, gst_registered)
+
+
 def product_price_error(status_code: int, body: dict) -> HTTPException:
     code = body.get('code', '') if isinstance(body, dict) else ''
     status = {
@@ -456,6 +467,18 @@ async def preview_product_costing(
 ):
     await require_module_view(business_id, user, business, 'inventory_products')
     return {'estimate': await calculate_for_request(business_id, product_id, request, user)}
+
+
+@router.post('/product-costing/preview')
+async def preview_product_viability_costing(
+    business_id: UUID,
+    request: ProductCostingPreview,
+    user: Annotated[dict, Depends(get_current_user)],
+    business: Annotated[dict, Depends(get_current_business)],
+):
+    """Preview product viability using current business rates, without a SKU."""
+    await require_module_view(business_id, user, business, 'inventory_products')
+    return {'estimate': await calculate_business_costing(business_id, request, user)}
 
 
 @router.post('/products/{product_id}/pricing/save')

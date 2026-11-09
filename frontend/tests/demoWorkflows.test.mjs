@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { buildProductImportCandidates, parseCsv } from '../src/lib/csv.ts'
-import { calculateDemoCosting } from '../src/lib/demoCosting.ts'
-import { currentDemoPrice, listDemoPrices, listDemoProducts, listDemoRates, resetDemoStore, saveDemoPrice, saveDemoProduct, saveDemoRate, setDemoProductActive } from '../src/lib/demoStore.ts'
+import { calculateDemoCosting, calculateDemoViabilityCosting } from '../src/lib/demoCosting.ts'
+import { currentDemoPrice, listDemoPrices, listDemoProducts, listDemoProductTemplates, listDemoRates, resetDemoStore, saveDemoPrice, saveDemoProduct, saveDemoProductTemplate, saveDemoRate, setDemoProductActive, updateDemoProductTemplate } from '../src/lib/demoStore.ts'
 
 test('product CSV parser handles BOM, quoted commas, escaped quotes and CRLF', () => {
   const rows = parseCsv('\uFEFFSKU,Product Name,Category\r\nA-1,"Dragon, red","Figurines"\r\nA-2,"He said ""hello""",Other\r\n')
@@ -65,6 +65,47 @@ test('manual GST-free price keeps GST at zero and does not apply a suggestion', 
   assert.equal(estimate.price_ex_gst, '12.34')
   assert.equal(estimate.gst_amount, '0.00')
   assert.equal(estimate.price_inclusive, '12.34')
+})
+
+test('TPL viability estimate calculates before a product exists and persists in the synthetic store', () => {
+  const estimate = calculateDemoViabilityCosting({
+    estimate_date: '2026-11-09', units_per_batch: 4,
+    material_lines: [{ rate_key: 'material.pla', grams_per_batch: '100' }],
+    print_minutes_per_batch: '120', setup_labour_minutes_per_batch: '0', labour_minutes_per_unit: '0',
+    other_cost_lines: [{ description: 'Hardware', amount: '1.25', basis: 'per_batch' }],
+    tax_class: 'taxable', pricing_method: 'target_margin', pricing_percentage: '50',
+  })
+  assert.equal(Object.hasOwn(estimate, 'product'), false)
+  assert.equal(estimate.material_cost_batch, '3.500000')
+  assert.equal(estimate.electricity_cost_batch, '0.038000')
+  assert.equal(estimate.other_cost_batch, '1.250000')
+  assert.equal(estimate.unit_cost, '1.197000')
+
+  const snapshot = { ...estimate, selected_expected_rrp: estimate.price_inclusive }
+  const input = {
+    template_name: 'Synthetic spider', description: null, category: null,
+    viability_notes: 'Check whether the batch cost is viable.', expected_rrp: estimate.price_inclusive,
+    costing_snapshot: snapshot, idempotency_key: 'synthetic-tpl-save-1',
+  }
+  const created = saveDemoProductTemplate(input)
+  assert.equal(created.template.template_code, 'TPL-1')
+  assert.equal(created.template.lifecycle_status, 'draft')
+  assert.equal(created.replayed, false)
+  const replay = saveDemoProductTemplate(input)
+  assert.equal(replay.replayed, true)
+  assert.equal(replay.template.id, created.template.id)
+  assert.throws(() => saveDemoProductTemplate({ ...input, expected_rrp: '2.00' }), /different TPL estimate/i)
+  assert.equal(listDemoProductTemplates()[0].expected_rrp, estimate.price_inclusive)
+  const revised = updateDemoProductTemplate(created.template.id, {
+    ...input, expected_rrp: '8.00', reason: 'Changed batch yield',
+    costing_snapshot: { ...snapshot, units_per_batch: 5 },
+  })
+  assert.equal(revised.template_code, 'TPL-1')
+  assert.equal(revised.expected_rrp, '8.00')
+  assert.equal(revised.revision_history.length, 1)
+  assert.equal(revised.revision_history[0].before.expected_rrp, estimate.price_inclusive)
+  assert.equal(revised.revision_history[0].reason, 'Changed batch yield')
+  assert.equal(listDemoProducts().some(product => product.product_name === 'Synthetic spider'), false)
 })
 
 test('local synthetic product create, duplicate detection, archive and price history persist', () => {

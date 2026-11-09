@@ -31,6 +31,25 @@ export type DemoPrice = {
   rate_snapshot: Record<string, { id: string; rate_value: string; rate_unit: string; effective_on: string }>
 }
 
+export type DemoProductTemplate = {
+  id: string
+  business_id: string
+  template_number: number
+  template_code: string
+  template_name: string
+  description: string | null
+  category: string | null
+  viability_notes: string | null
+  lifecycle_status: 'draft' | 'archived'
+  expected_rrp: string
+  costing_snapshot: Record<string, unknown>
+  idempotency_key: string
+  last_change_reason: string
+  revision_history: Array<{ recorded_at: string; reason: string; before: Record<string, unknown>; after: Record<string, unknown> }>
+  created_at: string
+  updated_at: string
+}
+
 export type DemoMarketCloseout = {
   id: string
   event_id: string
@@ -63,6 +82,7 @@ type DemoState = {
   version: 1
   products: DemoProduct[]
   prices: DemoPrice[]
+  productTemplates: DemoProductTemplate[]
   rateVersions: DemoRateVersion[]
   closeouts: DemoMarketCloseout[]
   marketEvents: unknown[]
@@ -101,6 +121,7 @@ function seededState(): DemoState {
       product('30000000-0000-0000-0000-000000000004', 'STAND-BLK', 'Display stand · black', 'Accessories'),
     ],
     prices: [],
+    productTemplates: [],
     rateVersions: defaults.map(([rate_key, rate_value, rate_unit]) => ({
       id: `demo-initial-${rate_key}`, business_id: BUSINESS_ID, rate_key, rate_value, rate_unit,
       effective_on: localDate(), reason: 'Synthetic demonstration baseline', supersedes_rate_id: null,
@@ -121,10 +142,13 @@ function getState(): DemoState {
   if (!raw) return seededState()
   try {
     const parsed = JSON.parse(raw) as DemoState
-    if (parsed.version === 1 && Array.isArray(parsed.products) && Array.isArray(parsed.prices) && Array.isArray(parsed.closeouts)) {
+      if (parsed.version === 1 && Array.isArray(parsed.products) && Array.isArray(parsed.prices) && Array.isArray(parsed.closeouts)) {
       const seed = seededState()
       return {
         ...parsed,
+          productTemplates: Array.isArray(parsed.productTemplates)
+            ? parsed.productTemplates.map(template => ({ ...template, revision_history: template.revision_history ?? [] }))
+            : [],
         rateVersions: Array.isArray(parsed.rateVersions) ? parsed.rateVersions : seed.rateVersions,
         marketEvents: Array.isArray(parsed.marketEvents) ? parsed.marketEvents : [], marketStock: parsed.marketStock ?? {},
       }
@@ -147,6 +171,99 @@ export function listDemoProducts(options: { includeInactive?: boolean; query?: s
     .filter(product => options.includeInactive || product.is_active)
     .filter(product => !query || `${product.sku} ${product.legacy_sku ?? ''} ${product.product_name} ${product.category ?? ''}`.toLocaleLowerCase().includes(query))
     .sort((a, b) => a.sku.localeCompare(b.sku))
+}
+
+export function listDemoProductTemplates(options: { includeArchived?: boolean; query?: string } = {}): DemoProductTemplate[] {
+  const query = options.query?.trim().toLocaleLowerCase() ?? ''
+  return getState().productTemplates
+    .filter(template => options.includeArchived || template.lifecycle_status !== 'archived')
+    .filter(template => !query || `${template.template_code} ${template.template_name} ${template.category ?? ''}`.toLocaleLowerCase().includes(query))
+    .sort((a, b) => b.template_number - a.template_number)
+}
+
+export function saveDemoProductTemplate(input: {
+  template_name: string
+  description?: string | null
+  category?: string | null
+  viability_notes?: string | null
+  expected_rrp: string
+  costing_snapshot: Record<string, unknown>
+  idempotency_key: string
+}): { template: DemoProductTemplate; replayed: boolean } {
+  const state = getState()
+  const name = input.template_name.trim()
+  const idempotencyKey = input.idempotency_key.trim()
+  const expectedRrp = input.expected_rrp.trim()
+  const rrpDigits = expectedRrp.replace('.', '')
+  if (!name || !idempotencyKey || !/^(?:0|[1-9][0-9]{0,11})(?:\.[0-9]{1,2})?$/.test(expectedRrp) || BigInt(rrpDigits) <= 0n) {
+    throw new Error('Enter a working name, positive price and save key.')
+  }
+  const existing = state.productTemplates.find(template => template.idempotency_key === idempotencyKey)
+  const normalized = {
+    template_name: name,
+    description: input.description?.trim() || null,
+    category: input.category?.trim() || null,
+    viability_notes: input.viability_notes?.trim() || null,
+    expected_rrp: expectedRrp,
+    costing_snapshot: input.costing_snapshot,
+  }
+  if (existing) {
+    const prior = {
+      template_name: existing.template_name, description: existing.description, category: existing.category,
+      viability_notes: existing.viability_notes, expected_rrp: existing.expected_rrp,
+      costing_snapshot: existing.costing_snapshot,
+    }
+    if (JSON.stringify(prior) !== JSON.stringify(normalized)) throw new Error('This save key was already used for a different TPL estimate.')
+    return { template: existing, replayed: true }
+  }
+  const templateNumber = Math.max(0, ...state.productTemplates.map(template => template.template_number)) + 1
+  const stamp = now()
+  const template: DemoProductTemplate = {
+    id: crypto.randomUUID(), business_id: BUSINESS_ID, template_number: templateNumber,
+    template_code: `TPL-${templateNumber}`, ...normalized, lifecycle_status: 'draft',
+    idempotency_key: idempotencyKey, last_change_reason: 'Initial viability estimate',
+    revision_history: [],
+    created_at: stamp, updated_at: stamp,
+  }
+  state.productTemplates = [...state.productTemplates, template]
+  saveState(state)
+  return { template, replayed: false }
+}
+
+export function updateDemoProductTemplate(templateId: string, input: {
+  template_name: string
+  description?: string | null
+  category?: string | null
+  viability_notes?: string | null
+  expected_rrp: string
+  costing_snapshot: Record<string, unknown>
+  reason: string
+}): DemoProductTemplate {
+  const state = getState()
+  const existing = state.productTemplates.find(template => template.id === templateId)
+  const reason = input.reason.trim()
+  if (!existing || existing.lifecycle_status !== 'draft') throw new Error('Draft TPL estimate was not found.')
+  if (reason.length < 3 || !input.template_name.trim() || !/^(?:0|[1-9][0-9]{0,11})(?:\.[0-9]{1,2})?$/.test(input.expected_rrp) || BigInt(input.expected_rrp.replace('.', '')) <= 0n) {
+    throw new Error('Enter a working name, positive price and update reason.')
+  }
+  const stamp = now()
+  const before = {
+    template_name: existing.template_name, description: existing.description,
+    category: existing.category, viability_notes: existing.viability_notes,
+    expected_rrp: existing.expected_rrp, costing_snapshot: existing.costing_snapshot,
+  }
+  const after = {
+    template_name: input.template_name.trim(), description: input.description?.trim() || null,
+    category: input.category?.trim() || null, viability_notes: input.viability_notes?.trim() || null,
+    expected_rrp: input.expected_rrp.trim(), costing_snapshot: input.costing_snapshot,
+  }
+  const updated: DemoProductTemplate = {
+    ...existing, ...after, last_change_reason: reason, updated_at: stamp,
+    revision_history: [...existing.revision_history, { recorded_at: stamp, reason, before, after }],
+  }
+  state.productTemplates = state.productTemplates.map(template => template.id === templateId ? updated : template)
+  saveState(state)
+  return updated
 }
 
 export function saveDemoProduct(input: Partial<DemoProduct> & Pick<DemoProduct, 'sku' | 'product_name'>, productId?: string): DemoProduct {

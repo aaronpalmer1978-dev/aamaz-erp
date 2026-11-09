@@ -23,11 +23,11 @@ function today() {
   return new Date(now.getTime() - now.getTimezoneOffset() * 60_000).toISOString().slice(0, 10)
 }
 
-export function calculateDemoCosting(payload: Record<string, unknown>) {
+function calculate(payload: Record<string, unknown>, requireProduct: boolean) {
   const estimateDate = String(payload.estimate_date ?? today())
   const productId = String(payload.product_id ?? '')
   const product = listDemoProducts().find(row => row.id === productId)
-  if (!product) throw new Error('Select an active product before estimating its price.')
+  if (requireProduct && !product) throw new Error('Select an active product before estimating its price.')
   const units = Number(payload.units_per_batch)
   if (!Number.isSafeInteger(units) || units < 1) throw new Error('Finished units per batch must be a whole number above zero.')
 
@@ -117,7 +117,7 @@ export function calculateDemoCosting(payload: Record<string, unknown>) {
 
   return {
     estimate_date: estimateDate,
-    product: { id: product.id, sku: product.sku, product_name: product.product_name },
+    ...(product ? { product: { id: product.id, sku: product.sku, product_name: product.product_name } } : {}),
     units_per_batch: units,
     material_cost_batch: formatScaled(materialMicros, 6),
     electricity_cost_batch: formatScaled(electricityMicros, 6),
@@ -135,4 +135,12 @@ export function calculateDemoCosting(payload: Record<string, unknown>) {
     price_inclusive: formatScaled(inclusiveCents, 2),
     rate_snapshot: rateSnapshot,
   }
+}
+
+export function calculateDemoCosting(payload: Record<string, unknown>) {
+  return calculate(payload, true)
+}
+
+export function calculateDemoViabilityCosting(payload: Record<string, unknown>) {
+  return calculate(payload, false)
 }
