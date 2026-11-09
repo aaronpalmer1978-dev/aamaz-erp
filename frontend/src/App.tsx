@@ -22,6 +22,8 @@ import BusinessRates from './components/BusinessRates'
 import ProductionPlanDrafts from './components/ProductionPlanDrafts'
 import ProcurementPlanDrafts from './components/ProcurementPlanDrafts'
 import ProductCosting from './components/ProductCosting'
+import MarketPOS from './components/MarketPOS'
+import MarketReconciliation from './components/MarketReconciliation'
 import './App.css'
 
 const sections = [
@@ -156,6 +158,10 @@ function Dashboard({ business, logout }: DashboardProps) {
             <ProductCosting key={business.id} business={business} />
           ) : page === 'Customer Orders' ? (
             <SalesOrders key={business.id} business={business} />
+          ) : page === 'Market POS' ? (
+            <MarketPOS key={business.id} business={business} />
+          ) : page === 'Market Reconciliation' ? (
+            <MarketReconciliation key={business.id} business={business} />
           ) : page === 'Suppliers' ? (
             <SupplierDirectory key={business.id} business={business} />
           ) : page === 'Supplier Product Catalog' ? (

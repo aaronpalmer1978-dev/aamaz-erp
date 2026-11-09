@@ -1,6 +1,8 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { Calculator, CheckCircle2, Plus, Save, Trash2 } from 'lucide-react'
 import { supabase } from '../lib/supabase'
+import { calculateDemoCosting } from '../lib/demoCosting'
+import { currentDemoPrice, listDemoPrices, listDemoProducts, saveDemoPrice, type DemoPrice } from '../lib/demoStore'
 import type { BusinessContext } from './AuthGate'
 import './ProductCosting.css'
 
@@ -64,18 +66,6 @@ type FormState = {
 const API_BASE = 'http://127.0.0.1:8000'
 const DEMO_MODE = import.meta.env.VITE_DEMO_MODE === 'true'
 const DEMO_PRODUCT_ID = '30000000-0000-0000-0000-000000000001'
-const DEMO_PRODUCTS: Product[] = [
-  { id: DEMO_PRODUCT_ID, sku: 'DRAGON-RED', product_name: 'Dragon figurine · red' },
-  { id: '30000000-0000-0000-0000-000000000002', sku: 'DRAGON-BLUE', product_name: 'Dragon figurine · blue' },
-  { id: '30000000-0000-0000-0000-000000000003', sku: 'PLANTER-MINI', product_name: 'Mini succulent planter' },
-]
-let demoSavedPrice: SavedPrice | null = {
-  id: '40000000-0000-0000-0000-000000000001', product_id: DEMO_PRODUCT_ID,
-  effective_on: localToday(), price_inclusive: '6.60', tax_class: 'taxable',
-  gst_registered: true, gst_rate: '0.100000', pricing_method: 'target_margin',
-  pricing_percentage: '50.0000', unit_cost_estimate: '2.600000',
-  reason: 'Synthetic example price', supersedes_price_id: null,
-}
 const MATERIALS: { key: RateKey; label: string }[] = [
   { key: 'material.pla', label: 'PLA' },
   { key: 'material.petg', label: 'PETG' },
@@ -121,68 +111,39 @@ function demoRequest<T>(path: string, body?: unknown): T {
   if (path.includes('/products?')) {
     const query = new URLSearchParams(path.split('?')[1] ?? '')
     const term = (query.get('q') ?? '').toLocaleLowerCase()
-    return { products: DEMO_PRODUCTS.filter(product => `${product.sku} ${product.product_name}`.toLocaleLowerCase().includes(term)) } as T
+    return { products: listDemoProducts().filter(product => `${product.sku} ${product.product_name}`.toLocaleLowerCase().includes(term)) } as T
   }
   if (path.includes('/pricing/history?')) {
     const productId = path.split('/products/')[1]?.split('/')[0]
-    return { prices: demoSavedPrice?.product_id === productId ? [demoSavedPrice] : [] } as T
+    return { prices: listDemoPrices(productId) } as T
   }
   if (path.includes('/pricing/current?')) {
     const productId = path.split('/products/')[1]?.split('/')[0]
     const asOf = new URLSearchParams(path.split('?')[1] ?? '').get('as_of') ?? localToday()
-    const price = demoSavedPrice?.product_id === productId && demoSavedPrice.effective_on <= asOf ? demoSavedPrice : null
+    const price = currentDemoPrice(productId, asOf)
     return { price } as T
   }
   if (path.endsWith('/pricing/preview') && body && typeof body === 'object') {
     const payload = body as Record<string, unknown>
-    const productId = path.split('/products/')[1]?.split('/')[0]
-    const product = DEMO_PRODUCTS.find(item => item.id === productId) ?? DEMO_PRODUCTS[0]
-    const method = payload.pricing_method as PriceMethod
-    const taxClass = payload.tax_class as TaxClass
-    const units = Math.max(1, Number(payload.units_per_batch) || 1)
-    const unitCost = 2.6
-    const percentage = Number(payload.pricing_percentage) || 0
-    const priceExGst = method === 'manual'
-      ? Number(payload.manual_price_inclusive) / (taxClass === 'taxable' ? 1.1 : 1)
-      : method === 'target_margin'
-        ? unitCost / Math.max(0.000001, 1 - percentage / 100)
-        : unitCost * (1 + percentage / 100)
-    const roundedEx = (Math.round(priceExGst * 100) / 100).toFixed(2)
-    const gstRate = taxClass === 'taxable' ? 0.1 : 0
-    const gstAmount = (Math.round(Number(roundedEx) * gstRate * 100) / 100).toFixed(2)
-    const inclusive = method === 'manual'
-      ? String(payload.manual_price_inclusive)
-      : (Number(roundedEx) + Number(gstAmount)).toFixed(2)
-    return { estimate: {
-      estimate_date: String(payload.estimate_date ?? localToday()), product, units_per_batch: units,
-      material_cost_batch: (units * 0.8).toFixed(6), electricity_cost_batch: (units * 0.05).toFixed(6),
-      labour_cost_batch: (units * 1.2).toFixed(6), other_cost_batch: (units * 0.55).toFixed(6),
-      batch_cost: (units * unitCost).toFixed(6), unit_cost: unitCost.toFixed(6),
-      pricing_method: method, pricing_percentage: method === 'manual' ? null : String(payload.pricing_percentage),
-      tax_class: taxClass, gst_registered: true, gst_rate: gstRate.toFixed(6),
-      price_ex_gst: roundedEx, gst_amount: gstAmount, price_inclusive: inclusive,
-      rate_snapshot: {
-        'material.pla': { id: 'demo-pla', rate_value: '35.000000', rate_unit: 'AUD/kg', effective_on: localToday() },
-        'electricity.tariff': { id: 'demo-power', rate_value: '0.190000', rate_unit: 'AUD/kWh', effective_on: localToday() },
-        'labour.hourly': { id: 'demo-labour', rate_value: '30.000000', rate_unit: 'AUD/hour', effective_on: localToday() },
-        ...(taxClass === 'taxable' ? { 'gst.taxable': { id: 'demo-gst', rate_value: '0.100000', rate_unit: 'fraction', effective_on: localToday() } } : {}),
-      },
-    } } as T
+    return { estimate: calculateDemoCosting({ ...payload, product_id: path.split('/products/')[1]?.split('/')[0] }) } as T
   }
   if (path.endsWith('/pricing/save') && body && typeof body === 'object') {
     const payload = body as Record<string, unknown>
     const productId = path.split('/products/')[1]?.split('/')[0]
-    const taxClass = payload.tax_class as TaxClass
-    const method = payload.pricing_method as PriceMethod
-    demoSavedPrice = {
-      id: crypto.randomUUID(), product_id: productId, effective_on: String(payload.effective_on),
-      price_inclusive: String(payload.price_inclusive), tax_class: taxClass, gst_registered: true,
-      gst_rate: taxClass === 'taxable' ? '0.100000' : '0.000000', pricing_method: method,
-      pricing_percentage: method === 'manual' ? null : String(payload.pricing_percentage),
-      unit_cost_estimate: String(payload.unit_cost_estimate), reason: String(payload.reason),
-      supersedes_price_id: null,
-    }
-    return { price: demoSavedPrice, replayed: false } as T
+    const price = saveDemoPrice({
+      product_id: productId,
+      effective_on: String(payload.effective_on),
+      price_inclusive: String(payload.price_inclusive),
+      tax_class: payload.tax_class as DemoPrice['tax_class'],
+      gst_registered: true,
+      gst_rate: String((payload.rate_snapshot as Record<string, { rate_value?: string }>)?.['gst.taxable']?.rate_value ?? '0.000000'),
+      pricing_method: payload.pricing_method as DemoPrice['pricing_method'],
+      pricing_percentage: payload.pricing_percentage == null ? null : String(payload.pricing_percentage),
+      unit_cost_estimate: String(payload.unit_cost_estimate),
+      reason: String(payload.reason),
+      rate_snapshot: payload.rate_snapshot as DemoPrice['rate_snapshot'],
+    })
+    return { price, replayed: false } as T
   }
   throw new Error('This page needs the local API and is not part of the synthetic preview yet.')
 }
@@ -193,8 +154,8 @@ function amount(value: string) {
 
 export default function ProductCosting({ business }: { business: BusinessContext }) {
   const [form, setForm] = useState<FormState>(initialForm)
-  const [products, setProducts] = useState<Product[]>(DEMO_MODE ? DEMO_PRODUCTS : [])
-  const [selectedProduct, setSelectedProduct] = useState<Product | null>(DEMO_MODE ? DEMO_PRODUCTS[0] : null)
+  const [products, setProducts] = useState<Product[]>(DEMO_MODE ? listDemoProducts() : [])
+  const [selectedProduct, setSelectedProduct] = useState<Product | null>(DEMO_MODE ? listDemoProducts()[0] ?? null : null)
   const [productQuery, setProductQuery] = useState('')
   const [loadingProducts, setLoadingProducts] = useState(true)
   const [busy, setBusy] = useState(false)
@@ -349,7 +310,7 @@ export default function ProductCosting({ business }: { business: BusinessContext
 
       <div className="costing-notice" role="note">
         {DEMO_MODE
-          ? 'Synthetic preview only. Sample products, rates and prices are held in this browser session; nothing is connected to or saved in your business.'
+          ? 'Synthetic preview only. Demo products and price history are saved in this browser only; nothing is connected to your business.'
           : 'This calculator applies to the selected current SKU row. It does not assume parent/variant inheritance or change stock, create a sale or post accounting. You can save the chosen GST-inclusive price for this SKU; later corrections retain the previous version. It uses the cost and GST rates effective on the estimate date. Create the product first in Products & SKUs.'}
       </div>
       {error && <p className="costing-message costing-error" role="alert">{error}</p>}

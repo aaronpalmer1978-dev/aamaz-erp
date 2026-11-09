@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import { Clock3, RefreshCw, Save, ShieldAlert } from 'lucide-react'
 import { supabase } from '../lib/supabase'
+import { listDemoRates, saveDemoRate } from '../lib/demoStore'
 import type { BusinessContext } from './AuthGate'
 import './BusinessRates.css'
 
@@ -41,6 +42,7 @@ const RATE_DEFINITIONS: RateDefinition[] = [
 ]
 
 const API_BASE = 'http://127.0.0.1:8000'
+const DEMO_MODE = import.meta.env.VITE_DEMO_MODE === 'true'
 const PAGE_SIZE = 500
 const DECIMAL_INPUT = /^(?:0|[1-9][0-9]{0,11})(?:\.[0-9]{1,6})?$/
 const GST_PERCENT_INPUT = /^(?:0|[1-9][0-9]{0,2})(?:\.[0-9]{1,4})?$/
@@ -106,6 +108,7 @@ async function readRatePage(businessId: string, token: string, offset: number) {
 }
 
 async function readAllRates(businessId: string) {
+  if (DEMO_MODE) return listDemoRates()
   const token = await accessToken()
   const result: RateVersion[] = []
   for (let offset = 0; ; offset += PAGE_SIZE) {
@@ -200,22 +203,27 @@ export default function BusinessRates({ business }: { business: BusinessContext 
     setError('')
     setSuccess('')
     try {
-      const token = await accessToken()
-      const response = await fetch(`${API_BASE}/api/business/${encodeURIComponent(business.id)}/rates`, {
-        method: 'POST',
-        headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
-        body: JSON.stringify({
+      const payload = {
           rate_key: rateKey,
           rate_value: apiValue(rateKey, rateInput),
           effective_on: effectiveOn,
           reason: reason.trim(),
           idempotency_key: requestKey,
           supersedes_rate_id: correctionId,
-        }),
-      })
-      if (!response.ok) {
-        const body = await response.json().catch(() => null) as { detail?: string } | null
-        throw new Error(body?.detail || `Unable to save rate (HTTP ${response.status}).`)
+      }
+      if (DEMO_MODE) {
+        saveDemoRate(payload)
+      } else {
+        const token = await accessToken()
+        const response = await fetch(`${API_BASE}/api/business/${encodeURIComponent(business.id)}/rates`, {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        })
+        if (!response.ok) {
+          const body = await response.json().catch(() => null) as { detail?: string } | null
+          throw new Error(body?.detail || `Unable to save rate (HTTP ${response.status}).`)
+        }
       }
       setIdempotencyKey(null)
       setRateInput('')
@@ -256,6 +264,7 @@ export default function BusinessRates({ business }: { business: BusinessContext 
       <div className="rates-notice" role="note">
         These values are versioned configuration only. GST classifications remain separate: taxable, GST-free, input-taxed and out-of-scope. The rate applies only to taxable supplies. No tax, invoice, inventory valuation, COGS or ledger posting uses these values yet.
       </div>
+      {DEMO_MODE && <div className="rates-notice" role="status">Synthetic demo values only. Rate changes and history are saved in this browser, not in a business database.</div>}
       {error && <p className="rates-message rates-error" role="alert">{error}</p>}
       {success && <p className="rates-message rates-success" role="status">{success}</p>}
 

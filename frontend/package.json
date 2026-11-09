@@ -9,6 +9,7 @@
     "build": "tsc -b && vite build",
     "lint": "oxlint",
     "test:barcode": "node --test tests/stockBarcodes.test.mjs tests/stockBarcodeTemplates.test.mjs",
+    "test:demo": "node --experimental-strip-types --test tests/demoWorkflows.test.mjs",
     "preview": "vite preview"
   },
   "dependencies": {

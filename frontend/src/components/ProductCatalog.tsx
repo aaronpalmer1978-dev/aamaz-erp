@@ -1,7 +1,9 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Archive, ClipboardList, Edit3, PackagePlus, RotateCcw, X } from 'lucide-react'
 import type { BusinessContext } from './AuthGate'
 import { supabase } from '../lib/supabase'
+import { listDemoProducts, saveDemoProduct, setDemoProductActive } from '../lib/demoStore'
+import { buildProductImportCandidates, parseCsv, type ProductImportColumnMap, type ProductImportCandidate } from '../lib/csv'
 import './ProductCatalog.css'
 
 type Product = {
@@ -41,13 +43,16 @@ type FormValues = {
   base_unit: string
   track_stock: boolean
 }
+type ProductImport = { headers: string[]; rows: string[][] }
 
 const BASE = 'http://127.0.0.1:8000'
+const DEMO_MODE = import.meta.env.VITE_DEMO_MODE === 'true'
 const emptyForm = (): FormValues => ({
   sku: '', legacy_sku: '', product_name: '', description: '', category: '', sub_category: '', base_unit: '', track_stock: false,
 })
 
 async function api<T>(path: string, method = 'GET', body?: unknown): Promise<T> {
+  if (DEMO_MODE) return demoApi<T>(path, method, body)
   const { data, error } = await supabase.auth.getSession()
   if (error || !data.session) throw new Error('Your session has expired. Please sign in again.')
   const response = await fetch(BASE + path, {
@@ -63,6 +68,32 @@ async function api<T>(path: string, method = 'GET', body?: unknown): Promise<T> 
   return result as T
 }
 
+function demoApi<T>(path: string, method: string, body?: unknown): T {
+  if (path.includes('/products?') || path.endsWith('/products')) {
+    const [, queryString = ''] = path.split('?')
+    if (method === 'GET') {
+      const params = new URLSearchParams(queryString)
+      return { products: listDemoProducts({ includeInactive: params.get('include_inactive') === 'true', query: params.get('q') ?? '' }), limit: 100 } as T
+    }
+    if (method === 'POST' && body && typeof body === 'object') return { product: saveDemoProduct(body as FormValues) } as T
+  }
+  if (path.includes('/products/')) {
+    const suffix = path.split('/products/')[1] ?? ''
+    const [productId, action] = suffix.split('/')
+    if (action === 'audit' && method === 'GET') return { events: [], limit: 100 } as T
+    if (method === 'PATCH' && body && typeof body === 'object') {
+      const changes = body as Partial<FormValues> & { is_active?: boolean }
+      if (typeof changes.is_active === 'boolean' && Object.keys(changes).length === 1) {
+        return { product: setDemoProductActive(productId, changes.is_active) } as T
+      }
+      const existing = listDemoProducts({ includeInactive: true }).find(product => product.id === productId)
+      if (!existing) throw new Error('Product was not found in the local synthetic demo.')
+      return { product: saveDemoProduct({ ...existing, ...changes }, productId) } as T
+    }
+  }
+  throw new Error('This action is not available in the local synthetic demo.')
+}
+
 export default function ProductCatalog({ business }: { business: BusinessContext }) {
   const [products, setProducts] = useState<Product[]>([])
   const [query, setQuery] = useState('')
@@ -76,10 +107,21 @@ export default function ProductCatalog({ business }: { business: BusinessContext
   const [auditProduct, setAuditProduct] = useState<Product | null>(null)
   const [events, setEvents] = useState<ProductEvent[]>([])
   const [auditError, setAuditError] = useState('')
+  const [productImport, setProductImport] = useState<ProductImport | null>(null)
+  const [importColumns, setImportColumns] = useState<ProductImportColumnMap>({ sku: -1, product_name: -1, legacy_sku: -1, category: -1 })
+  const [knownSkus, setKnownSkus] = useState<string[]>([])
+  const [importError, setImportError] = useState('')
+  const [importNotice, setImportNotice] = useState('')
+  const [importBusy, setImportBusy] = useState(false)
 
   const root = '/api/business/' + business.id
   const canManage = business.role === 'owner'
   const canViewAudit = business.role === 'owner' || business.role === 'admin'
+
+  const importCandidates = useMemo<ProductImportCandidate[]>(() => {
+    if (!productImport) return []
+    return buildProductImportCandidates(productImport.rows, importColumns, knownSkus.length ? knownSkus : products.map(product => product.sku))
+  }, [importColumns, knownSkus, productImport, products])
 
   const reload = useCallback(async () => {
     try {
@@ -206,16 +248,85 @@ export default function ProductCatalog({ business }: { business: BusinessContext
     }
   }
 
+  async function readProductCsv(event: React.ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0]
+    event.target.value = ''
+    setImportError('')
+    setImportNotice('')
+    setProductImport(null)
+    if (!file) return
+    try {
+      if (!file.name.toLocaleLowerCase().endsWith('.csv')) throw new Error('Export the product tab as a CSV file, then select it here.')
+      const rows = parseCsv(await file.text())
+      if (rows.length < 2) throw new Error('The CSV needs a header row and at least one product row.')
+      const headers = rows[0].map((header, index) => header.trim() || `Column ${index + 1}`)
+      if (headers.length > 100) throw new Error('The CSV has too many columns to review safely.')
+      const findColumn = (aliases: string[]) => headers.findIndex(header => aliases.includes(header.trim().toLocaleLowerCase().replace(/[_-]+/g, ' ')))
+      const mapped: ProductImportColumnMap = {
+        sku: findColumn(['sku', 'product sku']),
+        product_name: findColumn(['product name', 'product', 'name']),
+        legacy_sku: findColumn(['legacy sku', 'old sku']),
+        category: findColumn(['category', 'product category']),
+      }
+      if (mapped.sku < 0 || mapped.product_name < 0) throw new Error('Map a SKU column and a Product Name column in the file header before importing.')
+      const known: string[] = []
+      for (let offset = 0; ; offset += 500) {
+        const page = await api<ProductsResponse>(`${root}/products?include_inactive=true&limit=500&offset=${offset}`)
+        known.push(...page.products.map(product => product.sku))
+        if (page.products.length < 500) break
+      }
+      setKnownSkus(known)
+      setImportColumns(mapped)
+      setProductImport({ headers, rows: rows.slice(1).filter(row => row.some(value => value.trim() !== '')) })
+    } catch (caught) {
+      setImportError(caught instanceof Error ? caught.message : 'Unable to read the product CSV.')
+    }
+  }
+
+  async function importProducts() {
+    if (!canManage || importBusy) return
+    const ready = importCandidates.filter(candidate => candidate.state === 'ready')
+    if (!ready.length) { setImportError('There are no new, valid product rows to import.'); return }
+    setImportBusy(true)
+    setImportError('')
+    setImportNotice('')
+    let created = 0
+    const createdSkus: string[] = []
+    const failures: string[] = []
+    try {
+      for (const candidate of ready) {
+        try {
+          await api(root + '/products', 'POST', candidate.payload)
+          created += 1
+          createdSkus.push(candidate.payload.sku)
+        } catch (caught) {
+          failures.push(`Row ${candidate.rowNumber}: ${caught instanceof Error ? caught.message : 'Create failed'}`)
+        }
+      }
+      if (created) {
+        setKnownSkus(current => [...new Set([...current, ...createdSkus])])
+        setLoading(true)
+        await reload()
+      }
+      setImportNotice(`${created} product${created === 1 ? '' : 's'} created. Stock tracking remains off until you configure each product.`)
+      if (failures.length) setImportError(failures.slice(0, 8).join(' · '))
+    } finally {
+      setImportBusy(false)
+    }
+  }
+
   return (
     <section className="pc-root" aria-labelledby="pc-title">
       <header className="pc-heading">
         <div>
           <p className="pc-eyebrow">INVENTORY &amp; PRODUCTS</p>
           <h2 id="pc-title">Product master</h2>
-          <p className="pc-muted">Business-scoped product details and explicit stock classification. Prices, GST and live imports are not part of this screen.</p>
+          <p className="pc-muted">Create and maintain current-SKU product details, then set batch costs and selling price in Product Costing.</p>
         </div>
-        <span className="pc-chip"><PackagePlus size={16} /> No tax or price fields</span>
+        <span className="pc-chip"><PackagePlus size={16} /> Product master</span>
       </header>
+
+      {DEMO_MODE && <div className="pc-message" role="note">Synthetic demo only. Product changes are saved in this browser and do not connect to or change business data.</div>}
 
       {error && <div className="pc-message pc-error" role="alert">{error}</div>}
       {notice && <div className="pc-message pc-success" role="status">{notice}</div>}
@@ -241,6 +352,30 @@ export default function ProductCatalog({ business }: { business: BusinessContext
           </form>
         </section>
       )}
+
+      {canManage && <section className="pc-panel pc-import-panel" aria-labelledby="pc-import-title">
+        <div><h3 id="pc-import-title">Import existing products from CSV</h3>
+          <p className="pc-muted">Export the product list from your ERP sheet as CSV. Review the mapped rows before creating them. Duplicate SKUs are flagged for manual review and never merged.</p>
+          <p className="pc-import-note">This imports SKU, product name, legacy SKU and category only. Imported products start with stock tracking off; no stock, price, GST, sales or financial history is imported.</p>
+        </div>
+        <label className="pc-csv-picker">Choose product CSV<input type="file" accept=".csv,text/csv" onChange={event => void readProductCsv(event)} disabled={importBusy} /></label>
+        {importError && <div className="pc-message pc-error" role="alert">{importError}</div>}
+        {importNotice && <div className="pc-message pc-success" role="status">{importNotice}</div>}
+        {productImport && <>
+          <div className="pc-import-maps">
+            {(['sku', 'product_name', 'legacy_sku', 'category'] as const).map(key => <label key={key}>{key === 'product_name' ? 'Product Name' : key.replace('_', ' ').replace(/^./, value => value.toUpperCase())}
+              <select value={importColumns[key]} onChange={event => setImportColumns(current => ({ ...current, [key]: Number(event.target.value) }))} disabled={importBusy}>
+                <option value={-1}>Do not import</option>{productImport.headers.map((header, index) => <option key={`${index}-${header}`} value={index}>{header}</option>)}
+              </select>
+            </label>)}
+          </div>
+          <div className="pc-table-wrap"><table className="pc-table"><thead><tr><th>CSV row</th><th>SKU</th><th>Product</th><th>Category</th><th>Review</th></tr></thead>
+            <tbody>{importCandidates.slice(0, 12).map(candidate => <tr key={candidate.rowNumber}><td>{candidate.rowNumber}</td><td>{candidate.payload.sku || '—'}</td><td>{candidate.payload.product_name || '—'}</td><td>{candidate.payload.category || '—'}</td><td>{candidate.reason}</td></tr>)}</tbody>
+          </table></div>
+          <p className="pc-muted">{importCandidates.filter(row => row.state === 'ready').length} ready · {importCandidates.filter(row => row.state === 'duplicate').length} duplicate · {importCandidates.filter(row => row.state === 'invalid').length} invalid · showing up to 12 rows</p>
+          <div className="pc-actions"><button className="pc-button pc-primary" type="button" onClick={() => void importProducts()} disabled={importBusy || !importCandidates.some(row => row.state === 'ready')}>{importBusy ? 'Creating…' : 'Create valid products'}</button><button className="pc-button pc-secondary" type="button" onClick={() => { setProductImport(null); setImportError(''); setImportNotice('') }} disabled={importBusy}>Clear preview</button></div>
+        </>}
+      </section>}
 
       <section className="pc-panel" aria-label="Product list">
         <div className="pc-toolbar">
