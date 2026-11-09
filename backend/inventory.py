@@ -36,6 +36,18 @@ class InventoryAdjustment(BaseModel):
         return value
 
 
+class PhysicalItemLink(BaseModel):
+    model_config = ConfigDict(extra='forbid')
+    inventory_item_id: UUID
+    reason: str = Field(min_length=3, max_length=500)
+    idempotency_key: str = Field(min_length=1, max_length=120)
+
+    @field_validator('reason', 'idempotency_key', mode='before')
+    @classmethod
+    def trim_link_text(cls, value):
+        return value.strip() if isinstance(value, str) else value
+
+
 async def post_adjustment(business_id: UUID, token: str, request: InventoryAdjustment) -> dict:
     settings = get_settings()
     headers = {
@@ -207,6 +219,48 @@ async def stocktake_rpc(name: str, token: str, payload: dict) -> dict:
     return result
 
 
+async def link_physical_item(
+    business_id: UUID, product_id: UUID, token: str, request: PhysicalItemLink,
+) -> dict:
+    settings = get_settings()
+    headers = {
+        'apikey': settings.supabase_publishable_key,
+        'Authorization': f'Bearer {token}',
+        'Content-Type': 'application/json',
+    }
+    payload = {
+        'p_business_id': str(business_id),
+        'p_product_id': str(product_id),
+        'p_inventory_item_id': str(request.inventory_item_id),
+        'p_reason': request.reason,
+        'p_idempotency_key': request.idempotency_key,
+    }
+    try:
+        async with httpx.AsyncClient(timeout=15) as client:
+            response = await client.post(
+                f'{settings.supabase_url.rstrip("/")}/rest/v1/rpc/aamaz_link_business_product_inventory_item',
+                headers=headers,
+                json=payload,
+            )
+    except httpx.HTTPError as exc:
+        raise HTTPException(status_code=503, detail='Inventory item service unavailable') from exc
+    if response.status_code >= 400:
+        try:
+            body = response.json()
+            code = body.get('code', '') if isinstance(body, dict) else ''
+        except ValueError:
+            code = ''
+        status = {'42501': 403, 'P0002': 404, '23514': 422, '22023': 422, '23505': 409}.get(code, 503)
+        raise HTTPException(status_code=status, detail='Physical item link rejected')
+    try:
+        result = response.json()
+    except ValueError as exc:
+        raise HTTPException(status_code=503, detail='Invalid inventory item service response') from exc
+    if not isinstance(result, dict) or result.get('product_id') != str(product_id):
+        raise HTTPException(status_code=503, detail='Invalid inventory item service response')
+    return result
+
+
 def require_stocktake_role(business_id: UUID, business: dict, *, admin_only: bool = False) -> dict:
     roles = {'admin'} if admin_only else {'owner', 'admin'}
     return require_business_role(str(business_id), roles, business)
@@ -236,22 +290,71 @@ async def list_stock_control(
 ):
     await require_module_view(business_id, user, business, 'inventory_products')
     balances = await query_rows('business_stock_control', user['access_token'], {
-        'select': 'product_id,quantity_on_hand,stock_unit,updated_at',
+        'select': 'product_id,inventory_item_id,quantity_on_hand,stock_unit,updated_at,stock_revision',
         'business_id': f'eq.{business_id}',
-        'order': 'product_id.asc',
+        'order': 'inventory_item_id.asc',
         'limit': '1000',
     })
     products = await query_rows('business_products', user['access_token'], {
-        'select': 'id,sku,product_name,base_unit,track_stock,is_active',
+        'select': 'id,sku,product_name,base_unit,track_stock,inventory_item_id,is_active',
         'business_id': f'eq.{business_id}',
         'limit': '1000',
     })
     by_id = {product['id']: product for product in products}
+    by_item: dict[str, list[dict]] = {}
+    for product in products:
+        item_id = product.get('inventory_item_id')
+        if item_id:
+            by_item.setdefault(item_id, []).append(product)
     stock = [
-        {'product': by_id.get(row['product_id']), **row}
+        {'product': by_id.get(row['product_id']), 'products': by_item.get(row['inventory_item_id'], []), **row}
         for row in balances
     ]
     return {'stock': stock, 'limit': 1000}
+
+
+@router.get('/items')
+async def list_physical_inventory_items(
+    business_id: UUID,
+    user: Annotated[dict, Depends(get_current_user)],
+    business: Annotated[dict, Depends(get_current_business)],
+):
+    await require_module_view(business_id, user, business, 'inventory_products')
+    token = user['access_token']
+    items = await query_rows('business_inventory_items', token, {
+        'select': 'id,business_id,item_class,base_unit,is_active,created_by,created_at,updated_at',
+        'business_id': f'eq.{business_id}',
+        'is_active': 'eq.true',
+        'order': 'created_at.asc,id.asc',
+        'limit': '1000',
+    })
+    products = await query_rows('business_products', token, {
+        'select': 'id,sku,product_name,base_unit,track_stock,inventory_item_id,is_active',
+        'business_id': f'eq.{business_id}',
+        'track_stock': 'eq.true',
+        'is_active': 'eq.true',
+        'limit': '1000',
+    })
+    by_item: dict[str, list[dict]] = {}
+    for product in products:
+        item_id = product.get('inventory_item_id')
+        if item_id:
+            by_item.setdefault(item_id, []).append(product)
+    return {'items': [{**item, 'products': by_item.get(item['id'], [])} for item in items], 'limit': 1000}
+
+
+@router.post('/products/{product_id}/physical-item')
+async def link_product_physical_item(
+    business_id: UUID,
+    product_id: UUID,
+    request: PhysicalItemLink,
+    user: Annotated[dict, Depends(get_current_user)],
+    business: Annotated[dict, Depends(get_current_business)],
+):
+    require_business_role(str(business_id), {'owner', 'admin'}, business)
+    await require_module_view(business_id, user, business, 'inventory_products')
+    await require_module_action(business_id, user, business, 'inventory_products', 'edit')
+    return await link_physical_item(business_id, product_id, user['access_token'], request)
 
 
 @router.get('/movements')
@@ -262,7 +365,7 @@ async def list_stock_movements(
 ):
     await require_module_view(business_id, user, business, 'inventory_products')
     rows = await query_rows('business_stock_movements', user['access_token'], {
-        'select': 'id,product_id,movement_type,quantity_delta,quantity_before,quantity_after,stock_unit,reason,idempotency_key,reverses_movement_id,actor_user_id,created_at',
+        'select': 'id,product_id,inventory_item_id,movement_type,quantity_delta,quantity_before,quantity_after,stock_unit,reason,idempotency_key,reverses_movement_id,actor_user_id,created_at',
         'business_id': f'eq.{business_id}',
         'order': 'created_at.desc,id.desc',
         'limit': '100',
@@ -278,7 +381,7 @@ async def list_stocktake_products(
 ):
     await require_module_view(business_id, user, business, 'inventory_products')
     products = await query_rows('business_products', user['access_token'], {
-        'select': 'id,sku,product_name,track_stock,is_active',
+        'select': 'id,sku,product_name,track_stock,inventory_item_id,is_active',
         'business_id': f'eq.{business_id}',
         'is_active': 'eq.true',
         'track_stock': 'eq.true',
@@ -306,32 +409,34 @@ async def list_stocktakes(
     lines = []
     if active:
         lines = await query_rows('business_stocktake_lines', token, {
-            'select': 'id,stocktake_id,product_id,opening_quantity,stock_unit,counted_quantity,baseline_quantity,baseline_revision,count_recorded_at,is_selected',
+            'select': 'id,stocktake_id,product_id,inventory_item_id,opening_quantity,stock_unit,counted_quantity,baseline_quantity,baseline_revision,count_recorded_at,is_selected',
             'business_id': f'eq.{business_id}',
             'stocktake_id': f'eq.{active["id"]}',
             'order': 'product_id.asc',
             'limit': '500',
         })
         product_ids = [row['product_id'] for row in lines]
-        if product_ids:
+        item_ids = [row['inventory_item_id'] for row in lines]
+        if product_ids and item_ids:
             product_filter = 'in.(' + ','.join(product_ids) + ')'
+            item_filter = 'in.(' + ','.join(item_ids) + ')'
             products = await query_rows('business_products', token, {
-                'select': 'id,sku,product_name,base_unit,is_active',
+                'select': 'id,sku,product_name,base_unit,inventory_item_id,is_active',
                 'business_id': f'eq.{business_id}',
                 'id': product_filter,
                 'limit': '500',
             })
             stocks = await query_rows('business_stock_control', token, {
-                'select': 'product_id,quantity_on_hand,stock_unit,stock_revision',
+                'select': 'inventory_item_id,quantity_on_hand,stock_unit,stock_revision',
                 'business_id': f'eq.{business_id}',
-                'product_id': product_filter,
+                'inventory_item_id': item_filter,
                 'limit': '500',
             })
             products_by_id = {row['id']: row for row in products}
-            stock_by_product = {row['product_id']: row for row in stocks}
+            stock_by_item = {row['inventory_item_id']: row for row in stocks}
             for line in lines:
                 line['product'] = products_by_id.get(line['product_id'])
-                current = stock_by_product.get(line['product_id'], {})
+                current = stock_by_item.get(line['inventory_item_id'], {})
                 current_revision = int(current.get('stock_revision', 0))
                 baseline_revision = line.get('baseline_revision')
                 line['current_quantity'] = current.get('quantity_on_hand', '0.000')
