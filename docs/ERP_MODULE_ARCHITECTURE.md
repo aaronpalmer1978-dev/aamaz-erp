@@ -1,6 +1,6 @@
 # AAMAZ ERP module and package architecture
 
-Updated 7 November 2026 (Australia/Perth). This is a product and dependency map, not an implemented licensing or installation mechanism.
+Updated 9 November 2026 (Australia/Perth). This is a product and dependency map, not an implemented licensing or installation mechanism.
 
 ## Packaging principle
 
@@ -20,9 +20,17 @@ The existing `module_key` permissions are user-access boundaries. They are not p
 | Mod 5 — Purchasing Automation | Reorder signals, suggested purchase drafts and purchasing workflow automation; uses the purchasing and receiving records owned by Mod 2 | Core + Mod 1 + Mod 2 |
 | Mod 6 — Accounting | Chart of accounts; receivables/payables accounting; journals; P&L and other financial reports; controlled posting, corrections and period close; consumes reconciled transaction and bank data from Mod 2 | Core + Mod 2 |
 | Mod 7 — GST & BAS | Tax codes and tax reports; GST reconciliation; BAS preparation/export and review history | Core + Mod 6; source transactions from Mod 2 |
-| Mod 8 — Unassigned | Leave this slot open until the Owner defines a separate module scope. | Not yet known |
+| Mod 8 — Administration & Workspace (candidate only) | Possible home for workspace appearance preferences such as selectable colours; the Owner has suggested this, but has not confirmed Mod 8 scope or whether preferences are per-user or business-wide. | Core |
 
 Online order processing belongs in Mod 2. External store or marketplace connectors can be optional integration add-ons if the Owner later wants to license connectors separately; they must feed the same Mod 2 order records rather than create a parallel inventory or invoice flow.
+
+## Import destinations and workspace appearance
+
+- The Owner wants the Data Import & Export area to ask which ERP workflow a file belongs to. A Social Intelligence import (for example, a Facebook CSV) belongs to Mod 4; a phone POS sales report belongs to Mod 2 Market Reconciliation. A shared Administration screen may route to those importers, but each destination module must own its file contract, validation, permissions and resulting records.
+- A complete importer should select a destination, identify/confirm the source format, map columns, validate dates and totals, show duplicate and exception results, preview effects, and require a deliberate import action. Market imports must reconcile to an event/tender and stay non-posting until the business and accounting controls are ready. Social imports should retain source, time range and metric provenance. Do not silently treat unlike exports as the same format.
+- The supplied Social Intelligence source archive contains a code-defined Facebook contract `fb-csv-v1`: it accepts Daily or Lifetime exports, requires `Post ID`, `Page ID`, `Publish time`, and `Date`, detects daily dates as `MM/DD/YYYY` and lifetime rows as the literal `Lifetime`, and requires `3-second video views` for Daily or `Views` for Lifetime. The old parser also caps files at 5,000 rows/200 columns, validates numeric metrics and duplicate page/post/period keys, and hashes/resumes imports. This is evidence of legacy behavior, not approval to retain every field or raw row in the new ERP.
+- No phone POS CSV schema is present in the source archive. Before implementing import adapters, confirm the specific Facebook export/version and allowed fields/retention, and obtain sanitized header examples for the user's Facebook and phone POS exports. Do not use live customer or payment details in fixtures.
+- Selectable program colours under Administration are a user-requested candidate for Mod 8. Decide whether the setting belongs to one user's preferences or the whole business and define accessible contrast before implementation. Keep the default theme usable without Mod 8.
 
 ## Cross-package completeness checklist
 
@@ -46,7 +54,8 @@ Before calling any package complete, verify:
 
 ## Owner decisions still needed
 
-- Mod 8 will remain unassigned until the remaining business needs and module overlaps have been reviewed; then decide whether a separate package is needed.
+- Mod 8's candidate Administration & Workspace scope is unconfirmed; decide whether appearance preferences merit a licensable package or belong in shared Core, and whether colour choices are per-user or business-wide.
+- Which exact Facebook export and phone POS CSV formats to support first; provide sanitized example files or header lists. Confirm whether the initial import flow only stages/reconciles data or also creates operational records after preview.
 - Whether external online-store/marketplace connectors are included with POS or licensed as separate add-ons; the order-processing lifecycle remains in Mod 2 either way.
 - Whether “installable” means separate deployment bundles, optional hosted features, or both; the hosting target and entitlement/licensing model.
 - Any offline or grace-period behavior when a licence expires, upgrade compatibility guarantees, and whether module transfers between businesses are allowed.

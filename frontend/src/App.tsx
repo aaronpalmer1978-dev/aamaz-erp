@@ -22,6 +22,8 @@ import BusinessRates from './components/BusinessRates'
 import ProductionPlanDrafts from './components/ProductionPlanDrafts'
 import ProcurementPlanDrafts from './components/ProcurementPlanDrafts'
 import ProductCosting from './components/ProductCosting'
+import MarketPOS from './components/MarketPOS'
+import MarketReconciliation from './components/MarketReconciliation'
 import './App.css'
 
 const sections = [
@@ -36,15 +38,19 @@ const sections = [
 
 type Health = { status: string; application: string; version: string }
 type DashboardProps = { business: BusinessContext; logout: () => Promise<void> }
+const demoMode = import.meta.env.VITE_DEMO_MODE === 'true'
 
 function Dashboard({ business, logout }: DashboardProps) {
-  const [expanded, setExpanded] = useState('Dashboard')
-  const [page, setPage] = useState('Business Overview')
+  const [expanded, setExpanded] = useState(demoMode ? 'Inventory & Products' : 'Dashboard')
+  const [page, setPage] = useState(demoMode ? 'Product Costing' : 'Business Overview')
   const [mobileOpen, setMobileOpen] = useState(false)
-  const [health, setHealth] = useState<Health | null>(null)
-  const [connection, setConnection] = useState('Checking')
+  const [health, setHealth] = useState<Health | null>(demoMode
+    ? { status: 'demo', application: 'AAMAZ ERP', version: 'demo' }
+    : null)
+  const [connection, setConnection] = useState(demoMode ? 'Demo' : 'Checking')
 
   useEffect(() => {
+    if (demoMode) return
     let active = true
     async function checkHealth() {
       try {
@@ -112,12 +118,13 @@ function Dashboard({ business, logout }: DashboardProps) {
           <button className="menu-button" onClick={() => setMobileOpen(true)} aria-label="Open menu"><Menu size={23} /></button>
           <div className="topbar-title">{business.name}</div>
           <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginLeft: 'auto', flexWrap: 'wrap' }}>
-            <div className="environment-label">Development Environment</div>
+            <div className="environment-label">{demoMode ? 'Synthetic Demo' : 'Development Environment'}</div>
             <span style={{ fontSize: '12px', color: '#64748b' }}>{business.role}</span>
             <button onClick={() => void logout().catch(console.error)} title={`Sign out ${business.email}`} style={{ display: 'flex', alignItems: 'center', gap: '6px', padding: '8px 12px', background: '#e8f1f8', border: '1px solid #cbdde9', borderRadius: '7px', color: '#174b72', cursor: 'pointer' }}><LogOut size={16} />Sign out</button>
           </div>
         </header>
         <div className="page-content">
+          {demoMode && <div className="demo-banner" role="note"><strong>Local synthetic demo</strong><span>Sample values only. This preview is disconnected from Supabase and does not save real business data.</span></div>}
           <div className="page-heading"><div><p className="eyebrow">AAMAZ ERP / {expanded}</p><h1>{page}</h1><p className="subtitle">Custom business management and accounting platform</p></div></div>
           {page === 'Business Overview' ? (
             <>
@@ -151,6 +158,10 @@ function Dashboard({ business, logout }: DashboardProps) {
             <ProductCosting key={business.id} business={business} />
           ) : page === 'Customer Orders' ? (
             <SalesOrders key={business.id} business={business} />
+          ) : page === 'Market POS' ? (
+            <MarketPOS key={business.id} business={business} />
+          ) : page === 'Market Reconciliation' ? (
+            <MarketReconciliation key={business.id} business={business} />
           ) : page === 'Suppliers' ? (
             <SupplierDirectory key={business.id} business={business} />
           ) : page === 'Supplier Product Catalog' ? (

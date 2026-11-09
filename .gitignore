@@ -225,4 +225,5 @@ __marimo__/
 .env.*
 !.env.example
 !**/.env.example
+!frontend/.env.demo
 node_modules/

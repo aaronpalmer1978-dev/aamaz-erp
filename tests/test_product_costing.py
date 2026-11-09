@@ -1,3 +1,4 @@
+from datetime import date, timedelta
 from uuid import UUID
 
 import pytest
@@ -176,6 +177,59 @@ def test_preview_endpoint_is_view_only_business_scoped_and_does_not_persist(monk
     assert checks == [(BUSINESS, 'inventory_products')]
 
 
+def test_business_viability_preview_needs_no_product_row_and_creates_no_product(monkeypatch):
+    set_context('staff')
+    calls = []
+
+    async def require_view(business_id, user, business, module):
+        calls.append(('view', str(business_id), module))
+
+    async def unexpected_product_lookup(*args, **kwargs):
+        raise AssertionError('TPL viability must not require an existing SKU')
+
+    async def read_gst(business_id, token):
+        calls.append(('gst', str(business_id), token))
+        return True
+
+    async def read_rates(business_id, token, request, gst_registered):
+        calls.append(('rates', request.units_per_batch, gst_registered))
+        return RATE_ROWS
+
+    monkeypatch.setattr(product_costing, 'require_module_view', require_view)
+    monkeypatch.setattr(product_costing, 'product_request', unexpected_product_lookup)
+    monkeypatch.setattr(product_costing, 'read_gst_registration', read_gst)
+    monkeypatch.setattr(product_costing, 'read_effective_rates', read_rates)
+    with TestClient(main.app) as client:
+        response = client.request('POST', f'/api/business/{BUSINESS}/product-costing/preview', json=body())
+
+    assert response.status_code == 200
+    estimate = response.json()['estimate']
+    assert estimate['unit_cost'] == '4.103800'
+    assert estimate['price_inclusive'] == '9.03'
+    assert 'product' not in estimate
+    assert calls == [('view', BUSINESS, 'inventory_products'), ('gst', BUSINESS, 'test-token'), ('rates', 10, True)]
+
+
+def test_business_viability_preview_checks_view_permission_before_reading_rates(monkeypatch):
+    set_context('staff')
+    calls = []
+
+    async def deny(*args):
+        raise HTTPException(status_code=403, detail='Insufficient module permissions')
+
+    async def unexpected(*args, **kwargs):
+        calls.append(True)
+        raise AssertionError('Denied TPL preview must not read business rates')
+
+    monkeypatch.setattr(product_costing, 'require_module_view', deny)
+    monkeypatch.setattr(product_costing, 'read_gst_registration', unexpected)
+    monkeypatch.setattr(product_costing, 'read_effective_rates', unexpected)
+    with TestClient(main.app) as client:
+        response = client.request('POST', f'/api/business/{BUSINESS}/product-costing/preview', json=body())
+    assert response.status_code == 403
+    assert calls == []
+
+
 def test_preview_endpoint_denies_cross_business_before_product_or_rate_reads(monkeypatch):
     set_context('owner')
     called = []
@@ -214,3 +268,201 @@ def test_preview_endpoint_checks_inventory_view_permission_before_reads(monkeypa
         )
     assert response.status_code == 403
     assert called == []
+
+
+def test_product_price_save_requires_exact_auditable_current_sku_price():
+    request = product_costing.ProductPriceSave(
+        effective_on=date.today().isoformat(), price_inclusive='9.03', tax_class='taxable',
+        pricing_method='target_margin', pricing_percentage='50',
+        unit_cost_estimate='4.103800', rate_snapshot={'material.pla': {'rate_value': '40'}},
+        reason='Approved market price', idempotency_key='price-save-001',
+    )
+    assert request.price_inclusive == product_costing.Decimal('9.03')
+    assert request.unit_cost_estimate == product_costing.Decimal('4.103800')
+
+
+@pytest.mark.parametrize('changes', [
+    {'price_inclusive': '9.031'},
+    {'price_inclusive': '0'},
+    {'pricing_percentage': None},
+    {'effective_on': 'backdated'},
+])
+def test_product_price_save_rejects_invalid_precision_or_incomplete_method(changes):
+    payload = {
+        'effective_on': date.today().isoformat(), 'price_inclusive': '9.03', 'tax_class': 'taxable',
+        'pricing_method': 'target_margin', 'pricing_percentage': '50',
+        'unit_cost_estimate': '4.103800', 'rate_snapshot': {},
+        'reason': 'Approved market price', 'idempotency_key': 'price-save-002',
+    }
+    if changes.get('effective_on') == 'backdated':
+        changes['effective_on'] = (date.today() - timedelta(days=1)).isoformat()
+    payload.update(changes)
+    with pytest.raises(ValidationError):
+        product_costing.ProductPriceSave(**payload)
+
+
+def test_save_price_api_checks_view_edit_product_and_uses_database_rpc(monkeypatch):
+    set_context('owner')
+    calls = []
+
+    async def require_view(business_id, user, business, module):
+        calls.append(('view', str(business_id), module))
+
+    async def require_action(business_id, user, business, module, action):
+        calls.append(('action', str(business_id), module, action))
+
+    async def product_request(method, business_id, token, *, product_id=None, params=None, payload=None):
+        calls.append(('product', method, str(business_id), str(product_id), params))
+        return [{'id': str(product_id), 'sku': 'DRAGON-RED', 'product_name': 'Dragon figurine'}]
+
+    async def price_rpc(name, token, payload):
+        calls.append(('rpc', name, token, payload))
+        return {'price': {'id': 'price-id', 'price_inclusive': '9.03'}, 'replayed': False}
+
+    monkeypatch.setattr(product_costing, 'require_module_view', require_view)
+    monkeypatch.setattr(product_costing, 'require_module_action', require_action)
+    monkeypatch.setattr(product_costing, 'product_request', product_request)
+    monkeypatch.setattr(product_costing, 'product_price_rpc', price_rpc)
+    with TestClient(main.app) as client:
+        response = client.request('POST',
+            f'/api/business/{BUSINESS}/products/44444444-4444-4444-8444-444444444444/pricing/save',
+            json={
+                'effective_on': date.today().isoformat(), 'price_inclusive': '9.03', 'tax_class': 'taxable',
+                'pricing_method': 'target_margin', 'pricing_percentage': '50',
+                'unit_cost_estimate': '4.103800',
+                'rate_snapshot': {'material.pla': {'rate_value': '40'}},
+                'reason': 'Approved market price', 'idempotency_key': 'price-save-003',
+            },
+        )
+
+    assert response.status_code == 200
+    assert response.json()['price']['price_inclusive'] == '9.03'
+    assert calls[:3] == [
+        ('view', BUSINESS, 'inventory_products'),
+        ('action', BUSINESS, 'inventory_products', 'edit'),
+        ('product', 'GET', BUSINESS, '44444444-4444-4444-8444-444444444444', {'is_active': 'eq.true', 'limit': '2'}),
+    ]
+    rpc_payload = calls[3][3]
+    assert rpc_payload['p_price_inclusive'] == '9.03'
+    assert rpc_payload['p_pricing_percentage'] == '50'
+    assert rpc_payload['p_tax_class'] == 'taxable'
+    assert rpc_payload['p_idempotency_key'] == 'price-save-003'
+
+
+def test_save_price_api_blocks_cross_business_before_product_or_rpc_reads(monkeypatch):
+    set_context('owner')
+    called = []
+
+    async def unexpected(*args, **kwargs):
+        called.append(True)
+        raise AssertionError('Cross-business price save must be denied before data reads')
+
+    monkeypatch.setattr(product_costing, 'product_request', unexpected)
+    monkeypatch.setattr(product_costing, 'product_price_rpc', unexpected)
+    with TestClient(main.app) as client:
+        response = client.request('POST',
+            f'/api/business/{OTHER}/products/44444444-4444-4444-8444-444444444444/pricing/save',
+            json={
+                'effective_on': date.today().isoformat(), 'price_inclusive': '9.03', 'tax_class': 'taxable',
+                'pricing_method': 'manual', 'pricing_percentage': None,
+                'reason': 'Approved manual price', 'idempotency_key': 'price-save-004',
+            },
+        )
+    assert response.status_code == 403
+    assert called == []
+
+
+def test_current_price_api_is_tenant_scoped_and_reads_via_database_rpc(monkeypatch):
+    set_context('owner')
+    calls = []
+
+    async def require_view(business_id, user, business, module):
+        calls.append(('view', str(business_id), module))
+
+    async def product_request(method, business_id, token, *, product_id=None, params=None, payload=None):
+        calls.append(('product', method, str(product_id), params))
+        return [{'id': str(product_id), 'sku': 'DRAGON-RED', 'product_name': 'Dragon figurine'}]
+
+    async def price_rpc(name, token, payload):
+        calls.append(('rpc', name, payload))
+        return {'id': 'saved-price-id', 'price_inclusive': '9.03', 'tax_class': 'taxable'}
+
+    monkeypatch.setattr(product_costing, 'require_module_view', require_view)
+    monkeypatch.setattr(product_costing, 'product_request', product_request)
+    monkeypatch.setattr(product_costing, 'product_price_rpc', price_rpc)
+    with TestClient(main.app) as client:
+        response = client.request(
+            'GET',
+            f'/api/business/{BUSINESS}/products/44444444-4444-4444-8444-444444444444/pricing/current?as_of={date.today().isoformat()}',
+        )
+
+    assert response.status_code == 200
+    assert response.json()['price']['price_inclusive'] == '9.03'
+    assert calls[0] == ('view', BUSINESS, 'inventory_products')
+    assert calls[1][0] == 'product' and calls[1][3] == {'is_active': 'eq.true', 'limit': '2'}
+    assert calls[2][1] == 'aamaz_get_effective_business_product_price'
+    assert calls[2][2]['p_business_id'] == BUSINESS
+    assert calls[2][2]['p_as_of'] == date.today().isoformat()
+
+
+def test_save_price_api_denies_missing_inventory_edit_before_product_read(monkeypatch):
+    set_context('staff')
+    calls = []
+
+    async def require_view(*args):
+        calls.append('view')
+
+    async def deny_action(*args):
+        calls.append('action')
+        raise HTTPException(status_code=403, detail='Insufficient module permissions')
+
+    async def unexpected(*args, **kwargs):
+        calls.append('data')
+        raise AssertionError('Missing edit permission must block product/RPC calls')
+
+    monkeypatch.setattr(product_costing, 'require_module_view', require_view)
+    monkeypatch.setattr(product_costing, 'require_module_action', deny_action)
+    monkeypatch.setattr(product_costing, 'product_request', unexpected)
+    monkeypatch.setattr(product_costing, 'product_price_rpc', unexpected)
+    with TestClient(main.app) as client:
+        response = client.request(
+            'POST',
+            f'/api/business/{BUSINESS}/products/44444444-4444-4444-8444-444444444444/pricing/save',
+            json={
+                'effective_on': date.today().isoformat(), 'price_inclusive': '9.03', 'tax_class': 'taxable',
+                'pricing_method': 'manual', 'pricing_percentage': None,
+                'reason': 'Approved manual price', 'idempotency_key': 'price-save-005',
+            },
+        )
+    assert response.status_code == 403
+    assert calls == ['view', 'action']
+
+
+def test_price_history_api_returns_exact_database_snapshot(monkeypatch):
+    set_context('owner')
+    calls = []
+
+    async def require_view(business_id, user, business, module):
+        calls.append(('view', str(business_id), module))
+
+    async def product_request(method, business_id, token, *, product_id=None, params=None, payload=None):
+        calls.append(('product', str(product_id)))
+        return [{'id': str(product_id), 'sku': 'DRAGON-RED', 'product_name': 'Dragon figurine'}]
+
+    async def price_rpc(name, token, payload):
+        calls.append(('rpc', name, payload))
+        return {'prices': [{'id': 'price-id', 'price_inclusive': '9.03', 'gst_rate': '0.100000', 'reason': 'Synthetic'}]}
+
+    monkeypatch.setattr(product_costing, 'require_module_view', require_view)
+    monkeypatch.setattr(product_costing, 'product_request', product_request)
+    monkeypatch.setattr(product_costing, 'product_price_rpc', price_rpc)
+    with TestClient(main.app) as client:
+        response = client.request(
+            'GET',
+            f'/api/business/{BUSINESS}/products/44444444-4444-4444-8444-444444444444/pricing/history?limit=15',
+        )
+    assert response.status_code == 200
+    assert response.json()['prices'][0]['price_inclusive'] == '9.03'
+    assert response.json()['prices'][0]['gst_rate'] == '0.100000'
+    assert calls[2][1] == 'aamaz_list_business_product_price_history'
+    assert calls[2][2]['p_limit'] == 15

@@ -449,3 +449,6 @@ h1 {
     display: none;
   }
 }
+.demo-banner{display:flex;align-items:center;gap:10px;margin:0 0 16px;padding:11px 14px;border:1px solid #e7c66d;border-radius:9px;background:#fff9e6;color:#6d5312;font-size:13px;line-height:1.45}
+.demo-banner strong{white-space:nowrap}
+@media(max-width:640px){.demo-banner{align-items:flex-start;flex-direction:column;gap:3px}}

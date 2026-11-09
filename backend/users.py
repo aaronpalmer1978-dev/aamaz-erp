@@ -201,6 +201,15 @@ async def resolve_effective_permissions(
         active_grants = apply_temporary_view_grants(
             permissions, grants, datetime.now(timezone.utc), explicitly_denied,
         )
+    if get_settings().market_pos_enabled:
+        market_grants = await query_rows('business_market_event_access_grants', user['access_token'], {
+            'select': 'id', 'business_id': f'eq.{business_id}',
+            'membership_id': f'eq.{membership_id}', 'revoked_at': 'is.null', 'limit': '1',
+        })
+        if market_grants:
+            for module in ('sales_markets', 'inventory_products'):
+                if module not in explicitly_denied:
+                    permissions[module]['can_view'] = True
     # Owner cannot be locked out by a permission override or temporary grant.
     if membership['role'] == 'owner':
         permissions = default_permissions('owner')
