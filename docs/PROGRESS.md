@@ -2,6 +2,13 @@
 
 Updated 9 November 2026 (Australia/Perth).
 
+## 9 November 2026 — market event and sale authorization decisions
+
+- Owner confirmed that Managers/Staff can enter POS sales, but stock must not reduce until a separate Owner/Admin approval. A sale therefore needs a pending state; approval must atomically post its stock movement and audit record. Owner/Admin may create market events and reserve event stock; the Owner may give selected members those actions without changing their role. Event reservations reduce available-to-sell quantity but do not change on-hand. Event close and reversals remain Owner-controlled.
+- Updated the transaction matrix, backlog and consolidated gap analysis. Market event setup, reservation, pending-sale approval/posting, returns and closeout remain unimplemented; keep posting gates disabled until API/database enforcement and synthetic tests pass. This does not authorize money/GL posting.
+- Rechecked Milestone 1.9: its API receives the actor from the verified JWT dependency, validates active Owner membership for the selected business, and invokes a service-role-only database RPC. The migration independently verifies the supplied actor is an active Owner of an active business; direct `anon`/`authenticated` execution and writes are revoked. Expiry/revocation, RLS view checks, explicit-deny precedence, view-only scope and transactional audit rollback have dedicated backend/database regressions. The runtime feature flag defaults false and remains disabled. Shared Supabase was not accessed or changed.
+- Current branch `codex/market-event-pos`; these decisions are now part of the P0 market workflow backlog and PR #31 handoff. Local preview remains synthetic-only at `http://127.0.0.1:5174/`.
+
 ## 9 November 2026 — P0b saved product prices and local synthetic preview
 
 - Continued on feature branch `codex/market-event-pos`, based on product-costing PR #29 head `938344e`. Implementation commit `1379891` adds migration 029 for append-only current-SKU price versions and API endpoints to save, resolve effective price and list exact-decimal price history; it is pushed in [draft PR #31](https://github.com/aaronpalmer1978-dev/aamaz-erp/pull/31). A user with existing inventory product edit access can choose the cost calculator suggestion or enter a different GST-inclusive price. Database code derives taxable GST registration/rate for the effective date, requires reason and idempotency key, links same-day corrections, audits in the same transaction, rejects client table writes and preserves old versions. Nothing creates a sale, changes stock, values inventory or posts to accounting. Variant pricing/inheritance is not implemented.
