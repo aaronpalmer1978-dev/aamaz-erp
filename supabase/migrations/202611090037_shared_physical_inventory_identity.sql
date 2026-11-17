@@ -194,10 +194,18 @@ CREATE INDEX idx_business_stock_control_product_anchor
   ON public.business_stock_control(business_id, product_id);
 
 ALTER TABLE public.business_stock_movements ADD COLUMN inventory_item_id uuid;
+-- Historical movements are immutable after posting. The identity backfill only
+-- adds linkage metadata; run it inside this migration's transaction without
+-- changing any historical movement fields. PostgreSQL rolls the trigger DDL
+-- back with the transaction if any part of the migration fails.
+DROP TRIGGER trg_business_stock_movements_immutable ON public.business_stock_movements;
 UPDATE public.business_stock_movements m
 SET inventory_item_id = p.inventory_item_id
 FROM public.business_products p
 WHERE p.business_id = m.business_id AND p.id = m.product_id;
+CREATE TRIGGER trg_business_stock_movements_immutable
+BEFORE UPDATE OR DELETE ON public.business_stock_movements
+FOR EACH ROW EXECUTE FUNCTION public.aamaz_reject_stock_movement_mutation();
 ALTER TABLE public.business_stock_movements
   ALTER COLUMN inventory_item_id SET NOT NULL,
   ADD CONSTRAINT business_stock_movements_inventory_item_fk

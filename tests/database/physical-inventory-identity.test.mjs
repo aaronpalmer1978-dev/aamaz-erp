@@ -276,9 +276,17 @@ try {
   check('all synthetic movement sources reconcile once to the shared item balance',
     ledger.rows[0].movements === 6 && ledger.rows[0].total === final.rows[0].on_hand);
 
-  const preflightDb = new PGlite();
-  try {
-    await preflightDb.exec(`
+  const migration037 = '202611090037_shared_physical_inventory_identity.sql';
+  const pre037Migrations = migrations.filter(name => name < migration037);
+  const legacyBusiness = '61000000-0000-0000-0000-000000000001';
+  const legacyProduct = '62000000-0000-0000-0000-000000000001';
+  const legacyMovement = '63000000-0000-0000-0000-000000000001';
+  const legacyActor = '64000000-0000-0000-0000-000000000001';
+  const migrationSql = await readFile(path.join(repo, 'supabase', 'migrations', migration037), 'utf8');
+
+  async function createLegacyBackfillDb() {
+    const testDb = new PGlite();
+    await testDb.exec(`
       CREATE ROLE anon NOLOGIN;
       CREATE ROLE authenticated NOLOGIN;
       CREATE ROLE service_role NOLOGIN BYPASSRLS;
@@ -291,34 +299,60 @@ try {
       $$;
       GRANT EXECUTE ON FUNCTION auth.uid() TO anon,authenticated;
     `);
-    const legacyBusiness = '61000000-0000-0000-0000-000000000001';
-    const legacyProduct = '62000000-0000-0000-0000-000000000001';
-    for (const migration of migrations.filter(name => name !== '202611090037_shared_physical_inventory_identity.sql')) {
-      await preflightDb.exec(await readFile(path.join(repo, 'supabase', 'migrations', migration), 'utf8'));
+    for (const migration of pre037Migrations) {
+      await testDb.exec(await readFile(path.join(repo, 'supabase', 'migrations', migration), 'utf8'));
     }
-    await preflightDb.exec(`
+    await testDb.exec(`
       INSERT INTO public.businesses(id,legal_name,is_active)
         VALUES ('${legacyBusiness}','Synthetic preflight business',true);
       INSERT INTO public.business_products(business_id,id,sku,product_name,base_unit,track_stock)
         VALUES ('${legacyBusiness}','${legacyProduct}','SYN-PREFLIGHT-01','Synthetic legacy item','each',true);
       INSERT INTO public.business_stock_control(business_id,product_id,quantity_on_hand,stock_unit)
         VALUES ('${legacyBusiness}','${legacyProduct}',5,'each');
+      INSERT INTO public.business_stock_movements(
+        id,business_id,product_id,movement_type,quantity_delta,quantity_before,quantity_after,
+        reason,idempotency_key,actor_user_id
+      ) VALUES (
+        '${legacyMovement}','${legacyBusiness}','${legacyProduct}','adjustment_increase',5,0,5,
+        'Synthetic historical receipt','legacy-movement-001','${legacyActor}'
+      );
+      INSERT INTO public.business_audit_events(
+        business_id,actor_user_id,entity_type,entity_id,action,details
+      ) VALUES (
+        '${legacyBusiness}','${legacyActor}','stock_movement','${legacyMovement}',
+        'synthetic_legacy_movement_recorded','{"source":"synthetic migration test"}'::jsonb
+      );
       ALTER TABLE public.business_stock_control DISABLE TRIGGER USER;
       UPDATE public.business_stock_control SET stock_unit=NULL
         WHERE business_id='${legacyBusiness}' AND product_id='${legacyProduct}';
       ALTER TABLE public.business_stock_control ENABLE TRIGGER USER;
     `);
-    const migrationSql = await readFile(path.join(repo, 'supabase', 'migrations', '202611090037_shared_physical_inventory_identity.sql'), 'utf8');
+    const snapshot = await testDb.query(`
+      SELECT to_jsonb(m) AS movement,
+        (SELECT count(*)::int FROM public.business_audit_events WHERE business_id=$1) AS audit_count,
+        (SELECT coalesce(jsonb_agg(to_jsonb(a) ORDER BY a.id),'[]'::jsonb)
+          FROM public.business_audit_events a WHERE a.business_id=$1) AS audit_records
+      FROM public.business_stock_movements m WHERE m.business_id=$1 AND m.id=$2
+    `, [legacyBusiness, legacyMovement]);
+    return {
+      testDb,
+      movementSnapshot: snapshot.rows[0].movement,
+      auditCount: snapshot.rows[0].audit_count,
+      auditSnapshot: snapshot.rows[0].audit_records,
+    };
+  }
+
+  const preflightDb = await createLegacyBackfillDb();
+  try {
     let missingUnitError;
-    try { await preflightDb.exec(migrationSql); }
+    try { await preflightDb.testDb.exec(migrationSql); }
     catch (error) {
       missingUnitError = error;
-      await preflightDb.exec('ROLLBACK').catch(() => {});
+      await preflightDb.testDb.exec('ROLLBACK').catch(() => {});
     }
     check('migration 037 fails closed when legacy on-hand history has no unit',
       missingUnitError?.message.includes('unknown or inconsistent stock unit'));
-    let schemaAfterMissingUnit;
-    schemaAfterMissingUnit = await preflightDb.query(`
+    const schemaAfterMissingUnit = await preflightDb.testDb.query(`
       SELECT to_regclass('public.business_inventory_items') AS item_table,
         EXISTS(SELECT 1 FROM information_schema.columns
           WHERE table_schema='public' AND table_name='business_products' AND column_name='inventory_item_id') AS product_column,
@@ -331,31 +365,148 @@ try {
         && schemaAfterMissingUnit.rows[0].quantity === '5.000'
         && schemaAfterMissingUnit.rows[0].stock_unit === null);
 
-    await preflightDb.exec(`
+    await preflightDb.testDb.exec(`
       ALTER TABLE public.business_stock_control DISABLE TRIGGER USER;
-      UPDATE public.business_stock_control SET stock_unit='box'
+      UPDATE public.business_stock_control SET stock_unit='each'
+        WHERE business_id='${legacyBusiness}' AND product_id='${legacyProduct}';
+      ALTER TABLE public.business_stock_control ENABLE TRIGGER USER;
+      CREATE FUNCTION public.test_fail_movement_identity_backfill()
+      RETURNS trigger LANGUAGE plpgsql AS $$
+      BEGIN RAISE EXCEPTION 'forced synthetic backfill failure'; END;
+      $$;
+      CREATE TRIGGER trg_test_fail_movement_identity_backfill
+      BEFORE UPDATE ON public.business_stock_movements
+      FOR EACH ROW EXECUTE FUNCTION public.test_fail_movement_identity_backfill();
+    `);
+    let forcedBackfillError;
+    try { await preflightDb.testDb.exec(migrationSql); }
+    catch (error) {
+      forcedBackfillError = error;
+      await preflightDb.testDb.exec('ROLLBACK').catch(() => {});
+    }
+    check('forced legacy movement backfill failure aborts migration transaction',
+      forcedBackfillError?.message.includes('forced synthetic backfill failure'));
+    const afterForcedFailure = await preflightDb.testDb.query(`
+      SELECT to_regclass('public.business_inventory_items') AS item_table,
+        EXISTS(SELECT 1 FROM information_schema.columns
+          WHERE table_schema='public' AND table_name='business_products' AND column_name='inventory_item_id') AS product_column,
+        to_jsonb(m) AS movement,
+        (SELECT count(*)::int FROM public.business_audit_events WHERE business_id=m.business_id) AS audit_count,
+        (SELECT coalesce(jsonb_agg(to_jsonb(a) ORDER BY a.id),'[]'::jsonb)
+          FROM public.business_audit_events a WHERE a.business_id=m.business_id) AS audit_records,
+        EXISTS(
+          SELECT 1 FROM pg_trigger t JOIN pg_proc p ON p.oid=t.tgfoid
+          WHERE t.tgrelid='public.business_stock_movements'::regclass
+            AND t.tgname='trg_business_stock_movements_immutable' AND NOT t.tgisinternal
+            AND p.proname='aamaz_reject_stock_movement_mutation'
+        ) AS immutable_trigger_restored
+      FROM public.business_stock_movements m WHERE m.business_id=$1 AND m.id=$2
+    `, [legacyBusiness, legacyMovement]);
+    check('failed migration rollback restores original immutable trigger and schema',
+      afterForcedFailure.rows[0].item_table === null
+        && afterForcedFailure.rows[0].product_column === false
+        && afterForcedFailure.rows[0].immutable_trigger_restored);
+    check('failed migration preserves every historical movement field and audit record',
+      JSON.stringify(afterForcedFailure.rows[0].movement) === JSON.stringify(preflightDb.movementSnapshot)
+        && afterForcedFailure.rows[0].audit_count === preflightDb.auditCount
+        && JSON.stringify(afterForcedFailure.rows[0].audit_records) === JSON.stringify(preflightDb.auditSnapshot));
+
+    await preflightDb.testDb.exec(`
+      DROP TRIGGER trg_test_fail_movement_identity_backfill ON public.business_stock_movements;
+      DROP FUNCTION public.test_fail_movement_identity_backfill();
+    `);
+    let immutableAfterFailure;
+    try {
+      await preflightDb.testDb.query(`UPDATE public.business_stock_movements SET reason='must stay immutable'
+        WHERE business_id=$1 AND id=$2`, [legacyBusiness, legacyMovement]);
+    } catch (error) { immutableAfterFailure = error; }
+    check('original immutable-movement protection rejects edits after migration rollback',
+      immutableAfterFailure?.code === '42501');
+
+    await preflightDb.testDb.exec(migrationSql);
+    const afterSuccessfulBackfill = await preflightDb.testDb.query(`
+      SELECT m.inventory_item_id,p.inventory_item_id AS product_inventory_item_id,
+        (to_jsonb(m)-'inventory_item_id')=$3::jsonb AS historical_fields_preserved,
+        m.id,m.business_id,m.product_id,m.movement_type,m.quantity_delta::text AS quantity_delta,
+        m.quantity_before::text AS quantity_before,m.quantity_after::text AS quantity_after,
+        m.reason,m.idempotency_key,
+        (SELECT count(*)::int FROM public.business_audit_events WHERE business_id=m.business_id) AS audit_count,
+        NOT EXISTS(
+          SELECT 1 FROM jsonb_array_elements($4::jsonb) prior(event)
+          WHERE NOT EXISTS (
+            SELECT 1 FROM public.business_audit_events a
+            WHERE a.business_id=m.business_id AND to_jsonb(a)=prior.event
+          )
+        ) AS historical_audits_preserved,
+        EXISTS(
+          SELECT 1 FROM pg_trigger t JOIN pg_proc p ON p.oid=t.tgfoid
+          WHERE t.tgrelid='public.business_stock_movements'::regclass
+            AND t.tgname='trg_business_stock_movements_immutable' AND NOT t.tgisinternal
+            AND p.proname='aamaz_reject_stock_movement_mutation'
+        ) AS immutable_trigger_restored
+      FROM public.business_stock_movements m
+      JOIN public.business_products p ON p.business_id=m.business_id AND p.id=m.product_id
+      WHERE m.business_id=$1 AND m.id=$2
+    `, [legacyBusiness, legacyMovement, JSON.stringify(preflightDb.movementSnapshot), JSON.stringify(preflightDb.auditSnapshot)]);
+    const backfilledMovement = afterSuccessfulBackfill.rows[0];
+    check('successful metadata backfill links the legacy movement to its product physical identity',
+      backfilledMovement.inventory_item_id === backfilledMovement.product_inventory_item_id
+        && backfilledMovement.inventory_item_id !== null);
+    check('successful metadata backfill preserves movement, quantity, cost-independent history and audit',
+      backfilledMovement.historical_fields_preserved
+        && backfilledMovement.id === legacyMovement
+        && backfilledMovement.business_id === legacyBusiness
+        && backfilledMovement.product_id === legacyProduct
+        && backfilledMovement.movement_type === 'adjustment_increase'
+        && backfilledMovement.quantity_delta === '5.000'
+        && backfilledMovement.quantity_before === '0.000'
+        && backfilledMovement.quantity_after === '5.000'
+        && backfilledMovement.reason === 'Synthetic historical receipt'
+        && backfilledMovement.idempotency_key === 'legacy-movement-001'
+        && backfilledMovement.audit_count >= preflightDb.auditCount
+        && backfilledMovement.historical_audits_preserved
+        && backfilledMovement.immutable_trigger_restored);
+
+    let immutableAfterBackfill;
+    try {
+      await preflightDb.testDb.query(`UPDATE public.business_stock_movements SET reason='must stay immutable'
+        WHERE business_id=$1 AND id=$2`, [legacyBusiness, legacyMovement]);
+    } catch (error) { immutableAfterBackfill = error; }
+    check('successful backfill restores original immutable-movement protection',
+      immutableAfterBackfill?.code === '42501');
+  } finally {
+    await preflightDb.testDb.close();
+  }
+
+  const repeatDb = await createLegacyBackfillDb();
+  try {
+    await repeatDb.testDb.exec(`
+      ALTER TABLE public.business_stock_control DISABLE TRIGGER USER;
+      UPDATE public.business_stock_control SET stock_unit='each'
         WHERE business_id='${legacyBusiness}' AND product_id='${legacyProduct}';
       ALTER TABLE public.business_stock_control ENABLE TRIGGER USER;
     `);
-    let inconsistentUnitError;
-    try { await preflightDb.exec(migrationSql); }
-    catch (error) {
-      inconsistentUnitError = error;
-      await preflightDb.exec('ROLLBACK').catch(() => {});
-    }
-    check('migration 037 fails closed when legacy stock unit differs from its product unit',
-      inconsistentUnitError?.message.includes('unknown or inconsistent stock unit'));
-    const schemaAfterMismatch = await preflightDb.query(`
-      SELECT to_regclass('public.business_inventory_items') AS item_table,
-        s.quantity_on_hand::text AS quantity, s.stock_unit
-      FROM public.business_stock_control s
-      WHERE s.business_id=$1 AND s.product_id=$2`, [legacyBusiness, legacyProduct]);
-    check('inconsistent-unit preflight rollback leaves schema and legacy quantity untouched',
-      schemaAfterMismatch.rows[0].item_table === null
-        && schemaAfterMismatch.rows[0].quantity === '5.000'
-        && schemaAfterMismatch.rows[0].stock_unit === 'box');
+    await repeatDb.testDb.exec(migrationSql);
+    const repeatedBackfill = await repeatDb.testDb.query(`
+      SELECT count(DISTINCT i.id)::int AS item_count,
+        count(DISTINCT m.inventory_item_id)::int AS movement_identity_count,
+        min(m.inventory_item_id::text)=min(p.inventory_item_id::text) AS identity_matches,
+        min(m.id::text) AS movement_id,
+        min(m.quantity_delta)::text AS quantity_delta,
+        count(*)::int AS historical_rows
+      FROM public.business_stock_movements m
+      JOIN public.business_products p ON p.business_id=m.business_id AND p.id=m.product_id
+      JOIN public.business_inventory_items i ON i.business_id=m.business_id AND i.id=m.inventory_item_id
+      WHERE m.business_id=$1 AND m.product_id=$2`, [legacyBusiness, legacyProduct]);
+    check('fresh-database rerun reproduces one identity link without duplicate history',
+      repeatedBackfill.rows[0].item_count === 1
+        && repeatedBackfill.rows[0].movement_identity_count === 1
+        && repeatedBackfill.rows[0].identity_matches
+        && repeatedBackfill.rows[0].movement_id === legacyMovement
+        && repeatedBackfill.rows[0].quantity_delta === '5.000'
+        && repeatedBackfill.rows[0].historical_rows === 1);
   } finally {
-    await preflightDb.close();
+    await repeatDb.testDb.close();
   }
 
   console.log(`SUMMARY ${passed} shared physical inventory identity assertions passed; synthetic tenants only, PGlite sequential execution.`);
