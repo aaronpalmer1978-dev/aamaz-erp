@@ -18,6 +18,38 @@ async function connect(page,kind,actor,business=A) {
 }
 async function idle(page) { await expect(page.getByRole('button',{name:'Refresh',exact:true})).toBeEnabled({timeout:45000}) }
 
+test('announces initial loading and recovers clearly from a synthetic load failure',async({page})=>{
+ page.setDefaultTimeout(5000)
+ const ticketsPath=/\/api\/business\/[^/]+\/support\/tickets$/
+ let releaseList
+ const listGate=new Promise(resolve=>{releaseList=resolve})
+ await page.route(ticketsPath,async route=>{await listGate; await route.continue()})
+ await connect(page,'tenant',staff)
+ await expect(page.getByRole('status')).toHaveText('Loading support…')
+ await expect(page.getByText('No visible tickets.',{exact:true})).toHaveCount(0)
+ releaseList()
+ await expect(page.getByRole('status')).toHaveText('Support loaded.')
+ await expect(page.getByText('No visible tickets.',{exact:true})).toBeVisible()
+
+ await page.getByRole('button',{name:'End local session'}).click()
+ await page.unroute(ticketsPath)
+ let failLoad=true
+ await page.route(ticketsPath,async route=>{
+  if(failLoad){await route.abort()}
+  else await route.continue()
+ })
+ await connect(page,'tenant',staff)
+ await expect(page.getByRole('alert')).toHaveText('Unable to load support. Check local identity and API.')
+ await expect(page.getByRole('status')).toHaveText('Support could not be loaded. Use Refresh to try again.')
+ await expect(page.getByText('No visible tickets.',{exact:true})).toHaveCount(0)
+ failLoad=false
+ await page.getByRole('button',{name:'Refresh',exact:true}).click()
+ await expect(page.getByRole('status')).toHaveText('Support updated.')
+ await expect(page.getByText('No visible tickets.',{exact:true})).toBeVisible()
+ await page.unroute(ticketsPath)
+ await page.getByRole('button',{name:'End local session'}).click()
+})
+
 test('synthetic tenant/operator workflow and private tenant isolation',async({page,browser},info)=>{
  test.setTimeout(60000)
  page.setDefaultTimeout(5000)

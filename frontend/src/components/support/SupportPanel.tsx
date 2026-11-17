@@ -27,6 +27,9 @@ export default function SupportPanel({ token, businessId, operator = false }: Pr
   const [assignee, setAssignee] = useState('')
   const [status, setStatus] = useState('triaged')
   const [reason, setReason] = useState('')
+  const [loading, setLoading] = useState(true)
+  const [initialLoadFailed, setInitialLoadFailed] = useState(false)
+  const [statusMessage, setStatusMessage] = useState('Loading support…')
   const alive = useRef(true)
   const requestSequence = useRef(0)
   // Keep the exact key/payload across uncertain network failures. Editing the payload starts a new command.
@@ -84,14 +87,32 @@ export default function SupportPanel({ token, businessId, operator = false }: Pr
         setTickets(list.tickets)
         if (operator) { setAnnouncements(content.announcements); setCanManageAnnouncements(content.can_manage) }
         else { setArticles(content.articles); setNotices(noticeData.announcements) }
+        setInitialLoadFailed(false)
+        setLoading(false)
+        setStatusMessage('Support loaded.')
       })
-      .catch(e => { if (alive.current && e.name !== 'AbortError') setError('Unable to load support. Check local identity and API.') })
+      .catch(e => {
+        if (alive.current && e.name !== 'AbortError') {
+          setError('Unable to load support. Check local identity and API.')
+          setInitialLoadFailed(true)
+          setLoading(false)
+          setStatusMessage('Support could not be loaded. Use Refresh to try again.')
+        }
+      })
     return () => { alive.current = false; controller.abort() }
   }, [listPath, token, businessId, operator])
 
   async function run(action: () => Promise<void>) {
-    setBusy(true); setError('')
-    try { await action() } catch (e) { if (alive.current) setError(e instanceof Error ? e.message : 'Support unavailable') }
+    setBusy(true); setError(''); setStatusMessage('Working…')
+    try {
+      await action()
+      if (alive.current) { setInitialLoadFailed(false); setStatusMessage('Support updated.') }
+    } catch (e) {
+      if (alive.current) {
+        setError(e instanceof Error ? e.message : 'Support unavailable')
+        setStatusMessage('Update failed. Review the alert above.')
+      }
+    }
     finally { if (alive.current) setBusy(false) }
   }
   async function open(item: Summary) {
@@ -113,10 +134,13 @@ export default function SupportPanel({ token, businessId, operator = false }: Pr
   }
   return <section aria-label={operator ? 'Assigned operator support' : 'Tenant support'}>
     {error && <p role="alert" className="support-error">{error}</p>}
+    <p role="status" aria-live="polite" aria-atomic="true" className="support-status">
+      {loading ? 'Loading support…' : busy ? 'Working…' : statusMessage}
+    </p>
     <div className="support-columns">
       <aside className="support-card"><div className="support-row"><h2>{operator ? 'Operator queue' : 'Ticket history'}</h2><button disabled={busy} onClick={() => void run(async () => { await refresh(); await refreshContent() })}>Refresh</button></div>
         <p>{operator ? 'Agents see assigned tickets. Leads manage the synthetic support queue.' : 'Your tickets and, for Owners, customer-visible tenant history.'}</p>
-        {tickets.length === 0 && <p>No visible tickets.</p>}
+        {!loading && !initialLoadFailed && tickets.length === 0 && <p>No visible tickets.</p>}
         <ul className="support-list">{tickets.map(item => <li key={item.id}><button disabled={busy} onClick={() => void run(() => open(item))}><strong>{item.subject}</strong><span>{item.category} · {item.status} · {item.priority}</span></button></li>)}</ul>
       </aside>
       <div>
