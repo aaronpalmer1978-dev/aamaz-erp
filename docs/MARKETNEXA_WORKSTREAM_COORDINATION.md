@@ -1,6 +1,6 @@
 # MarketNexa Workstream Coordination
 
-**Updated:** 17 November 2026
+**Updated:** 17 November 2026 (source and task handover refreshed)
 **Repository:** `aaronpalmer1978-dev/aamaz-erp` (private)
 **Purpose:** Keep six Codex workstreams on a reviewed, versioned source baseline without assuming sessions can message one another or share uncommitted files. The central live queue is [`MARKETNEXA_CODEX_TASK_BOARD.md`](MARKETNEXA_CODEX_TASK_BOARD.md).
 
@@ -32,8 +32,10 @@ Codex 6 independently claims eligible QA items and records Passed, Failed or Blo
 | Purpose | Branch / commit | Review artifact | Scope and status |
 | --- | --- | --- | --- |
 | Existing shared development base | `codex/market-event-pos` at `19c8c3fa3b7591e613fe9e49e06feb8df8be4a4b` | PR #31 is the existing upstream stack | Base only; its draft status is not a merge. |
-| Canonical shared physical inventory | `codex/shared-physical-inventory-baseline` at `03c4fadd27ad686b7fac9cdb3674d4bb8c5d973e` | [Draft PR #32](https://github.com/aaronpalmer1978-dev/aamaz-erp/pull/32) | One commit / 13 paths, migration 037, physical-item UUID, shared product aliases, one physical balance/event history. Exact-head validation: inventory API 16 passed; PGlite 422 assertions across 10 suites passed; frontend build and barcode 7 passed; lint passed with existing warnings. The unchanged demo suite has 2 baseline failures because the synthetic PLA rate effective 2026-11-09 is absent. PGlite is sequential and does not prove PostgreSQL concurrency. |
+| Canonical shared physical inventory | `codex/shared-physical-inventory-baseline` at `d63fff023518d22fc915bd96974d6c54f7ae76e8` | [Draft PR #32](https://github.com/aaronpalmer1978-dev/aamaz-erp/pull/32) | Corrected migration 037; Codex 6 QA-03 scoped PASS for populated-history compatibility only (34 focused assertions: successful metadata backfill, rollback/trigger restoration, historical movement/audit preservation and repeatability). Preserve canonical physical UUID/shared aliases. PR #32 remains draft; this is not full 001-048 migration release, real PostgreSQL concurrency or hosted validation. |
 | Independent master-data pagination/email validation | PR #33 current head `fee5811446b4d89b4b1a8b205eb02c10399d0233` (supersedes initial `c4b5278` and correction `296479d`) | [Draft PR #33](https://github.com/aaronpalmer1978-dev/aamaz-erp/pull/33) | Codex 6 QA-01/02 PASS for the declared migration-through-032 base, product projection and deterministic customer/supplier pagination. This resolves the earlier High schema-dependency and Medium pagination findings for that scoped package. Combined integration with PR #38 and the full migration chain remains pending; no stock posting or accounting changes. |
+| C1/C2 combined application review source | `codex/pr32-pr33-integration-review` at `9af44240f5363214e6b500c80258bedb58d8b23b` (parents: PR #32 `d63fff023518d22fc915bd96974d6c54f7ae76e8` and PR #33 `fee5811446b4d89b4b1a8b205eb02c10399d0233`) | [Draft PR #38](https://github.com/aaronpalmer1978-dev/aamaz-erp/pull/38) | Review-only combined source. QA-06 remains BLOCKED; this merge commit is not accepted integration. It supplies the current read-only product and effective-price API source for C4 draft UI review. |
+| Migration source chain through 048 | PR #40 exact head `ba978b8486d4979a4a5e5c064649b9a7fd150f75`, stacked on PR #32 `d63fff023518d22fc915bd96974d6c54f7ae76e8` | [Draft PR #40](https://github.com/aaronpalmer1978-dev/aamaz-erp/pull/40) | Codex 6 QA-08 scoped PASS for ordered synthetic PGlite replay (706 assertions / 21 scripts). Source package only; no real PostgreSQL concurrency, combined application acceptance or hosted validation. Migration 049 remains unverified/excluded. |
 | C2-MASTER-02 customer/supplier CRUD regression tests | PR #42 head `ee75d3f418e6e0f605cf2ecd96f0d3c6b621e89d`, based on PR #33 `fee5811446b4d89b4b1a8b205eb02c10399d0233` | [Draft PR #42](https://github.com/aaronpalmer1978-dev/aamaz-erp/pull/42), [Issue #34](https://github.com/aaronpalmer1978-dev/aamaz-erp/issues/34) | Test-only database package; Codex 6 QA-10 PASS for tenant isolation, authorization, audit privacy and rollback at this exact head. PGlite/local evidence only; not real-PostgreSQL concurrency, hosted acceptance or integrated application functionality. |
 | Shared dependency tracking | Current open issue | [Issue #34](https://github.com/aaronpalmer1978-dev/aamaz-erp/issues/34) | Tracks inventory, UOM, service-consumable, POS/tender and accounting-event contract work. |
 | Codex 3 Support source review | Existing Codex 3 branch/dirty worktree; no publication commit | [Issue #36](https://github.com/aaronpalmer1978-dev/aamaz-erp/issues/36) | Focused Support API/PGlite/browser checks pass; C3 must review its exact path package. Keep inventory-control documents out of C3 scope. |
@@ -46,7 +48,7 @@ The complete current worktree manifests and per-stream local heads may include l
 - C2 PR #33 and C1's uncommitted TPL/identifier/variant work both touch `backend/products.py` and `frontend/src/components/ProductCatalog.tsx`. PR #33 is independently tested, but these paths must be reconciled on a reviewed integration branch and the combined suite rerun; do not merge the branches mechanically.
 - PR #40 publishes the path-limited migration source for 038–048 (alongside 033–036) and is QA-08 PASS for synthetic source replay. It does not publish/integrate the complete Stage 2 backend/UI/test implementation or establish real PostgreSQL concurrency; Codex 5 may inspect the published source but must not infer implementation authorization.
 
-Codex 3's existing `codex/support-operations` worktree remains dirty and uncommitted; its focused Support API test (11), local synthetic PGlite test (9) and loopback browser test (1) pass. Issue #36 requests C3 path-level review before publication. Codex 4's `marketnexa-pos-plan` checkout is detached at `0e6026a6c0e4c79695d1cd2fd0991990dc975290` with one untracked POS plan. Codex 5's existing checkout is detached at the same baseline and clean. Both may inspect PR #32; no existing checkout is to be reset or overwritten.
+Codex 3's existing `codex/support-operations` worktree remains dirty and uncommitted; its focused Support API test (11), local synthetic PGlite test (9) and loopback browser test (1) pass. Issue #36 requests C3 path-level review before publication. Codex 4's `marketnexa-pos-plan` checkout is detached at `0e6026a6c0e4c79695d1cd2fd0991990dc975290` with one untracked POS plan; it is preserved. For authorized code work, create a separate clean worktree from the published PR #38 exact head `9af44240f5363214e6b500c80258bedb58d8b23b` rather than resetting or overwriting that checkout. Codex 5's existing checkout is detached at the same baseline and clean. Both existing checkouts may inspect the published source; neither is to be reset or overwritten.
 
 ## Stable contracts and remaining gates
 
@@ -59,6 +61,28 @@ The following can be consumed as the current reviewed contract surface:
 5. Product/customer/supplier CRUD can proceed independently when it creates no stock, payment or accounting effect.
 
 The exact request/response and lifecycle contracts still need cross-owner review before dependent posting begins. Issue #34 records the list and reviewer gates: inventory writes and movement corrections beyond migration 037; global UOM/conversion; actual service-consumable capture; POS sale/tender/payment state and reversal; and the idempotent operational-to-accounting event. Related open policies remain in `DECISIONS_REQUIRED.md` (including D-05, D-06, D-07 and applicable variant/recipe decisions). Do not duplicate or re-ask approved D-08/D-18 or D-30 rules. Keep live posting disabled until the responsible API and database authorization, failure, retry, correction and reconciliation tests pass and required policy decisions are approved.
+
+## POS draft read contract, Services dependency and Opening Stock readiness - 17 November 2026
+
+### Exact available POS read surface (reviewed in PR #38 `9af44240f5363214e6b500c80258bedb58d8b23b`)
+
+- `GET /api/business/{business_id}/products` returns active business products with immutable product UUID, SKU, name, base unit, stock tracking and canonical `inventory_item_id`; the list is tenant scoped, authenticated and guarded by `inventory_products` view permission. Price is not included in this projection.
+- `GET /api/business/{business_id}/products/{product_id}/pricing/current?as_of=YYYY-MM-DD` checks the active product, calls `aamaz_get_effective_business_product_price`, and may return `price: null`. It is a read surface only; it does not determine tax or create a sale.
+- `POST /api/business/{business_id}/sales/orders` creates a durable order through `aamaz_create_sales_order`; `POST /api/business/{business_id}/market/events/{event_id}/sales` creates a durable pending event sale. Existing connected `MarketPOS.tsx` uses the market-event write endpoint. These writes are outside the unsaved-draft task.
+
+### C4 bounded implementation package
+
+Codex 4 may implement a product catalog/cart-style **preview** using only the two authenticated GET surfaces above. Keep state in component memory; no local/session storage, no server draft, no transaction endpoint, no tender/payment/receipt, no Services, no price/tax calculation, no inventory reservation/deduction, and no accounting event. Treat null price and API errors explicitly. Label the screen as an unsaved preview, not a completed checkout. Test tenant/auth/read failures and assert the preview makes no writes. Codex 4's detached `marketnexa-pos-plan` tree and untracked plan are preserved; new code belongs in a separate worktree from PR #38's published head. This does not resolve QA-06 or authorize posting.
+
+### C2 canonical Services contract request
+
+No `business_services` table or service-specific backend API was found in the reviewed source. Codex 2 owns the canonical schema/API proposal; record it on Issue #34 and obtain C1 (tenant/security/audit), C4 (POS consumption) and C5 (inventory-consumable relationship) review before implementing that dependency. The proposal must preserve service identity and tenant isolation and keep revenue separate from fulfillment/consumable use. Tax, inventory valuation and accounting policy remain governed by the approved decision register and are not inferred here.
+
+### C5 Opening Stock readiness boundary
+
+The canonical physical inventory identity, product mapping and explicit base unit are reusable identity contracts. The reviewed API has stock/movement/stocktake surfaces and a general adjustment write path, but no dedicated Opening Stock lifecycle. Do not repurpose adjustments or stocktakes as initial balances. Codex 5 may document required opening quantity, unit, location, audit, idempotency, authorization, reconciliation and acceptance contracts; Inventory implementation/posting remains unapproved pending its separate Owner gate.
+
+Issue #34 remains the integration record for location-aware balances, UOM/conversion, service consumables, POS tender/payment/reversal and operational-to-accounting events. No unresolved accounting or tax policy is decided by this source handover.
 
 ## Approved Requirements Library, shared CDR submissions and Development Monitor
 
@@ -83,9 +107,9 @@ Do not move, cherry-pick, merge or copy another worktree's dirty state wholesale
 
 ## Parallel work that can proceed now
 
-- Codex 2: PR #33's earlier High schema-dependency and Medium pagination findings are resolved for the scoped package (QA-01/02 PASS at `fee5811`). C2-MASTER-02 is also complete with QA-10 PASS at PR #42 `ee75d3f`; continue only separately authorized master-data work. No stock posting, UOM conversion, service consumption or accounting-event changes until contracts are approved.
+- Codex 2: PR #33's earlier High schema-dependency and Medium pagination findings are resolved for the scoped package (QA-01/02 PASS at `fee5811`). C2-MASTER-02 has QA-10 PASS at PR #42 `ee75d3f`. Current Issue #34 records C2-MASTER-03 accessibility work at PR #43 `99ad2b22649af4f7fe4dc0c6966572d965cddda5` (6/6 CI; independent QA pending) and an active C2-MASTER-04 debounce claim based on PR #43 with no result SHA recorded yet. After those claims close, C2 should submit the canonical Services schema/API proposal on Issue #34 for C1/C4/C5 review. No stock posting, UOM conversion, service consumption or accounting-event changes until contracts are approved.
 - Codex 3: continue Support & Operations, but publish only its reviewed path manifest and exclude `docs/inventory-control/`; preserve the dirty worktree.
-- Codex 4: POS process/source discovery, non-posting UI and contract tests against PR #32; do not invent tender, settlement, refund or stock-posting rules.
+- Codex 4: implement the authorized product-only checkout-draft preview against PR #38 `9af44240f5363214e6b500c80258bedb58d8b23b`: authenticated GET product list plus effective-price GET; only in-memory unsaved state, no POST, browser storage or transaction writes. Services wait for C2 canonical schema/API proposal. Do not invent tender, settlement, refund, stock-posting or accounting rules.
 - Codex 5: read-only source inspection of PR #32 and PR #40 (including migration 037 tests and the published 033–036/038–048 source package); assess Opening Stock readiness. Inventory feature implementation waits for readiness and separate Owner authorization; PR #40 is not an integrated Stage 2 application baseline.
 - Codex 1: coordinate PRs/issues, resolve shared API contracts with owners, and perform bounded integration review. Keep cross-cutting migrations/security changes out of parallel feature branches without a reviewed contract issue.
 - Codex 6: select eligible QA from the independent queue, comment a source-SHA-specific claim, and own QA outcomes and retests; no finding may be silently downgraded by a developer.

@@ -35,7 +35,8 @@ Live GitHub refs were refreshed for this handover. All listed PRs remain drafts;
 | #32 | `d63fff023518d22fc915bd96974d6c54f7ae76e8` | QA-03 scoped PASS for migration 037 populated-history correction only. Migrations 033–036/038–048 are outside the PR. |
 | #33 | `fee5811446b4d89b4b1a8b205eb02c10399d0233` | QA-01/02 scoped PASS for declared migration-through-032 base and deterministic pagination; combined integration remains pending. |
 | #42 | `ee75d3f418e6e0f605cf2ecd96f0d3c6b621e89d` | C2-MASTER-02 test-only customer/supplier database regression package; QA-10 scoped PASS at comment #6948396759. PGlite/local synthetic evidence only; no real PostgreSQL concurrency or hosted acceptance. |
-| #35 | QA-07 passed exact head b5e864e00e5975abcd4e116d06ffed0f6cd522ec; Codex 6 found a Medium C2 coordination mismatch at 830c176. | This follow-up updates PR #33/C2-MASTER-02 records; Codex 6 exact-head retest is pending. Earlier QA-07 PASS remains scoped to b5e; no integration or hosted acceptance. |
+| #43 | `99ad2b22649af4f7fe4dc0c6966572d965cddda5` | C2-MASTER-03 accessibility implementation; issue reports 6/6 CI, backend 41, 8 focused frontend tests, lint/build with 9 existing unrelated warnings; Codex 6 QA pending. C2-MASTER-04 is separately claimed, based on #43; no result head yet. |
+| #35 | Current PR #35 head is the coordination publication associated with this handover (exact ref at the PR link); earlier QA-07 PASS was for `b5e864e00e5975abcd4e116d06ffed0f6cd522ec`, and the Medium finding was at `830c176`. | Correction is recorded below; Codex 6 exact-head retest is requested after publication. No integration/hosted acceptance. |
 | #37 | 59a279c9dd78df5648d1caec2ff98132e83621c0 | QA-05 scoped PASS for Support CI correction; one Low stale PR-description metadata finding remains with Codex 3. |
 | #38 | `9af44240f5363214e6b500c80258bedb58d8b23b` | Stacked C1/C2 review; QA-06 blocked pending responsible-owner/Codex 6 review and approved shared contracts. PR #40 publishes the migration source separately but does not establish #38 integration. |
 | #39 | f4f9e78337343c4b6839e35a039a34835512cdd9 | QA-09 scoped PASS; Owner approval at comment #6940803040; two non-blocking Low documentation findings remain with PR owner. CDR-20261117-001 remains Awaiting Owner. |
@@ -135,3 +136,34 @@ The Low findings are: (1) SOURCE_REGISTER.md has a superseded QA snapshot that s
 All six workstreams may submit a genuine Owner decision request as a structured CDR REQUEST comment on existing Issue #34. Codex 1 checks that it is not already decided, assigns a CDR ID and links it into the library register; the Owner alone resolves policy. The Development Monitor reads the CDR register, Issue #34 and dependency links, blocked Task Board rows and linked Owner approval comments. The Monitor is read-only and cannot infer or approve decisions.
 
 QA-06 remains BLOCKED on PR #38. Before combined-source QA, require: one reviewable combined source commit/PR with ordered migrations through 048 and compatible PR #33/#38 master-data/application changes; disposable PostgreSQL replay with synthetic populated legacy history; real multi-session PostgreSQL concurrency covering stocktake posting, adjustments, reservations, transfers, tracking conversions, linked corrections, recount/stale conflicts, idempotent retries and tenant/location isolation, with no duplicate movements, negative balances, permission bypasses or deadlocks; connected FastAPI/database tests against that schema and full exact-SHA database/backend/frontend regression checks; review by Codex 1/2/4/5 contract owners followed by Codex 6 independent exact-head QA. Do not invent or assume migration 049. PGlite or CI does not substitute for PostgreSQL concurrency, and hosted acceptance remains a separate gate.
+
+## POS source handover and shared-contract progress - 17 November 2026
+
+### Source versions reviewed
+
+- PR #38 application source: exact head `9af44240f5363214e6b500c80258bedb58d8b23b`, merge parents PR #32 `d63fff023518d22fc915bd96974d6c54f7ae76e8` and PR #33 `fee5811446b4d89b4b1a8b205eb02c10399d0233`. It is a draft combined review source; QA-06 remains BLOCKED.
+- PR #32: exact head `d63fff023518d22fc915bd96974d6c54f7ae76e8`; QA-03 is scoped PASS for migration 037 populated-history correction only.
+- PR #33: exact head `fee5811446b4d89b4b1a8b205eb02c10399d0233`; QA-01/02 are scoped PASS for their declared master-data source/base.
+- PR #40: exact head `ba978b8486d4979a4a5e5c064649b9a7fd150f75`; QA-08 is scoped PASS for ordered synthetic PGlite migration-source replay through 048. It is migration source only, not combined application integration.
+
+### Codex 4: safe checkout-draft interface handover
+
+The reviewed product read API is `GET /api/business/{business_id}/products`; it is authenticated, business-scoped and requires `inventory_products` view permission. The projection includes product UUID, SKU, name, base unit, track-stock flag and canonical inventory UUID; it does not contain price. The read-only price API is `GET /api/business/{business_id}/products/{product_id}/pricing/current?as_of=YYYY-MM-DD`; it may return null and is not a tax decision.
+
+The existing order write (`POST /api/business/{business_id}/sales/orders`) creates a durable sales order via RPC, and the market event write (`POST /api/business/{business_id}/market/events/{event_id}/sales`) records a durable pending market sale. Existing connected MarketPOS invokes the latter. Neither endpoint is suitable for an unsaved cart. Codex 4's authorized slice is product browsing plus an in-memory preview only, with no browser storage or API writes; it excludes Services pending a canonical API, customer order persistence, market-sale persistence, tenders, receipts, returns, tax, inventory changes and accounting events. It must communicate “unsaved preview”. Preserve Codex 4's detached worktree and untracked plan; use a new isolated worktree from PR #38 head for implementation.
+
+### Codex 5: Opening Stock readiness only
+
+Canonical physical inventory UUIDs, product aliases and explicit base units are usable identity prerequisites. No dedicated Opening Stock route/RPC was found; stock, movements, stocktakes and general adjustments do not establish an approved initial-balance workflow. Codex 5 may document acceptance/contracts only. No substitute adjustment/stocktake posting and no Inventory implementation authorization are granted.
+
+### C2 Services and Issue #34
+
+No canonical `business_services` table or service-specific API was found in the reviewed migration/backend source. Codex 2 owns the versioned proposal; C1, C4 and C5 review tenant/security/audit, POS and consumable boundaries on Issue #34 before schema/API implementation. Shared contracts still requiring coordination include location-aware inventory posting, UOM/conversions, service consumable usage, POS tender/payment/reversal, and operational-to-accounting events. Existing approved policies are unchanged; unresolved tax, valuation and accounting decisions remain open.
+
+### Work performed and validation boundary
+
+C1 recorded its source/contract task claim on Issue #34 and updated the Task Board, coordination guide, acceptance register and this handover in the PR #35 documentation branch. Source inspection was read-only. No application code, database migrations, tests, services or other worktrees were changed. No test suite was run because this update changes coordination documentation only; document validation and exact publication SHA are reported in the current Owner handover.
+
+### Current Codex 2 task claims discovered on Issue #34
+
+Issue #34 now records C2-MASTER-03: accessible customer/supplier audit-history dialogs at PR #43 exact head `99ad2b22649af4f7fe4dc0c6966572d965cddda5`; the issue reports 8 frontend master-data tests, 41 backend tests, lint/build with 9 pre-existing unrelated warnings and 6/6 GitHub checks. Independent Codex 6 review remains pending. A separate C2-MASTER-04 search-debounce claim is on branch `codex/master-data-search-debounce`, based on PR #43 exact head; its result SHA/PR was not present in the records inspected. Both are preserved as active C2 tasks. The canonical Services schema/API proposal is requested as the next contract deliverable after these claims are completed or separately reprioritized; no service implementation is assumed.
