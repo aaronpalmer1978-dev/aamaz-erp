@@ -118,6 +118,7 @@ function MarketCheckoutPreviewSession({ business }: { business: BusinessContext 
   function cancelPreview() {
     setBasket([])
     setSelectedId('')
+    setPriceState(null)
     setPhase('edit')
     setAnnouncement('Preview cancelled. The basket has been cleared.')
   }
@@ -139,7 +140,10 @@ function MarketCheckoutPreviewSession({ business }: { business: BusinessContext 
         <div className="market-checkout-controls">
           <label htmlFor="market-checkout-product">Product</label>
           <select id="market-checkout-product" value={selectedId} onChange={event => {
-            setSelectedId(event.target.value)
+            const nextSelectedId = event.target.value
+            if (nextSelectedId === selectedId) return
+            setPriceState(nextSelectedId ? { productId: nextSelectedId, status: 'loading', price: null } : null)
+            setSelectedId(nextSelectedId)
           }} disabled={phase === 'review'}>
             <option value="">Choose a product</option>{products.map(product => <option key={product.id} value={product.id}>{product.sku} · {product.product_name}</option>)}
           </select>

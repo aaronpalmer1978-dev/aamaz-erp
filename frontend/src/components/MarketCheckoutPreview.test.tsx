@@ -208,6 +208,47 @@ describe('MarketCheckoutPreview', () => {
     expect(calls.some(call => /sales|stock|movement|payment|accounting|receipt/i.test(call.url))).toBe(false)
   })
 
+  it('invalidates cached price on reselect and cancellation until a fresh read succeeds', async () => {
+    const user = userEvent.setup()
+    vi.mocked(supabase.auth.getSession).mockResolvedValue({ data: { session: { access_token: 'synthetic-token' } }, error: null } as never)
+    let priceAttempts = 0
+    let resolveSecondPrice!: (response: Response) => void
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input)
+      if (url.includes('/products?')) return json({ products: [productA] })
+      if (url.includes('/pricing/current')) {
+        priceAttempts += 1
+        if (priceAttempts === 1) return json({ price: { price_inclusive: '12.50' } })
+        if (priceAttempts === 2) return new Promise<Response>(resolve => { resolveSecondPrice = resolve })
+        return json({ detail: 'Fresh price unavailable' }, 503)
+      }
+      return json({ detail: 'Unexpected request' }, 404)
+    }))
+
+    render(<MarketCheckoutPreview business={tenantA} />)
+    const picker = await screen.findByRole('combobox', { name: 'Product' })
+    const addButton = screen.getByRole('button', { name: 'Add product' })
+
+    await user.selectOptions(picker, 'product-a')
+    expect(await screen.findByText('Current price: 12.50')).toBeTruthy()
+
+    await user.selectOptions(picker, '')
+    await user.selectOptions(picker, 'product-a')
+    expect(await screen.findByText('Loading current price…')).toBeTruthy()
+    expect(addButton.hasAttribute('disabled')).toBe(true)
+    await waitFor(() => expect(resolveSecondPrice).toBeTypeOf('function'))
+    resolveSecondPrice(json({ price: { price_inclusive: '14.00' } }))
+    expect(await screen.findByText('Current price: 14.00')).toBeTruthy()
+    await user.click(addButton)
+    await user.click(screen.getByRole('button', { name: 'Cancel preview' }))
+
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Product' }), 'product-a')
+    expect(await screen.findByText('Fresh price unavailable')).toBeTruthy()
+    expect(screen.queryByText('Current price: 14.00')).toBeNull()
+    expect(addButton.hasAttribute('disabled')).toBe(true)
+    expect(priceAttempts).toBe(3)
+  })
+
   it('renders loading and empty states accessibly', async () => {
     let resolveFetch!: (response: Response) => void
     vi.mocked(supabase.auth.getSession).mockResolvedValue({ data: { session: { access_token: 'synthetic-token' } }, error: null } as never)
