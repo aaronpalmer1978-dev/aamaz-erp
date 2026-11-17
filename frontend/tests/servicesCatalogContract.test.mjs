@@ -38,6 +38,21 @@ test('price reference is separate, exact-decimal, tenant-scoped, and synthetic',
   assert.equal('accounting_event_id' in price, false)
 })
 
+test('zero-price fixture preserves the unresolved policy gate without accepting or rejecting it', () => {
+  assert.equal(contract.metadata.zero_price_eligibility, 'unresolved')
+  assert.equal(contract.zeroPriceCandidate.amount, '0.00')
+  assert.equal(typeof contract.zeroPriceCandidate.amount, 'string')
+  assert.equal(contract.zeroPriceCandidate.eligible_for_sale, null)
+  assert.equal(contract.zeroPriceCandidate.purpose, 'shape_only_policy_unresolved')
+})
+
+test('proposal uses existing generic permissions and leaves price selection/conflicts gated', () => {
+  assert.equal(contract.metadata.permission_model, 'existing_generic_module_action_registry')
+  assert.equal(contract.metadata.new_permission_keys_proposed, false)
+  assert.equal(contract.metadata.effective_price_selection, 'proposal_pending_codex1_review')
+  assert.equal(contract.metadata.price_conflict_handling, 'proposal_pending_codex1_review')
+})
+
 test('cross-tenant reference example uses a distinct tenant and remains a denial case', () => {
   const { tenantB, crossTenantAttempt, denial } = contract
   assert.equal(crossTenantAttempt.business_id, tenantB.id)
@@ -58,7 +73,7 @@ test('the contract fixture declares synthetic-only and non-production scope', ()
   assert.equal(contract.metadata.synthetic_only, true)
   assert.equal(contract.metadata.runtime_implementation_present, false)
   assert.equal(contract.metadata.posting_authorized, false)
-  assert.equal(contract.metadata.version, '0.2')
+  assert.equal(contract.metadata.version, '0.3')
   assert.deepEqual(contract.metadata.supported_visibility, ['internal', 'point_of_sale'])
   assert.equal(contract.metadata.supported_visibility.includes('public_catalog'), false)
 })

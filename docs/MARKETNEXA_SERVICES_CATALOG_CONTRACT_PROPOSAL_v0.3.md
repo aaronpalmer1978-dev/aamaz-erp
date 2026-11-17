@@ -1,7 +1,7 @@
-# MarketNexa Services Catalog Contract Proposal v0.2
+# MarketNexa Services Catalog Contract Proposal v0.3
 
-**Status:** Draft revision responding to Codex 4's bounded POS review. Codex 1 shared-contract review and Codex 6 independent QA remain pending. Nothing here is an approved database or API contract.
-**Owner:** Codex 2. **Prepared:** 17 November 2026. **Supersedes:** proposal v0.1 at PR #49's initial head.
+**Status:** Draft correction responding to Codex 1 shared-contract feedback and Codex 6's Low finding. Nothing here is an approved database or API contract.
+**Owner:** Codex 2. **Prepared:** 18 November 2026. **Supersedes:** proposal v0.2 at PR #49 head `fc1466ec26fa64c1b1f0e5472d2351780081aa0f` (which superseded v0.1).
 **Scope:** Tenant-owned service definitions, catalog visibility, references to service price records, and read/write API shape. This is a proposal only: no migration, runtime endpoint, service transaction, posting, or shared policy is introduced.
 
 ## 1. Requirements and source alignment
@@ -50,17 +50,17 @@ Candidate `business_service_price_versions` fields:
 | Field | Proposed rule |
 |---|---|
 | `id`, `business_id`, `service_id` | UUID identity and tenant-scoped composite FK to `business_services(business_id,id)`. |
-| `effective_on` | Required date; effective-date conflict/overlap behavior to match the reviewed product-price RPC only if C1 approves reuse. |
-| `amount` | Positive decimal, exact string at the API boundary; precision/scale to be agreed with C1/C7. |
+| `effective_on` | Required date. Proposed selection for an as-of date: consider versions with `effective_on <= as_of`, then select the latest effective date and the terminal immutable revision for that date. This follows the shape of the existing product-price read pattern, but reuse and exact semantics require C1 approval. |
+| `amount` | Exact decimal represented as a string at the API boundary. A positive-only constraint is a candidate validation rule, not an approved rule: zero-price eligibility is unresolved. Precision/scale and whether zero is storable/selectable require the relevant contract and Owner policy gates. |
 | `currency_code` | Tenant currency snapshot or configured currency reference; source of truth and change behavior require C1 review. |
 | `price_basis` | Candidate tenant-facing basis (`fixed`, `per_unit`, `per_time`, `quote`); allowed values and quantity/UOM semantics require C4/C5 review. This must not silently introduce unit conversion. |
 | `tax_treatment_ref` | Optional future reference to Mod 7's approved tax contract; no local tax rules or rate calculation in this package. |
-| `supersedes_price_id` | Nullable self-reference scoped by `business_id`; revisions must preserve prior immutable versions. Exact branching/conflict semantics require C1 review. |
+| `supersedes_price_id` | Nullable self-reference scoped by `business_id`; revisions must preserve prior immutable versions. Proposed conflict behavior: one root version per tenant/service/effective date; a competing root or competing child revision returns a conflict, never an arbitrary winner. Exact constraints, correction-chain behavior, idempotency, and reuse of product-price RPC patterns require C1 review. |
 | `reason`, `idempotency_key`, `request_fingerprint`, `created_by`, `created_at` | Candidate append-only/audit/idempotency fields aligned with product-price versioning. Exact RPC invariants require C1 review. |
 
-Each price version is immutable. Corrections/revisions create a linked version. A `GET current` query selects the effective record as of a supplied date and returns null when none exists; deterministic tie-breaking and correction selection must be finalized by C1. A sale must snapshot the selected version under the separate Mod 2 transaction contract. The catalog API must not create a sale or recognize revenue.
+Each price version is immutable. Corrections/revisions create a linked version. Proposed `GET current?as_of=...` selection is the latest eligible `effective_on` date not later than `as_of`, followed by its terminal revision; no eligible version returns null. A duplicate root for the same date or an ambiguous revision branch is a conflict (409), not a tie broken by insertion time. This is a reviewable candidate aligned with the existing product-price read pattern, not a finalized contract: C1 must confirm date selection, root/revision constraints, conflict mapping, and RPC reuse before a runtime consumer relies on it. A sale must snapshot the selected version under the separate Mod 2 transaction contract. The catalog API must not create a sale or recognize revenue.
 
-**Pricing decisions intentionally left open:** whether prices are inclusive or exclusive of tax; supported price bases and quantity rules; currency snapshot semantics; future-dated price conflict/revision behavior; tax reference and display fields; who can create/change prices by default; and whether a zero-priced or quote-only service may be sold. These need contract-owner review and, where policy is involved, an Owner decision. Do not infer these from product pricing.
+**Pricing decisions intentionally left open:** whether prices are inclusive or exclusive of tax; supported price bases and quantity rules; currency snapshot semantics; whether zero is valid/storable/selectable and whether quote-only services may be sold; tax reference and display fields; and who can create/change prices by default. These need contract-owner review and, where policy is involved, an Owner decision. Do not infer these from product pricing.
 
 ## 4. Proposed API surface
 
@@ -68,16 +68,16 @@ All paths are tenant-scoped and authenticated: `/api/business/{business_id}/serv
 
 | Method / path | Purpose | Proposed permission |
 |---|---|---|
-| `GET /services` | Filter/search and page tenant services. Stable order `(service_name ASC, id ASC)`; support `q`, `include_inactive` (default false), `visibility`, `limit` (1–200), `offset` (>=0). New-sale discovery explicitly uses `visibility=point_of_sale` and active services only; inactive/historical reads are a separate authorized management/history use. | `services_catalog.view` |
-| `POST /services` | Create a service definition only; no price, inventory or transaction side effect. | `services_catalog.create` |
-| `GET /services/{service_id}` | Read one service. | `services_catalog.view` |
-| `PATCH /services/{service_id}` | Edit supplied descriptive/configuration fields; reject empty patch, null required fields, or tenant/identity changes. | `services_catalog.edit` |
-| `POST /services/{service_id}/archive` | Soft archive/deactivate. No deletion or side effect on completed transactions. | `services_catalog.edit` (or a reviewed archive action) |
-| `POST /services/{service_id}/pricing` | Proposed create/revise price version; separate from definition write. | Candidate `services_catalog.edit`; C1 must decide if a separate pricing permission is needed. |
-| `GET /services/{service_id}/pricing/current?as_of=YYYY-MM-DD` | Read effective price reference as of a date. | `services_catalog.view` |
-| `GET /services/{service_id}/pricing/history?limit=1..100` | Read append-only price versions. | `services_catalog.view`; additional visibility requirements require C1 review. |
+| `GET /services` | Filter/search and page tenant services. Stable order `(service_name ASC, id ASC)`; support `q`, `include_inactive` (default false), `visibility`, `limit` (1–200), `offset` (>=0). New-sale discovery explicitly uses `visibility=point_of_sale` and active services only; inactive/historical reads are a separate authorized management/history use. | Existing generic module/action permission registry; exact registered module/action mapping must be confirmed by C1. |
+| `POST /services` | Create a service definition only; no price, inventory or transaction side effect. | Existing generic module/action permission registry; exact registered module/action mapping must be confirmed by C1. |
+| `GET /services/{service_id}` | Read one service. | Existing generic module/action permission registry; exact registered module/action mapping must be confirmed by C1. |
+| `PATCH /services/{service_id}` | Edit supplied descriptive/configuration fields; reject empty patch, null required fields, or tenant/identity changes. | Existing generic module/action permission registry; exact registered module/action mapping must be confirmed by C1. |
+| `POST /services/{service_id}/archive` | Soft archive/deactivate. No deletion or side effect on completed transactions. | Existing generic module/action permission registry; archive action mapping must be confirmed by C1. |
+| `POST /services/{service_id}/pricing` | Proposed create/revise price version; separate from definition write. | Existing generic module/action permission registry; price action mapping must be confirmed by C1. |
+| `GET /services/{service_id}/pricing/current?as_of=YYYY-MM-DD` | Read effective price reference as of a date. | Existing generic module/action permission registry; exact registered module/action mapping must be confirmed by C1. |
+| `GET /services/{service_id}/pricing/history?limit=1..100` | Read append-only price versions. | Existing generic module/action permission registry; exact registered module/action mapping must be confirmed by C1. |
 
-The proposed `services_catalog` module key is not in the current shared permission key list. It must not be added by Codex 2. Codex 1 must approve and implement the module key, role defaults, override/RLS functions, and authenticated endpoint plumbing before application implementation. Owner/Admin/staff defaults are deliberately unspecified here.
+This proposal introduces no permission key, module key, or role default. The reviewed shared contract uses a generic module/action permission registry with backend checks and RLS; C1 must identify which already-registered module/action entries govern service catalog operations, and confirm any necessary registry evolution through shared-contract review. Do not assume `services_catalog.*` keys exist or add them from this proposal. Owner/Admin/staff defaults remain unspecified.
 
 ### 4.1 Create request / response example
 
@@ -210,9 +210,9 @@ Candidate response:
 - `service_code` is case-insensitively unique within a tenant. A duplicate returns `409`; the same code in another tenant is allowed.
 - Validate `visibility` against the reviewed enum. Reject unsupported enum values rather than silently coercing them.
 - Reject unknown JSON fields, empty updates, attempts to change UUID/tenant/timestamps, and null for required fields.
-- Use exact decimal strings for amount. Validate positive range/scale only after C1/C7 selects numeric precision and zero/quote policy. Never use binary floating-point for money.
+- Use exact decimal strings for amount. Positive-only validation is a candidate rule pending precision/scale agreement and the unresolved zero-price policy; this proposal does not assert that zero is accepted or rejected. Codex 1 confirms the shared numeric contract; any future tax reference is owned by Mod 7 (Tax). Codex 7 is the Development Planner, not the tax owner. Never use binary floating-point for money.
 - Validate price records point to an active service in the same tenant and, if a tax reference is supplied, to a tax record in the same tenant. Enforce with composite tenant FKs and transactional RPC checks.
-- Proposed errors: `401` unauthenticated; `403` authenticated but no membership/permission; `404` unknown, inactive-for-new-selection, or foreign-tenant service (indistinguishable); `409` duplicate code/idempotency conflict; `422` invalid shape/field/range; `503` unavailable dependency or malformed upstream response. Do not include another tenant's IDs or existence in error details.
+- Proposed errors: `401` unauthenticated; `403` authenticated but no membership/permission; `404` unknown, inactive-for-new-selection, or foreign-tenant service (indistinguishable); `409` duplicate code/idempotency conflict or ambiguous effective-date/revision conflict; `422` invalid shape/field/range; `503` unavailable dependency or malformed upstream response. Exact pricing conflict mapping remains subject to C1 review. Do not include another tenant's IDs or existence in error details.
 - For idempotent price creation, same key + same canonical request returns the original version; same key + different request returns a conflict. This behavior is proposed for review and must align with existing RPC conventions.
 
 ## 6. Tenant isolation, permissions, audit, history
@@ -235,10 +235,10 @@ Any future service-consumable relation must point to the canonical tenant-owned 
 
 | Reviewer | Questions / required confirmation |
 |---|---|
-| Codex 1 (contract owner) | Confirm table naming, UUID/tenant/audit/RLS conventions, composite uniqueness, permission module key/defaults, REST vs RPC write pattern, soft-archive rules, and price-history/idempotency reuse. Publish a reviewed contract/source baseline before implementation. |
-| Codex 4 (POS) | The v0.2 revision incorporates the bounded review: active POS visibility filtering, a minimal read projection, opaque price-version reference, exact amount/currency/basis, no POS arithmetic, and no tax reference in the POS projection. POS implementation review remains separate. |
+| Codex 1 (contract owner) | Confirm table naming, UUID/tenant/audit/RLS conventions, composite uniqueness, mapping to the existing generic module/action permission registry (without assuming new keys), REST vs RPC write pattern, soft-archive rules, and price-history/idempotency reuse. Publish a reviewed contract/source baseline before implementation. |
+| Codex 4 (POS) | The v0.3 revision retains the bounded review: active POS visibility filtering, a minimal read projection, opaque price-version reference, exact amount/currency/basis, no POS arithmetic, and no tax reference in the POS projection. POS implementation review remains separate. |
 | Codex 5 (Inventory) | Confirm the explicit separation and the future service-to-canonical-inventory reference boundary. No consumable table or posting is requested in this proposal. |
-| Codex 1 / Codex 7 tax owner | Define tax reference shape and how service prices become tax snapshots. No tax class, rate, inclusive/exclusive choice, or calculation is selected here. |
+| Mod 7 (Tax) contract owner | Define any future tax reference shape and how service prices become tax snapshots. No tax class, rate, inclusive/exclusive choice, or calculation is selected here. Codex 7 is the Development Planner and does not own tax policy. |
 | Owner, only if a genuine business choice remains | Confirm whether zero-priced or quote-only services may be offered or selected for sale, and any business-specific restrictions on service price bases. Permission defaults and API mechanics belong to C1; tax treatment requires the Mod 7 contract and applicable professional review. |
 
 **Implementation gate:** C1/C4/C5 review and an explicit versioned shared contract are required before Codex 2 creates tables, production APIs, permission keys or runtime behavior. Separate Owner approval remains required for unresolved business policy. Hosted or live-system validation is not covered.

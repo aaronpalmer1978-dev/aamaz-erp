@@ -1,11 +1,16 @@
 {
   "metadata": {
     "status": "proposal-fixture",
-    "version": "0.2",
+    "version": "0.3",
     "supported_visibility": ["internal", "point_of_sale"],
     "synthetic_only": true,
     "runtime_implementation_present": false,
-    "posting_authorized": false
+    "posting_authorized": false,
+    "permission_model": "existing_generic_module_action_registry",
+    "new_permission_keys_proposed": false,
+    "zero_price_eligibility": "unresolved",
+    "effective_price_selection": "proposal_pending_codex1_review",
+    "price_conflict_handling": "proposal_pending_codex1_review"
   },
   "tenantA": {
     "id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
@@ -62,6 +67,11 @@
     "tax_treatment_ref": null,
     "reason": "Initial synthetic catalog price",
     "idempotency_key": "synthetic-service-price-001"
+  },
+  "zeroPriceCandidate": {
+    "amount": "0.00",
+    "purpose": "shape_only_policy_unresolved",
+    "eligible_for_sale": null
   },
   "price": {
     "id": "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
