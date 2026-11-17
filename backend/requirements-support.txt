@@ -1,0 +1,3 @@
+# Optional local synthetic fixture server, separate from ERP production dependencies.
+-r requirements.txt
+uvicorn==0.54.0

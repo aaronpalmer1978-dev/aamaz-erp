@@ -1,0 +1,15 @@
+{
+  "name": "marketnexa-support-local",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test database.test.mjs",
+    "test:browser": "playwright test"
+  },
+  "dependencies": {
+    "@electric-sql/pglite": "0.5.16"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.65.0"
+  }
+}
