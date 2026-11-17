@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Archive, ClipboardList, Edit3, RotateCcw, Users, X } from 'lucide-react'
 import type { BusinessContext } from './AuthGate'
 import { supabase } from '../lib/supabase'
 import { MASTER_DATA_PAGE_SIZE, buildMasterDataPageParams, nextPageOffset, pageNumber, previousPageOffset } from '../lib/masterDataPaging'
+import { scheduleDebouncedValue } from '../lib/debounce'
 import { useAccessibleDialog } from '../hooks/useAccessibleDialog'
 import './CustomerDirectory.css'
 
@@ -80,6 +81,10 @@ async function api<T>(path: string, method = 'GET', body?: unknown): Promise<T> 
 export default function CustomerDirectory({ business }: { business: BusinessContext }) {
   const [customers, setCustomers] = useState<Customer[]>([])
   const [query, setQuery] = useState('')
+  const [searchQuery, setSearchQuery] = useState('')
+  const [searchRevision, setSearchRevision] = useState(0)
+  const [searchPending, setSearchPending] = useState(false)
+  const cancelSearchTimer = useRef<(() => void) | null>(null)
   const [includeInactive, setIncludeInactive] = useState(false)
   const [pageOffset, setPageOffset] = useState(0)
   const [hasMore, setHasMore] = useState(false)
@@ -100,14 +105,32 @@ export default function CustomerDirectory({ business }: { business: BusinessCont
   const root = '/api/business/' + business.id
   const canManage = business.role === 'owner'
 
+  function updateSearch(value: string) {
+    setQuery(value)
+    setLoading(true)
+    setError('')
+    setSearchPending(true)
+    cancelSearchTimer.current?.()
+    cancelSearchTimer.current = scheduleDebouncedValue(value, 250, settledQuery => {
+      cancelSearchTimer.current = null
+      setSearchQuery(settledQuery)
+      setPageOffset(0)
+      setSearchRevision(revision => revision + 1)
+      setSearchPending(false)
+    })
+  }
+
+  useEffect(() => () => cancelSearchTimer.current?.(), [])
+
   const reload = useCallback(async () => {
     if (!canManage) {
       setCustomers([])
       setLoading(false)
       return
     }
+    if (searchPending) return
     try {
-      const params = buildMasterDataPageParams(query, includeInactive, pageOffset)
+      const params = buildMasterDataPageParams(searchQuery, includeInactive, pageOffset)
       const suffix = params.size ? '?' + params.toString() : ''
       const result = await api<CustomerResponse>(root + '/customers' + suffix)
       setCustomers(result.customers)
@@ -120,12 +143,13 @@ export default function CustomerDirectory({ business }: { business: BusinessCont
     } finally {
       setLoading(false)
     }
-  }, [canManage, includeInactive, pageOffset, query, root])
+  }, [canManage, includeInactive, pageOffset, root, searchPending, searchQuery])
 
   useEffect(() => {
     let current = true
     if (!canManage) return () => { current = false }
-    const params = buildMasterDataPageParams(query, includeInactive, pageOffset)
+    if (searchPending) return () => { current = false }
+    const params = buildMasterDataPageParams(searchQuery, includeInactive, pageOffset)
     const suffix = params.size ? '?' + params.toString() : ''
     void api<CustomerResponse>(root + '/customers' + suffix)
       .then(result => { if (current) { setCustomers(result.customers); setHasMore(result.has_more); setError('') } })
@@ -138,7 +162,7 @@ export default function CustomerDirectory({ business }: { business: BusinessCont
       })
       .finally(() => { if (current) setLoading(false) })
     return () => { current = false }
-  }, [canManage, includeInactive, pageOffset, query, root])
+  }, [canManage, includeInactive, pageOffset, root, searchPending, searchQuery, searchRevision])
 
   async function refreshFromFirstPage() {
     setLoading(true)
@@ -290,7 +314,7 @@ export default function CustomerDirectory({ business }: { business: BusinessCont
 
       <section className="cd-panel" aria-label="Customer list">
         <div className="cd-toolbar">
-          <label className="cd-search">Search name or customer ID<input value={query} onChange={event => { setLoading(true); setError(''); setPageOffset(0); setQuery(event.target.value) }} maxLength={80} /></label>
+          <label className="cd-search">Search name or customer ID<input value={query} onChange={event => updateSearch(event.target.value)} maxLength={80} /></label>
           <label className="cd-toggle"><input type="checkbox" checked={includeInactive} onChange={event => { setLoading(true); setError(''); setPageOffset(0); setIncludeInactive(event.target.checked) }} /> Include inactive</label>
         </div>
         <div className="cd-table-wrap">
