@@ -332,7 +332,7 @@ Add a Core data-export/restore milestone before any hosted tenant cutover or loc
 
 - **Codex 1:** Core Platform, Administration, security, shared contracts and integration. A2 local acceptance is owner-approved; coordinate review rather than duplicating A2 implementation.
 - **Codex 2:** Products, Services, Customers and Suppliers. Independent master-data pagination/email validation is published in draft PR #33; its original dirty worktree is preserved. No stock posting, universal UOM/conversion, service-consumption or accounting interface without a reviewed contract.
-- **Codex 3:** Help & Support, operator console, monitoring and recovery. Its existing dirty support worktree remains isolated; focused support tests pass (11), and no source has been published from that worktree.
+- **Codex 3:** Help & Support, operator console, monitoring and recovery. Its existing dirty support worktree remains isolated; focused API (11), PGlite (9) and loopback browser (1) tests pass. Issue #36 requests C3's path-level review; no source has been published from that worktree.
 - **Codex 4:** Market POS. Its existing checkout is detached at the older baseline with a local planning document; it may inspect draft PR #32 and continue non-posting source/contract discovery. Do not add tenders or stock posting against unreviewed interfaces.
 - **Codex 5:** Inventory & Stock Control owner (Opening Stock, Stocktakes, Locations, Transfers and Adjustments). Its existing clean checkout is detached at the older baseline; it may inspect draft PR #32 for migration 037 and canonical physical identity. Inventory implementation remains unauthorized pending readiness and separate authorization. Local migrations 038–048 are not in PR #32.
 
