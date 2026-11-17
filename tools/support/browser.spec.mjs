@@ -541,3 +541,32 @@ test('requester and tenant Owner share ticket history while another tenant is de
  await expect(page.getByRole('button',{name:/Synthetic shared tenant history/})).toHaveCount(0)
  await page.getByRole('button',{name:'End local session'}).click()
 })
+
+test('keeps the selected ticket visible after a failed detail refresh and recovers on retry',async({page})=>{
+ page.setDefaultTimeout(5000)
+ await connect(page,'tenant',staff)
+ await expect(page.getByRole('status')).toHaveText('Support loaded.',{timeout:45000})
+ await page.getByLabel('Subject',{exact:true}).fill('Synthetic detail refresh recovery')
+ await page.getByRole('combobox',{name:'Category'}).selectOption('help')
+ await page.getByLabel('Description',{exact:true}).fill('Last successfully loaded ticket detail stays visible.')
+ const createdResponse=page.waitForResponse(response=>response.request().method()==='POST'&&response.url().includes(`/api/business/${A}/support/tickets`))
+ await page.getByRole('button',{name:'Submit ticket',exact:true}).click()
+ const created=await (await createdResponse).json()
+ await expect(page.getByText('Last successfully loaded ticket detail stays visible.',{exact:true})).toBeVisible({timeout:45000})
+
+ let failNextDetail=true
+ await page.route(`**/api/business/${A}/support/tickets/${created.id}`,async route=>{
+  if(route.request().method()==='GET'&&failNextDetail){failNextDetail=false;return route.abort()}
+  await route.continue()
+ })
+ await page.getByRole('button',{name:'Refresh ticket',exact:true}).click()
+ await expect(page.getByRole('alert')).toHaveText(/fetch/i)
+ await expect(page.getByRole('status')).toHaveText('Update failed. Review the alert above.')
+ await expect(page.getByRole('heading',{name:'Synthetic detail refresh recovery',exact:true})).toBeVisible()
+ await expect(page.getByText('Last successfully loaded ticket detail stays visible.',{exact:true})).toBeVisible()
+
+ await page.getByRole('button',{name:'Refresh ticket',exact:true}).click()
+ await expect(page.getByRole('status')).toHaveText('Support updated.')
+ await expect(page.getByText('Last successfully loaded ticket detail stays visible.',{exact:true})).toBeVisible()
+ await page.getByRole('button',{name:'End local session'}).click()
+})
