@@ -373,9 +373,18 @@ test('preserves and safely retries a private operator note after a transient fai
  expect(attempts[1].key).toBe(attempts[0].key)
  expect(attempts.map(attempt=>attempt.payload.body)).toEqual(['PRIVATE SYNTHETIC NOTE RETAINED ON RETRY','PRIVATE SYNTHETIC NOTE RETAINED ON RETRY'])
 
+ const operatorAudit=op.locator('details').filter({has:op.getByText('Support audit history',{exact:true})})
+ await operatorAudit.locator('summary').click()
+ await expect(operatorAudit).toContainText('noted · internal')
+ await expect(operatorAudit).not.toContainText('PRIVATE SYNTHETIC NOTE RETAINED ON RETRY')
+
  await page.getByRole('button',{name:'Refresh ticket',exact:true}).click()
  await idle(page)
  await expect(page.getByText('PRIVATE SYNTHETIC NOTE RETAINED ON RETRY',{exact:true})).toHaveCount(0)
+ const requesterAudit=page.locator('details').filter({has:page.getByText('Support audit history',{exact:true})})
+ await requesterAudit.locator('summary').click()
+ await expect(requesterAudit).not.toContainText('noted')
+ await expect(requesterAudit).not.toContainText('PRIVATE SYNTHETIC NOTE RETAINED ON RETRY')
  await op.unroute(notePath)
  await op.getByRole('button',{name:'End local session'}).click()
  await page.getByRole('button',{name:'End local session'}).click()
