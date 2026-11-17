@@ -48,6 +48,22 @@ Applies to Codex 1–6 under the standing development model. The mechanism is Gi
 
 **Current specific handover:** Codex 5 reports C5-INV-03 synthetic Stocktake Templates built and locally tested (11/11 stocktake, 13/13 Opening Stock, build/lint) but **uncommitted due to a local Git commit failure in a detached worktree**. Keep that worktree and all eight changed paths intact; Codex 5 must safely create/publish its own commit and draft PR before Codex 6 can review an exact SHA. PR #48 is separate and unchanged. This operational status is not a QA result.
 
+## Self-service blocker handling and escalation boundaries (Owner approved, 17 November 2026)
+
+The original workstream owns routine repair and publication. Codex 1 is **not** the first-line help desk for Codex 2–5 local failures. Codex 6 maintains independent QA and blocker visibility; Development Management's authenticated publication channel can record already-approved handovers without requiring Codex 1 to fix local problems.
+
+| Blocker | First responsible actor | Independent verification / escalation |
+| --- | --- | --- |
+| Module bug, regression, lint/test failure, missing evidence | Original implementing Codex | Codex 6 independently retests exact new head and tracks finding |
+| Detached HEAD, local commit failure, safe branch creation, clean-worktree publication, own browser tab cleanup | Codex that owns the local worktree | Provide specific Git command/error and safe evidence; publication coordinator only if authenticated GitHub actions unavailable |
+| GitHub issue 404 / absent `gh` / missing PR write capability | Owning Codex explores already-authorised Git remote/connector workflow without new privileges; if still blocked, produces full handover | Authenticated Development Management coordinator records claims/PR/QA handovers; Codex 1 only if source/shared coordination conflict exists |
+| Shared migration, tenant authentication, cross-module API, permissions or integration conflict | Codex 1 coordinates with affected workstream owners | Codex 6 tracks and independently tests affected acceptance claims |
+| New feature implementation, business rule, posting, hosted access or deployment gate | Owner via Development Management | Do not begin restricted operation without explicit approval |
+
+All substantive blockers are recorded against the relevant PR/Issue #34 with owner, source SHA (or explicit uncommitted status), reproducible evidence, severity and required next step so Codex 6 can follow them. A blocking status is not itself permission for another workstream to edit a local dirty checkout. Fixes are published as exact-source commits in draft PRs, then independently retested. Local inactive Codex processes are not started by notifications. Never invent a next task merely to keep a session running.
+
+**Current C5 example:** C5-INV-03 is Owner-approved and locally test-passing, but its eight-path detached worktree contains uncommitted changes after a failed commit attempt. Codex 5 must preserve its own changes, diagnose the error, safely create a named branch/commit, push if authorised and request a separate draft PR/QA review. Neither Codex 1 nor Codex 6 should take over the dirty worktree. PR #48 remains untouched.
+
 ## Central Task Board, claims and independent QA
 
 `docs/MARKETNEXA_CODEX_TASK_BOARD.md` is the current cross-stream snapshot. GitHub issues and PRs remain the authoritative individual task records. Before claiming work, each session reads the current board and linked record, verifies no active claim, branch/HEAD, dependencies and existing authorization, then comments with the stable task ID, workstream, branch/full SHA, bounded scope and timestamp. Progress and completion comments record paths/commit, exact tests/results, limitations, blockers and next action. Do not take over another stream's active task or unpublished dirty worktree.
