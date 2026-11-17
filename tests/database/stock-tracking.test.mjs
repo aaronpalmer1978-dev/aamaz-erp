@@ -44,8 +44,25 @@ try {
     .filter(name => name.endsWith('.sql')).sort();
   const trackingMigration = '202611070026_stock_tracking_barcode_scope.sql';
   const physicalInventoryMigration = '202611090037_shared_physical_inventory_identity.sql';
+  const stockLocationsMigration = '202611100038_stock_locations_and_transfers.sql';
+  const locationReservationsMigration = '202611100039_location_aware_stock_reservations.sql';
+  const stocktakeSerializationMigration = '202611100040_stocktake_creation_serialization.sql';
+  const variantInventoryMigration = '202611100041_variant_inventory_tracking.sql';
+  const stocktakeTemplatesMigration = '202611100042_stocktake_templates_and_workflow.sql';
+  const stocktakeWorkflowRpcsMigration = '202611100043_stocktake_workflow_rpcs.sql';
+  const stocktakeStaleReviewMigration = '202611160044_stocktake_stale_review_return.sql';
+  const trackingModeConversionMigration = '202611160045_tracking_mode_conversion.sql';
+  const stocktakeCorrectionMigration = '202611160046_posted_stocktake_corrections.sql';
+  const stocktakePostSerializationMigration = '202611160047_stocktake_post_idempotency_serialization.sql';
+  const correctionLockOrderMigration = '202611160048_stocktake_correction_lock_order.sql';
   for (const migration of migrations.filter(name =>
-    name !== trackingMigration && name !== physicalInventoryMigration)) {
+    name !== trackingMigration && name !== physicalInventoryMigration
+      && name !== stockLocationsMigration && name !== locationReservationsMigration
+      && name !== stocktakeSerializationMigration && name !== variantInventoryMigration
+      && name !== stocktakeTemplatesMigration && name !== stocktakeWorkflowRpcsMigration
+      && name !== stocktakeStaleReviewMigration && name !== trackingModeConversionMigration
+      && name !== stocktakeCorrectionMigration && name !== stocktakePostSerializationMigration
+      && name !== correctionLockOrderMigration)) {
     await db.exec(await readFile(path.join(repo, 'supabase', 'migrations', migration), 'utf8'));
   }
 
@@ -66,7 +83,11 @@ try {
 
   await db.exec(await readFile(path.join(repo, 'supabase', 'migrations', trackingMigration), 'utf8'));
   await db.exec(await readFile(path.join(repo, 'supabase', 'migrations', physicalInventoryMigration), 'utf8'));
-  check('stock tracking and physical inventory migrations apply in dependency order', true);
+  await db.exec(await readFile(path.join(repo, 'supabase', 'migrations', stockLocationsMigration), 'utf8'));
+  await db.exec(await readFile(path.join(repo, 'supabase', 'migrations', locationReservationsMigration), 'utf8'));
+  await db.exec(await readFile(path.join(repo, 'supabase', 'migrations', stocktakeSerializationMigration), 'utf8'));
+  await db.exec(await readFile(path.join(repo, 'supabase', 'migrations', variantInventoryMigration), 'utf8'));
+  check('stock tracking, physical identity, location and variant tracking migrations apply in dependency order', true);
 
   const defaults = await db.query(
     `SELECT track_stock FROM public.business_products WHERE business_id=$1 AND id=$2`,
