@@ -292,6 +292,48 @@ test('prevents duplicate ticket creation while the first submission is pending',
  await page.getByRole('button',{name:'End local session'}).click()
 })
 
+test('preserves and safely retries operator assignment after a transient failure',async({page,browser})=>{
+ page.setDefaultTimeout(5000)
+ const assignmentPath=/\/api\/operator\/support\/business\/[^/]+\/tickets\/[^/]+\/assignments$/
+ const attempts=[]
+
+ await connect(page,'tenant',staff)
+ await expect(page.getByRole('status')).toHaveText('Support loaded.',{timeout:45000})
+ await page.getByLabel('Subject',{exact:true}).fill('Synthetic assignment retry ticket')
+ await page.getByRole('combobox',{name:'Category'}).selectOption('access')
+ await page.getByRole('textbox',{name:'Description',exact:true}).fill('Synthetic operator assignment retry coverage.')
+ await page.getByRole('button',{name:'Submit ticket',exact:true}).click()
+ await expect(page.getByRole('heading',{name:'Synthetic assignment retry ticket',exact:true})).toBeVisible({timeout:45000})
+
+ await page.getByRole('button',{name:'End local session'}).click()
+ const op=await browser.newPage()
+ await op.route(assignmentPath,async route=>{
+  const request=route.request()
+  if(request.method()!=='POST') return route.continue()
+  attempts.push({key:request.headers()['idempotency-key'],payload:request.postDataJSON()})
+  if(attempts.length===1) return route.fulfill({status:503,contentType:'application/json',body:JSON.stringify({detail:'synthetic temporary failure'})})
+  await route.continue()
+ })
+ await connect(op,'operator',lead)
+ const ticketRow=op.getByRole('button',{name:/Synthetic assignment retry ticket/})
+ await expect(ticketRow).toBeVisible({timeout:45000})
+ await ticketRow.click()
+ const assignee=op.getByLabel('Assign operator UUID (lead only)',{exact:true})
+ await assignee.fill(agent)
+ await op.getByRole('button',{name:'Assign ticket',exact:true}).click()
+ await expect(op.getByRole('alert')).toHaveText('Support request rejected (503).')
+ await expect(assignee).toHaveValue(agent)
+
+ await op.getByRole('button',{name:'Assign ticket',exact:true}).click()
+ await expect(assignee).toHaveValue(agent)
+ expect(attempts).toHaveLength(2)
+ expect(attempts[0].key).toBeTruthy()
+ expect(attempts[1].key).toBe(attempts[0].key)
+ expect(attempts.map(attempt=>attempt.payload.operator_id)).toEqual([agent,agent])
+ await op.unroute(assignmentPath)
+ await op.getByRole('button',{name:'End local session'}).click()
+})
+
 test('blocks incomplete ticket submission and keeps the form draft',async({page})=>{
  page.setDefaultTimeout(5000)
  const ticketsPath=/\/api\/business\/[^/]+\/support\/tickets$/
