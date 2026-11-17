@@ -259,6 +259,39 @@ test('preserves and safely retries a customer reply after a transient failure',a
  await page.getByRole('button',{name:'End local session'}).click()
 })
 
+test('prevents duplicate ticket creation while the first submission is pending',async({page})=>{
+ page.setDefaultTimeout(5000)
+ const ticketsPath=/\/api\/business\/[^/]+\/support\/tickets$/
+ let createRequests=0
+ let releaseCreate
+ const createGate=new Promise(resolve=>{releaseCreate=resolve})
+ await page.route(ticketsPath,async route=>{
+  if(route.request().method()==='POST') {
+   createRequests++
+   await createGate
+  }
+  await route.continue()
+ })
+
+ await connect(page,'tenant',staff)
+ await expect(page.getByRole('status')).toHaveText('Support loaded.',{timeout:45000})
+ await page.getByLabel('Subject',{exact:true}).fill('Synthetic duplicate submission guard')
+ await page.getByRole('combobox',{name:'Category'}).selectOption('help')
+ await page.getByRole('textbox',{name:'Description',exact:true}).fill('Synthetic duplicate request coverage.')
+ const submit=page.getByRole('button',{name:'Submit ticket',exact:true})
+ const firstCreate=page.waitForRequest(request=>request.url().match(ticketsPath) && request.method()==='POST')
+ await submit.click()
+ await firstCreate
+ await expect(submit).toBeDisabled()
+ await submit.evaluate(button=>{button.click();button.click()})
+ expect(createRequests).toBe(1)
+ releaseCreate()
+ await expect(page.getByRole('heading',{name:'Synthetic duplicate submission guard',exact:true})).toBeVisible({timeout:45000})
+ expect(createRequests).toBe(1)
+ await page.unroute(ticketsPath)
+ await page.getByRole('button',{name:'End local session'}).click()
+})
+
 test('blocks incomplete ticket submission and keeps the form draft',async({page})=>{
  page.setDefaultTimeout(5000)
  const ticketsPath=/\/api\/business\/[^/]+\/support\/tickets$/
