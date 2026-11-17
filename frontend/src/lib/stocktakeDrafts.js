@@ -1,4 +1,5 @@
 import { openingStockFixtures } from './openingStockDraft.js'
+import { SYNTHETIC_EXPECTED_STOCK_VERSION } from './stocktakeDiscrepancyPreview.js'
 
 const KEY_PREFIX = 'marketnexa.synthetic.stocktakes.v1'
 const findTenant = id => openingStockFixtures.tenants.find(row => row.id === id)
@@ -117,7 +118,7 @@ export function createCountDraft(state, actorRole, templateId, now) {
   const template = state.templates.find(row => row.id === templateId && row.tenantId === state.tenantId)
   if (!template) return result(state, 'Template not found in this tenant.')
   const id = `stocktake-${state.sequence + 1}`
-  const draft = { id, tenantId: state.tenantId, templateId: template.id, templateName: template.name, status: 'editing', lines: template.lines.map((line, index) => ({ id: `${id}-line-${index + 1}`, ...line, countedQuantity: '' })), updatedAt: now }
+  const draft = { id, tenantId: state.tenantId, templateId: template.id, templateName: template.name, expectedFixtureVersion: SYNTHETIC_EXPECTED_STOCK_VERSION, status: 'editing', lines: template.lines.map((line, index) => ({ id: `${id}-line-${index + 1}`, ...line, countedQuantity: '' })), updatedAt: now }
   const next = { ...state, drafts: [...state.drafts, draft], selectedDraftId: id, sequence: state.sequence + 1 }
   return { state: record(next, id, 'draft-created-from-template', now) }
 }

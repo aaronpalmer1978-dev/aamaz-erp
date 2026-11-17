@@ -11,7 +11,7 @@
     "test:barcode": "node --test tests/stockBarcodes.test.mjs tests/stockBarcodeTemplates.test.mjs",
     "test:demo": "node --experimental-strip-types --test tests/demoWorkflows.test.mjs",
     "test:opening-stock": "node --test tests/openingStockDraft.test.mjs",
-    "test:stocktakes": "node --test tests/stocktakeDrafts.test.mjs",
+    "test:stocktakes": "node --test tests/stocktakeDrafts.test.mjs tests/stocktakeDiscrepancyPreview.test.mjs",
     "preview": "vite preview"
   },
   "dependencies": {
