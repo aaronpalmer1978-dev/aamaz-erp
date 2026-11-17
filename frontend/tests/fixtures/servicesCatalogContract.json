@@ -1,0 +1,83 @@
+{
+  "metadata": {
+    "status": "proposal-fixture",
+    "version": "0.1",
+    "synthetic_only": true,
+    "runtime_implementation_present": false,
+    "posting_authorized": false
+  },
+  "tenantA": {
+    "id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+    "name": "Synthetic Repair Studio"
+  },
+  "tenantB": {
+    "id": "dddddddd-dddd-4ddd-8ddd-dddddddddddd",
+    "name": "Synthetic Print Works",
+    "service_id": "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee"
+  },
+  "createRequest": {
+    "service_code": "REPAIR-01",
+    "service_name": "Small item repair",
+    "description": "Assessment and repair service",
+    "category": "Repair",
+    "sub_category": "Small items",
+    "visibility": "point_of_sale",
+    "is_active": true
+  },
+  "service": {
+    "id": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+    "business_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+    "service_code": "REPAIR-01",
+    "service_name": "Small item repair",
+    "description": "Assessment and repair service",
+    "category": "Repair",
+    "sub_category": "Small items",
+    "visibility": "point_of_sale",
+    "is_active": true,
+    "created_at": "2026-11-17T08:00:00Z",
+    "updated_at": "2026-11-17T08:00:00Z"
+  },
+  "priceRequest": {
+    "effective_on": "2026-11-17",
+    "amount": "45.00",
+    "currency_code": "AUD",
+    "price_basis": "fixed",
+    "tax_treatment_ref": null,
+    "reason": "Initial synthetic catalog price",
+    "idempotency_key": "synthetic-service-price-001"
+  },
+  "price": {
+    "id": "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
+    "business_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+    "service_id": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+    "effective_on": "2026-11-17",
+    "amount": "45.00",
+    "currency_code": "AUD",
+    "price_basis": "fixed",
+    "tax_treatment_ref": null,
+    "supersedes_price_id": null,
+    "created_at": "2026-11-17T08:05:00Z"
+  },
+  "crossTenantAttempt": {
+    "business_id": "dddddddd-dddd-4ddd-8ddd-dddddddddddd",
+    "service_id": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
+  },
+  "authorizationDenials": [
+    {
+      "http_status": 401,
+      "reason": "unauthenticated"
+    },
+    {
+      "http_status": 403,
+      "reason": "no_active_membership"
+    },
+    {
+      "http_status": 403,
+      "reason": "missing_module_view_permission"
+    }
+  ],
+  "denial": {
+    "http_status": 404,
+    "discloses_foreign_existence": false
+  }
+}

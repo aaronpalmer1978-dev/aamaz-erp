@@ -1,0 +1,61 @@
+import assert from 'node:assert/strict'
+import { readFile } from 'node:fs/promises'
+import test from 'node:test'
+
+const fixtureUrl = new URL('./fixtures/servicesCatalogContract.json', import.meta.url)
+const contract = JSON.parse(await readFile(fixtureUrl, 'utf8'))
+
+test('synthetic service catalog fixture keeps tenant ownership and identity immutable', () => {
+  const { tenantA, tenantB, service, createRequest } = contract
+  assert.notEqual(tenantA.id, tenantB.id)
+  assert.equal(service.business_id, tenantA.id)
+  assert.notEqual(service.id, tenantA.id)
+  assert.equal('business_id' in createRequest, false)
+  assert.equal('id' in createRequest, false)
+})
+
+test('service catalog fixture is universal and has no physical-stock or posting fields', () => {
+  const { createRequest, service } = contract
+  assert.equal(createRequest.service_name, 'Small item repair')
+  assert.equal(createRequest.category, 'Repair')
+  assert.equal(createRequest.visibility, 'point_of_sale')
+  for (const record of [createRequest, service]) {
+    for (const forbidden of [
+      'inventory_item_id', 'stock_location_id', 'quantity_on_hand',
+      'consumable_quantity', 'sale_id', 'payment_id', 'journal_id',
+    ]) assert.equal(forbidden in record, false, `${forbidden} must stay outside the service definition`)
+  }
+})
+
+test('price reference is separate, exact-decimal, tenant-scoped, and synthetic', () => {
+  const { tenantA, service, priceRequest, price } = contract
+  assert.equal(price.business_id, tenantA.id)
+  assert.equal(price.service_id, service.id)
+  assert.equal(priceRequest.amount, '45.00')
+  assert.equal(typeof priceRequest.amount, 'string')
+  assert.equal(priceRequest.tax_treatment_ref, null)
+  assert.equal('stock_movement_id' in price, false)
+  assert.equal('accounting_event_id' in price, false)
+})
+
+test('cross-tenant reference example uses a distinct tenant and remains a denial case', () => {
+  const { tenantB, crossTenantAttempt, denial } = contract
+  assert.equal(crossTenantAttempt.business_id, tenantB.id)
+  assert.notEqual(crossTenantAttempt.service_id, tenantB.service_id)
+  assert.equal(denial.http_status, 404)
+  assert.equal(denial.discloses_foreign_existence, false)
+})
+
+test('authorization failures are denied without asserting unresolved role defaults', () => {
+  assert.deepEqual(contract.authorizationDenials.map((denial) => denial.http_status), [401, 403, 403])
+  assert.deepEqual(contract.authorizationDenials.map((denial) => denial.reason), [
+    'unauthenticated', 'no_active_membership', 'missing_module_view_permission',
+  ])
+  assert.equal(contract.authorizationDenials.some((denial) => 'role' in denial), false)
+})
+
+test('the contract fixture declares synthetic-only and non-production scope', () => {
+  assert.equal(contract.metadata.synthetic_only, true)
+  assert.equal(contract.metadata.runtime_implementation_present, false)
+  assert.equal(contract.metadata.posting_authorized, false)
+})
