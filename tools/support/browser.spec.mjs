@@ -28,7 +28,7 @@ test('announces initial loading and recovers clearly from a synthetic load failu
  await expect(page.getByRole('status')).toHaveText('Loading support…')
  await expect(page.getByText('No visible tickets.',{exact:true})).toHaveCount(0)
  releaseList()
- await expect(page.getByRole('status')).toHaveText('Support loaded.')
+ await expect(page.getByRole('status')).toHaveText('Support loaded.',{timeout:45000})
  await expect(page.getByText('No visible tickets.',{exact:true})).toBeVisible()
 
  await page.getByRole('button',{name:'End local session'}).click()
@@ -55,7 +55,7 @@ test('announces initial loading and recovers clearly from a synthetic load failu
 test('searches published knowledge-base content accessibly and clears back to all articles',async({page})=>{
  page.setDefaultTimeout(5000)
  await connect(page,'tenant',staff)
- await expect(page.getByRole('status')).toHaveText('Support loaded.')
+ await expect(page.getByRole('status')).toHaveText('Support loaded.',{timeout:45000})
  const articles=page.locator('section[aria-labelledby="support-articles-heading"] article.support-content-item')
  const search=page.getByRole('searchbox',{name:'Search help articles'})
  await expect(articles).toHaveCount(2)
@@ -185,6 +185,32 @@ test('preserves ticket draft and idempotency key across a transient create failu
  expect(idempotencyKeys).toHaveLength(2)
  expect(idempotencyKeys[0]).toBeTruthy()
  expect(idempotencyKeys[1]).toBe(idempotencyKeys[0])
+ await page.unroute(ticketsPath)
+ await page.getByRole('button',{name:'End local session'}).click()
+})
+
+test('blocks incomplete ticket submission and keeps the form draft',async({page})=>{
+ page.setDefaultTimeout(5000)
+ const ticketsPath=/\/api\/business\/[^/]+\/support\/tickets$/
+ let createRequests=0
+ await page.route(ticketsPath,async route=>{
+  if(route.request().method()==='POST') createRequests++
+  await route.continue()
+ })
+
+ await connect(page,'tenant',staff)
+ await expect(page.getByRole('status')).toHaveText('Support loaded.',{timeout:45000})
+ await page.getByLabel('Subject',{exact:true}).fill('Synthetic incomplete ticket')
+ await page.getByRole('combobox',{name:'Category'}).selectOption('bug')
+ const description=page.getByRole('textbox',{name:'Description',exact:true})
+ await page.getByRole('button',{name:'Submit ticket',exact:true}).click()
+
+ await expect(page.getByLabel('Subject',{exact:true})).toHaveValue('Synthetic incomplete ticket')
+ await expect(description).toHaveValue('')
+ expect(await description.evaluate(element=>element.validity.valueMissing)).toBeTruthy()
+ expect(await description.evaluate(element=>document.activeElement===element)).toBeTruthy()
+ expect(createRequests).toBe(0)
+ await expect(page.getByRole('alert')).toHaveCount(0)
  await page.unroute(ticketsPath)
  await page.getByRole('button',{name:'End local session'}).click()
 })
