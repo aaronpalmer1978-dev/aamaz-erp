@@ -21,7 +21,7 @@ Codex 1 resumed migration-source reconciliation under issue #34. The separate so
 - **Master-data PR:** [PR #33](https://github.com/aaronpalmer1978-dev/aamaz-erp/pull/33).
 - **Support & Operations PR:** [PR #37](https://github.com/aaronpalmer1978-dev/aamaz-erp/pull/37).
 - **Stacked C1/C2 integration review:** [PR #38](https://github.com/aaronpalmer1978-dev/aamaz-erp/pull/38).
-- **Published coordination commits:** `b5e3ce53dbbe83ee6afaf7e04bc01168561670f2` (board and coordination system), `faa6d0aa32e645a2631f67208332fa0a8382b5d8` (migration QA snapshot), and `8b8e79f7eee8f430369e9b04988ac9eee85b16ac` (root handover). Later documentation-only corrections record the reproduced 037 upgrade blocker; see the current PR #35 branch head for the latest commit.
+- **Published coordination commits:** `b5e3ce53dbbe83ee6afaf7e04bc01168561670f2` (board and coordination system), `faa6d0aa32e645a2631f67208332fa0a8382b5d8` (migration QA snapshot), `8b8e79f7eee8f430369e9b04988ac9eee85b16ac` (root handover), `fc2e28e3861de3f07a22f71b75c208ad664a462e` (QA/PR refresh), and `8746dc1f377bcaae97f0535c206e9fd6c9f58840` (first QA-07 corrections). This follow-up advances PR #35 again; the live PR ref identifies its resulting exact head.
 
 The board records six owners: Codex 1 Core/Administration/Security/Integration; Codex 2 Products/Services/Customers/Suppliers; Codex 3 Support & Operations; Codex 4 POS; Codex 5 Inventory; Codex 6 independent QA. Codex 6 alone records QA outcomes. No other Codex's participation or completion is inferred from a board update.
 
@@ -33,7 +33,7 @@ Live GitHub refs were refreshed for this handover. All listed PRs remain drafts;
 |---|---|---|
 | #32 | `d63fff023518d22fc915bd96974d6c54f7ae76e8` | QA-03 scoped PASS for migration 037 populated-history correction only. Migrations 033–036/038–048 are outside the PR. |
 | #33 | `fee5811446b4d89b4b1a8b205eb02c10399d0233` | QA-01/02 scoped PASS for declared migration-through-032 base and deterministic pagination; combined integration remains pending. |
-| #35 | `7e3920c023e4f19923c543237aa4088f7ea0213a` was the first QA-07 review head; the later retest at `cea6b2d15f36296daafa5ad38a05b48cb459b60f` also required corrections. The corrected Board/register/handover and PR summary are published on the current branch. | QA-04 scoped PASS for provenance documentation; QA-07 remains Corrections Required — Medium until Codex 6 independently retests the resulting exact head. |
+| #35 | Prior QA-07 correction publication: `8746dc1f377bcaae97f0535c206e9fd6c9f58840`; this handover follow-up advances the branch again, so consult the live PR ref for the resulting exact head. Original finding: `7e3920c023e4f19923c543237aa4088f7ea0213a`; retest finding: `cea6b2d15f36296daafa5ad38a05b48cb459b60f`. | QA-04 scoped PASS for provenance documentation; QA-07 remains Corrections Required — Medium until Codex 6 independently retests the exact resulting head. |
 | #37 | `59a279c9dd78df5648d1caec2ff98132e83621c0` | Codex 3's workflow-only Support dependency fix is published; GitHub validation 6/6. QA-05 remains Corrections Required — Medium until Codex 6 retests this exact head. |
 | #38 | `9af44240f5363214e6b500c80258bedb58d8b23b` | Stacked C1/C2 review; QA-06 blocked pending responsible-owner and independent QA review, full migration source and contracts. |
 
@@ -104,7 +104,7 @@ This handover is a separate root-level document included in its own reviewed com
 3. **C2-MASTER-01 / QA-01 / QA-02:** Corrections are complete and QA-01/02 pass at PR #33 `fee5811` for stated synthetic scope. Codex 2 can proceed with independent product/customer/supplier CRUD and master-data regression work; combined integration review at PR #38 remains pending.
 4. **Codex 3:** PR #37 publishes a path-limited Support package. QA-05 found its backend CI dependency gap; Codex 3's workflow-only fix is at `59a279c` and 6/6 CI passes. Independent QA-05 retest is requested and pending on Issue #36/PR #37.
 5. **Codex 4/5:** Use reviewed published baselines; keep checkout/stock-posting and Inventory implementation within their separate authorisation gates and shared contract dependencies.
-6. **QA-03/QA-04/QA-05/QA-06/QA-07:** QA-03 and QA-04 are scoped passes; QA-05 requires independent retest at PR #37 `59a279c`; QA-06 is blocked on PR #38 combined source/contracts; QA-07 corrections are published by the corrected PR summary and this coordination update, but remain Corrections Required — Medium until Codex 6 retests the resulting exact head. The Task Board does not provide automated idle-session wake-up.
+6. **QA-03/QA-04/QA-05/QA-06/QA-07:** QA-03 and QA-04 are scoped passes; QA-05 requires independent retest at PR #37 `59a279c`; QA-06 is blocked on PR #38 combined source/contracts; QA-07 corrections are published, but remain Corrections Required — Medium until Codex 6 retests the exact latest PR #35 head. The Task Board does not provide automated idle-session wake-up.
 
 No new Owner business decision is required to continue the migration-source audit. Migration 049 provenance and PostgreSQL test access are engineering/evidence blockers. Existing tax, inventory valuation and accounting-policy decisions remain in `docs/requirements/DECISIONS_REQUIRED.md` and continue to gate affected postings.
 
