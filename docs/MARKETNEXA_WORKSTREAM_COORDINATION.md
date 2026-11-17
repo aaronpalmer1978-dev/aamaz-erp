@@ -31,6 +31,12 @@ Codex 3's support responsibilities remain protected. Codex 5 is the Inventory im
 
 The complete current worktree manifests and per-stream local heads are in the local-only `MARKETNEXA_CODEX_HANDOVER.md`. Do not treat a local HEAD as published source. Do not publish that local report wholesale: it contains machine-specific paths. PR #32 is only the migration-037 milestone; later local migrations 038–049 are not in that PR. In particular, the Stage 2 stocktake/location source is not yet a published baseline.
 
+### Integration findings and migration ordering
+
+- The local C1 tree contains earlier timestamped migrations 033–036 that are not yet in GitHub's `codex/market-event-pos` base. PR #32 was tested against that base's 001–032 chain plus 037, but it is **not a migration-release order**. Keep 037 unapplied in any shared/local environment until 033–036 have been reviewed/published and the complete ordered chain has been validated. Do not repair migration history by rewriting old files.
+- C2 PR #33 and C1's uncommitted TPL/identifier/variant work both touch `backend/products.py` and `frontend/src/components/ProductCatalog.tsx`. PR #33 is independently tested, but these paths must be reconciled on a reviewed integration branch and the combined suite rerun; do not merge the branches mechanically.
+- The Stage 2 migrations 038–048 and their backend/UI/test changes remain in C1's dirty worktree. They are not published by PR #32; a separate path-level review and package is needed before Codex 5 can inspect the complete Stage 2 implementation.
+
 Codex 3's existing `codex/support-operations` worktree remains dirty and uncommitted; its focused Support test currently passes 11 tests. Codex 4's `marketnexa-pos-plan` checkout is detached at `0e6026a6c0e4c79695d1cd2fd0991990dc975290` with one untracked POS plan. Codex 5's existing checkout is detached at the same baseline and clean. Both may inspect PR #32; no existing checkout is to be reset or overwritten.
 
 ## Stable contracts and remaining gates
