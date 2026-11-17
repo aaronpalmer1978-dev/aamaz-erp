@@ -846,3 +846,50 @@ test('shows assignment audit metadata to operators but hides it from tenant hist
  await op.getByRole('button',{name:'End local session'}).click()
  await op.close()
 })
+
+test('retries lead assignment idempotently without duplicating audit events',async({page})=>{
+ page.setDefaultTimeout(5000)
+ await connect(page,'tenant',staff)
+ await expect(page.getByRole('status')).toHaveText('Support loaded.',{timeout:45000})
+ await page.getByLabel('Subject',{exact:true}).fill('Synthetic idempotent assignment audit')
+ await page.getByRole('combobox',{name:'Category'}).selectOption('access')
+ await page.getByLabel('Description',{exact:true}).fill('A retried assignment creates one audit event.')
+ const createdResponse=page.waitForResponse(response=>response.request().method()==='POST'&&response.url().includes(`/api/business/${A}/support/tickets`))
+ await page.getByRole('button',{name:'Submit ticket',exact:true}).click()
+ const created=await (await createdResponse).json()
+ await expect(page.getByRole('heading',{name:'Synthetic idempotent assignment audit',exact:true})).toBeVisible({timeout:45000})
+
+ const endpoint=`http://127.0.0.1:8013/api/operator/support/business/${A}/tickets/${created.id}`
+ const authorization=`Bearer ${token('operator',lead)}`
+ const beforeResponse=await page.request.get(endpoint,{headers:{Authorization:authorization}})
+ expect(beforeResponse.status()).toBe(200)
+ const before=await beforeResponse.json()
+ const payload={operator_id:agent,version:before.version}
+ const request={data:payload,headers:{Authorization:authorization,'Idempotency-Key':'synthetic-idempotent-lead-assignment'}}
+
+ const first=await page.request.post(`${endpoint}/assignments`,request)
+ expect(first.status()).toBe(200)
+ const firstTicket=await first.json()
+ expect(firstTicket.assigned_id).toBe(agent)
+ expect(firstTicket.events.filter(event=>event.action==='assigned')).toHaveLength(1)
+
+ const retry=await page.request.post(`${endpoint}/assignments`,request)
+ expect(retry.status()).toBe(200)
+ const retriedTicket=await retry.json()
+ expect(retriedTicket.assigned_id).toBe(agent)
+ expect(retriedTicket.version).toBe(firstTicket.version)
+ expect(retriedTicket.events.filter(event=>event.action==='assigned')).toHaveLength(1)
+
+ const payloadConflict=await page.request.post(`${endpoint}/assignments`,{
+  data:{operator_id:agent2,version:before.version},
+  headers:{Authorization:authorization,'Idempotency-Key':'synthetic-idempotent-lead-assignment'},
+ })
+ expect(payloadConflict.status()).toBe(409)
+ const finalResponse=await page.request.get(endpoint,{headers:{Authorization:authorization}})
+ expect(finalResponse.status()).toBe(200)
+ const finalTicket=await finalResponse.json()
+ expect(finalTicket.assigned_id).toBe(agent)
+ expect(finalTicket.version).toBe(firstTicket.version)
+ expect(finalTicket.events.filter(event=>event.action==='assigned')).toHaveLength(1)
+ await page.getByRole('button',{name:'End local session'}).click()
+})
