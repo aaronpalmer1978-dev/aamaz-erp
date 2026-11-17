@@ -1,0 +1,95 @@
+# MarketNexa Codex Handover
+
+**Updated:** 17 November 2026
+**Purpose:** Single shareable handover for the six-workstream coordination and current source-integration assignment.
+
+## Executive summary
+
+The six-workstream coordination system is published on the private repository's draft PR #35. The shared board defines ownership, a development queue for Codex 1–5, an independent QA queue for Codex 6, claim and update rules, and explicit limits on what local tests establish. This is a GitHub handoff mechanism; it does not wake stopped Codex conversations or prove that six sessions have participated.
+
+Codex 1 resumed migration-source reconciliation under issue #34. The current source-integration checkout is still dirty and untouched: it contains 31 modified tracked paths and 61 untracked paths, including local migration candidates 033–036 and 038–048. Published PR #32 contains migration 037 only. No migration 049 SQL source was found in the reviewed source tree or published history. The 033–048 package is not yet published or independently reviewed.
+
+## Published coordination state
+
+- **Repository:** [aaronpalmer1978-dev/aamaz-erp](https://github.com/aaronpalmer1978-dev/aamaz-erp), private remote verified before publication.
+- **Branch:** `codex/marketnexa-coordination-baseline`.
+- **Draft PR:** [PR #35](https://github.com/aaronpalmer1978-dev/aamaz-erp/pull/35), remains draft and unmerged.
+- **Task board:** [docs/MARKETNEXA_CODEX_TASK_BOARD.md](docs/MARKETNEXA_CODEX_TASK_BOARD.md).
+- **Authoritative shared-contract/dependency issue:** [Issue #34](https://github.com/aaronpalmer1978-dev/aamaz-erp/issues/34).
+- **Support source handover:** [Issue #36](https://github.com/aaronpalmer1978-dev/aamaz-erp/issues/36).
+- **Migration-only review PR:** [PR #32](https://github.com/aaronpalmer1978-dev/aamaz-erp/pull/32).
+- **Master-data PR:** [PR #33](https://github.com/aaronpalmer1978-dev/aamaz-erp/pull/33).
+- **Published coordination commits:** `b5e3ce53dbbe83ee6afaf7e04bc01168561670f2` (board and coordination system), followed by `faa6d0aa32e645a2631f67208332fa0a8382b5d8` (current migration QA snapshot). This handover is being added as a separate exact-path documentation commit.
+
+The board records six owners: Codex 1 Core/Administration/Security/Integration; Codex 2 Products/Services/Customers/Suppliers; Codex 3 Support & Operations; Codex 4 POS; Codex 5 Inventory; Codex 6 independent QA. Codex 6 alone records QA outcomes. No other Codex's participation or completion is inferred from a board update.
+
+## Coordination process and rehearsal
+
+GitHub issues remain the source of truth for task details and dependencies; draft PRs hold reviewable source and test evidence; the task board summarizes current queues. Stable task IDs identify queue entries. A workstream checks issue status, claim, baseline, dependencies and authorization before editing; records its current branch/commit and progress; then updates its issue/PR and board at completion. Claims are comments on existing issues to prevent duplicate assignment. QA records the reviewed SHA, evidence and Pass/Fail/Blocked outcome; source changes require an applicability check and retest. No work is marked integrated or accepted merely because it is published or CI passes.
+
+**Rehearsal status:** C1 published the board to the authorized private draft PR. Existing issue #34 was used rather than duplicating it, and a C1 migration-task claim was recorded there against the exact local branch/HEAD. The claim is not a source publication. QA queue entries reference the published PRs and Codex 6 findings. Actual six-session simultaneous claiming, corrected-package retest, and the separate Live Development Monitor's rendering/access were not verified. No other Codex's work was fabricated or claimed.
+
+## Current migration source reconciliation
+
+The C1 source worktree is `codex/complete-inventory-source-handover` at `03c4fadd27ad686b7fac9cdb3674d4bb8c5d973e`. It has 31 modified tracked paths and 61 untracked paths; these were inspected read-only and preserved. In particular, the candidate migration files are:
+
+- Unpublished: `supabase/migrations/202611090033_product_template_sku_promotion.sql` through `202611090036_tax_registration_monitor.sql`.
+- Published baseline: `supabase/migrations/202611090037_shared_physical_inventory_identity.sql` (PR #32).
+- Unpublished: `supabase/migrations/202611100038_stock_locations_and_transfers.sql` through `202611160048_stocktake_correction_lock_order.sql`.
+- Migration 049: no replayable SQL source was located. The register contains a historical local application record named `202611160049_audited_business_profile_update.sql`; that does not establish a reproducible migration source or its exact contents.
+
+The current source audit shows filename ordering 033–036, 037, then 038–048. This is not yet an integration approval: the full unpublished package needs a path-limited review, compatibility/legacy upgrade checks and independent QA. PR #33's high `inventory_item_id` dependency on migration 037 and medium customer/supplier pagination finding remain open; do not integrate it until Codex 2 corrects it and actual schema/API regression passes.
+
+### Test evidence recorded for the current C1 source snapshot
+
+| Layer | Result | Limitation |
+|---|---|---|
+| Database | `npm test` in `tests/database`: exit 0; 701 PASS assertions across 21 scripts, replaying migrations through 048 in disposable PGlite. | Sequential PostgreSQL-WASM evidence; no real-PG concurrency. No SQL 049. |
+| Backend | `py -3.14 -m pytest -q`: 345 passed. | Current dirty source snapshot, 345 tests collected. The prior register's 397 count refers to a different snapshot. |
+| Frontend lint | `npm run lint`: exit 0, 13 non-fatal React/plugin warnings. | Warnings remain; not reported as lint-clean. |
+| Frontend demo | `npm run test:demo`: 16/16 passed. | Synthetic browser-demo state, not connected acceptance. |
+| Barcode | `npm run test:barcode`: 7/7 passed. | Synthetic label tests. |
+| Frontend build | `npm run build -- --outDir $env:TEMP\marketnexa-frontend-build-c1-20261117`: passed, 2,206 modules. | Used a new temporary output directory to avoid overwriting the existing `frontend/dist`. No browser acceptance tests in this run. |
+| Existing local PostgreSQL | Read-only identity query confirmed PostgreSQL 17.12 at `127.0.0.1:5432/marketnexa_stage2_test`; it already contains application schema objects and was not modified. | No fresh database was created: connection to the local maintenance database failed for lack of an available password. Prior register evidence documents 43 independent-connection concurrency cases through 048, but that historical run was not repeated here and is not independent QA. |
+
+No hosted Supabase/PostgREST, production database, live Sheets, original AAMAZ or Smiddy's business data was accessed. No migration was applied in this recheck. No source files in the dirty integration worktree were staged, committed, overwritten or discarded. The three register updates in the coordination worktree were reviewed and committed separately.
+
+## Changed files in this coordination package
+
+First coordination commit `b5e3ce5` added or updated:
+
+- `.github/ISSUE_TEMPLATE/dependency-blocker.yml`
+- `.github/ISSUE_TEMPLATE/shared-contract-change.yml`
+- `AGENTS.md`
+- `docs/DATABASE_ARCHITECTURE.md`
+- `docs/LEGACY_MIGRATION_MATRIX.md`
+- `docs/MARKETNEXA_CODEX_TASK_BOARD.md`
+- `docs/MARKETNEXA_WORKSTREAM_COORDINATION.md`
+- `docs/MASTER_DEVELOPMENT_ROADMAP.md`
+- `docs/MODULE_FEATURE_MATRIX.md`
+- `docs/TEST_AND_ACCEPTANCE_REGISTER.md`
+
+Second commit `faa6d0a` updated only:
+
+- `docs/MARKETNEXA_CODEX_TASK_BOARD.md`
+- `docs/MASTER_DEVELOPMENT_ROADMAP.md`
+- `docs/TEST_AND_ACCEPTANCE_REGISTER.md`
+
+This handover is a separate root-level document and will be included in its own reviewed commit. No application code or migrations are included in the coordination publication.
+
+## Current blockers and next work
+
+1. **C1-MIG-01:** Finish path-limited SQL review of unpublished migrations 033–036 and 038–048, verify dependencies around 037, determine exact legacy upgrade/reproducibility needs, then package and test the ordered source. Keep C1's existing dirty files intact.
+2. **Migration 049:** Locate the actual source/commit or retain “provenance unverified” in all registers. Do not reconstruct SQL from a description.
+3. **C2-MASTER-01 / QA-01 / QA-02:** Codex 2 to resolve PR #33's migration-037 dependency and deterministic pagination, then test against a compatible actual schema/API before independent Codex 6 review.
+4. **Codex 3:** Publish a path-limited Support package excluding Inventory-owned documentation; coordinate through issue #36.
+5. **Codex 4/5:** Use reviewed published baselines; keep checkout/stock-posting and Inventory implementation within their separate authorisation gates and shared contract dependencies.
+6. **QA-03/QA-04/QA-05/QA-06/QA-07:** Codex 6 independently reviews exact published SHAs; QA-07 includes the limitations of this documentation rehearsal. The task board does not provide automated idle-session wake-up.
+
+No new Owner business decision is required to continue the migration-source audit. Migration 049 provenance and PostgreSQL test access are engineering/evidence blockers. Existing tax, inventory valuation and accounting-policy decisions remain in `docs/requirements/DECISIONS_REQUIRED.md` and continue to gate affected postings.
+
+## Not executed / continuing safeguards
+
+- No merge to `main`, deployment, hosted database/schema change, production action, original AAMAZ/Smiddy's data access, live Sheets access, destructive Git/database operation, or new POS/Inventory posting implementation.
+- No claim that all six Codex sessions ran, that the Live Development Monitor read the board, that migration 049 is reproducible, or that current PGlite/backend/UI checks establish hosted or real-PostgreSQL acceptance.
+- Existing source-integration worktree and all uncommitted files remain preserved. Next source handover should be a reviewed exact-path commit/PR only after migration dependency review and secret/sensitive-data scan.
