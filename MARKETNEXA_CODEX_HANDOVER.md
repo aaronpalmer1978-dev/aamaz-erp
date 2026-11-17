@@ -22,7 +22,7 @@ Codex 1 resumed migration-source reconciliation under issue #34. The separate so
 - **Support & Operations PR:** [PR #37](https://github.com/aaronpalmer1978-dev/aamaz-erp/pull/37).
 - **Stacked C1/C2 integration review:** [PR #38](https://github.com/aaronpalmer1978-dev/aamaz-erp/pull/38).
 - **Migration source package:** [PR #40](https://github.com/aaronpalmer1978-dev/aamaz-erp/pull/40), stacked on PR #32 and awaiting independent review.
-- **Published coordination commits:** `b5e3ce53dbbe83ee6afaf7e04bc01168561670f2` (board and coordination system), `faa6d0aa32e645a2631f67208332fa0a8382b5d8` (migration QA snapshot), `8b8e79f7eee8f430369e9b04988ac9eee85b16ac` (root handover), `fc2e28e3861de3f07a22f71b75c208ad664a462e` (QA/PR refresh), `8746dc1f377bcaae97f0535c206e9fd6c9f58840` (first QA-07 corrections), and `e98506a302ef06581a9b3914aadba5515c5bbaa8` (claim/QA synchronization). The current documentation update will be a new reviewed commit on PR #35.
+- **Recent published coordination commits:** `8746dc1f377bcaae97f0535c206e9fd6c9f58840` (first QA-07 corrections), `e98506a302ef06581a9b3914aadba5515c5bbaa8` (claim/QA synchronization), `2e7c2ec55fc43603889df9d42d59e0b7b626175b` (board/register migration-package refresh), and `7a502c8b2e8e400d2fe24c32e6a4038b0806a026` (handover migration-status correction). The current live PR #35 branch ref is authoritative for the latest exact head; the PR remains draft and unmerged.
 
 The board records six owners: Codex 1 Core/Administration/Security/Integration; Codex 2 Products/Services/Customers/Suppliers; Codex 3 Support & Operations; Codex 4 POS; Codex 5 Inventory; Codex 6 independent QA. Codex 6 alone records QA outcomes. No other Codex's participation or completion is inferred from a board update.
 
