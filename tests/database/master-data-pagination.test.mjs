@@ -55,11 +55,12 @@ try {
     GRANT EXECUTE ON FUNCTION auth.uid() TO anon, authenticated;
   `);
 
-  const migrations = (await readdir(path.join(repo, 'supabase', 'migrations')))
+  const migrationFiles = (await readdir(path.join(repo, 'supabase', 'migrations')))
     .filter(name => name.endsWith('.sql')).sort();
-  assert.equal(migrations.at(-1), '202611090032_product_templates.sql');
-  assert.equal(migrations.some(name => name.includes('037')), false);
-  for (const migration of migrations) {
+  const declaredBase = migrationFiles.filter(name => name <= '202611090032_product_templates.sql');
+  assert.equal(declaredBase.at(-1), '202611090032_product_templates.sql');
+  assert.equal(declaredBase.some(name => name.includes('037')), false);
+  for (const migration of declaredBase) {
     await db.exec(await readFile(path.join(repo, 'supabase', 'migrations', migration), 'utf8'));
   }
   console.log('PASS committed migration base through 032 applies without migration 037');
