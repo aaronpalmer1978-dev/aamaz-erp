@@ -7,7 +7,7 @@
 
 The six-workstream coordination system is published on the private repository's draft PR #35. The shared board defines ownership, a development queue for Codex 1–5, an independent QA queue for Codex 6, claim and update rules, and explicit limits on what local tests establish. This is a GitHub handoff mechanism; it does not wake stopped Codex conversations or prove that six sessions have participated.
 
-Codex 1 resumed migration-source reconciliation under issue #34. The current source-integration checkout is still dirty and untouched: it contains 31 modified tracked paths and 61 untracked paths, including local migration candidates 033–036 and 038–048. Published PR #32 contains migration 037 only. No migration 049 SQL source was found in the reviewed source tree or published history. The 033–048 package is not yet published or independently reviewed.
+Codex 1 resumed migration-source reconciliation under issue #34. The current source-integration checkout is still dirty and untouched: the latest read-only status count is 31 modified tracked paths and 66 untracked paths, including local migration candidates 033–036 and 038–048. Published PR #32 contains migration 037 only. No migration 049 SQL source was found in the reviewed source tree or published history. The 033–048 package is not yet published or independently reviewed.
 
 ## Published coordination state
 
@@ -39,6 +39,10 @@ The C1 source worktree is `codex/complete-inventory-source-handover` at `03c4fad
 - Migration 049: no replayable SQL source was located. The register contains a historical local application record named `202611160049_audited_business_profile_update.sql`; that does not establish a reproducible migration source or its exact contents.
 
 The current source audit shows filename ordering 033–036, 037, then 038–048. This is not yet an integration approval: the full unpublished package needs a path-limited review, compatibility/legacy upgrade checks and independent QA. PR #33's high `inventory_item_id` dependency on migration 037 and medium customer/supplier pagination finding remain open; do not integrate it until Codex 2 corrects it and actual schema/API regression passes.
+
+### Newly reproduced package blocker: migration 037 with legacy movement history
+
+An isolated PGlite copy using exact committed PR #32 migration 037, migrations 001–036 and a synthetic pre-existing stock movement passes the test's first 28 checks, then fails the 037 metadata backfill with `Stock movements are immutable; record a linked correction`. The dirty C1 candidate has a 10-line transactional trigger drop/recreate around the locked metadata-only backfill and the full 001–048 synthetic PGlite suite passes against it. That correction remains uncommitted, and repository instructions say not to edit migrations already in Git history. Thus migration-source publication is blocked pending Owner resolution of whether the already-unmerged PR #32 migration may be corrected in a new commit (without rewriting Git history), or whether populated legacy movement histories must remain unsupported. The latter would prevent the intended safe upgrade for existing businesses. No PostgreSQL server, production data or live business history was used.
 
 ### Test evidence recorded for the current C1 source snapshot
 
@@ -79,7 +83,7 @@ This handover is a separate root-level document and will be included in its own 
 
 ## Current blockers and next work
 
-1. **C1-MIG-01:** Finish path-limited SQL review of unpublished migrations 033–036 and 038–048, verify dependencies around 037, determine exact legacy upgrade/reproducibility needs, then package and test the ordered source. Keep C1's existing dirty files intact.
+1. **C1-MIG-01:** Resolve the 037 migration-source constraint first. Then complete path-limited review of unpublished migrations 033–036 and 038–048, validate dependencies/legacy history, package the exact ordered source and request Codex 6 review. Keep C1's existing dirty files intact.
 2. **Migration 049:** Locate the actual source/commit or retain “provenance unverified” in all registers. Do not reconstruct SQL from a description.
 3. **C2-MASTER-01 / QA-01 / QA-02:** Codex 2 to resolve PR #33's migration-037 dependency and deterministic pagination, then test against a compatible actual schema/API before independent Codex 6 review.
 4. **Codex 3:** Publish a path-limited Support package excluding Inventory-owned documentation; coordinate through issue #36.

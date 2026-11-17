@@ -6,7 +6,7 @@ Commercial licensing principle: schema invariants enforce tenant isolation and t
 
 ## Owner-approved universal services, stocktake, location and accounting corrections — 10 Nov 2026
 
-This section supersedes earlier proposed GBM-specific machine, prize-loading, token-custody and direct-dispense schema. Services and consumables are universal tenant-configurable features; GBM is only an AAMAZ tenant profile. Stocktake variance decisions are approved under D-08/D-18; locations/transfers under D-30; integrated accounting architecture under D-11. Migration 038 now provides a local location/transfer schema and workflow foundation; stocktake template and variance workflows remain unimplemented. Migration 037 remains unchanged.
+This section supersedes earlier proposed GBM-specific machine, prize-loading, token-custody and direct-dispense schema. Services and consumables are universal tenant-configurable features; GBM is only an AAMAZ tenant profile. Stocktake variance decisions are approved under D-08/D-18; locations/transfers under D-30; integrated accounting architecture under D-11. Migration 038 now provides a local location/transfer schema and workflow foundation; stocktake template and variance workflows remain unimplemented. The coordination publication did not alter migration 037; the published 037 source currently has a reproducible legacy-movement backfill failure described below.
 
 ## Architecture principles
 
@@ -46,6 +46,10 @@ Migration `202611090037_shared_physical_inventory_identity.sql` adds `business_i
 Every existing tracked product receives a separate item; the migration does not infer product merges from names or displayed identifiers. A legacy product that has stock transaction history also receives one item even when migration 026 left it untracked. Its quantities/history are preserved, but the existing tracking guard continues to block writes until explicit classification. Migration 037 aborts if required historical stock rows contain unknown or inconsistent units; it does not infer a unit. This is a fail-closed migration precondition, not a change to live data. Migrations 001–036 remain unchanged.
 
 The item UUID is the future physical-cost identity anchor only. Migration 037 adds no valuation fields, costing policy, opening-cost import or accounting posting. TPL/product cost estimates and prices remain as their existing snapshots; no actual inventory valuation was selected.
+
+## Migration 037 legacy-history blocker — 17 November 2026
+
+In a disposable PGlite replay, the exact committed 037 SQL was applied after migrations 001–036 with a synthetic legacy stock movement already present. The existing physical-inventory test passed its first 28 assertions, then the metadata backfill raised `Stock movements are immutable; record a linked correction`. The current dirty C1 candidate wraps that metadata-only backfill in a transactional drop/recreate of the immutable trigger while the `ALTER TABLE` lock prevents concurrent writes; the full 001–048 PGlite suite passes against that candidate. The candidate is not published, and repository instructions prohibit editing a migration already in history. Consequently PR #32 is not a reproducible legacy upgrade for populated movement history until the Owner resolves how the unmerged migration source may be corrected. This finding is synthetic-only and is not PostgreSQL concurrency validation.
 
 ## Target logical relationships
 

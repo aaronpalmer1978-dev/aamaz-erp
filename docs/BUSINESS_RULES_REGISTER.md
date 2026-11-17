@@ -249,3 +249,7 @@ These rules are locally validated against synthetic tenant fixtures only. Postgr
 ## Coordination publication status — 17 November 2026
 
 This is a delivery-status note, not a new business rule or permission grant. Draft PR #32 publishes the previously approved canonical physical-inventory identity; draft PR #33 contains independent master-data pagination/email validation. Both remain unmerged. Shared API details for inventory posting, UOM, service usage, POS tenders and accounting source events are tracked in issue #34 and must not be invented by feature work. Existing tenant-isolation, posting, tax and accounting safeguards remain unchanged.
+
+## Migration compatibility evidence — 17 November 2026
+
+The immutable movement-history rule remains a core invariant. A synthetic PGlite upgrade using the exact committed migration 037 and a pre-existing legacy movement fails when 037 backfills `inventory_item_id`: the immutability trigger raises `Stock movements are immutable; record a linked correction`. C1's dirty local candidate drops/recreates that trigger around a locked metadata-only backfill and passes the current local suite, but this candidate is unpublished and changes a migration already in Git history. This is a package/upgrade defect, not a change to the approved business rule. Do not publish, apply or represent the migration chain as compatible until the Owner resolves the migration-source constraint and independent QA validates the exact package.

@@ -178,3 +178,7 @@ Migration 049 was applied to the local MarketNexa database only. No workbook, le
 ## Source handover status — 17 November 2026
 
 The GitHub coordination PRs are source-code review packages, not imports or changes to legacy spreadsheets. PR #32 publishes only the previously approved migration-037 physical-identity slice; PR #33 is master-data API/UI validation. Neither includes Apps Script exports, workbook rows or live business data. The three Apps Script projects and workbook discovery remain read-only evidence. Issue #34 lists new-application contract dependencies; it does not reinterpret or modify legacy behavior.
+
+## Migration 037 legacy-history verification — 17 November 2026
+
+This is a new-application migration compatibility finding, not a claim about legacy Apps Script behavior. The exact committed PR #32 migration 037 was replayed in isolated PGlite after creating a synthetic pre-existing stock movement. Its `inventory_item_id` backfill is rejected by the append-only movement trigger (`Stock movements are immutable; record a linked correction`). C1's unpublished candidate temporarily drops and recreates the trigger within the migration transaction for a metadata-only update; that candidate passed the current PGlite chain. Because 037 is already in Git history, the published package is blocked until the Owner resolves the migration-source constraint. No workbook rows or live movements were inspected or changed.
