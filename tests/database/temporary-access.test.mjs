@@ -194,13 +194,24 @@ try {
     businessA + "','SYN-001','Synthetic Product','Test','each',true) RETURNING id,sku");
   const productId = productInsert.rows[0].id;
   const productCreateAudit = await db.query(
-    "SELECT actor_user_id,action,details FROM public.business_audit_events WHERE entity_id=$1",
+    "SELECT actor_user_id,action,details FROM public.business_audit_events WHERE entity_id=$1 AND action='product_created'",
     [productId]);
   check('owner creates a tenant-scoped product and receives transactional audit',
     productInsert.rows.length === 1 && productInsert.rows[0].sku === 'SYN-001'
     && productCreateAudit.rows.length === 1
     && productCreateAudit.rows[0].actor_user_id === ownerA
     && productCreateAudit.rows[0].action === 'product_created');
+  const identifierAudit = await db.query(
+    "SELECT actor_user_id,action,details FROM public.business_audit_events WHERE entity_id=$1 AND action='identifier_registered'",
+    [productId]);
+  const productAlias = await db.query(
+    "SELECT identifier_value FROM public.identifier_aliases WHERE business_id=$1 AND entity_type='product' AND entity_id=$2 AND is_current=true",
+    [businessA, productId]);
+  check('manual product identifier receives a tenant-scoped alias and separate audit',
+    productAlias.rows.length === 1 && productAlias.rows[0].identifier_value === 'SYN-001'
+    && identifierAudit.rows.length === 1
+    && identifierAudit.rows[0].actor_user_id === ownerA
+    && identifierAudit.rows[0].action === 'identifier_registered');
 
   const inventorySetting = await db.query(
     'SELECT posting_enabled FROM public.business_inventory_settings WHERE business_id=$1',
@@ -329,11 +340,17 @@ try {
     staffProducts.rows.length === 1 && readonlyProducts.rows.length === 0
     && inactiveBusinessProducts.rows.length === 0);
   const ownerAuditRead = await asUser('authenticated', ownerA,
-    "SELECT id FROM public.business_audit_events WHERE entity_id='" + productId + "'");
+    "SELECT id FROM public.business_audit_events WHERE entity_id='" + productId + "' AND action='product_created'");
   const staffAuditRead = await asUser('authenticated', staffA,
-    "SELECT id FROM public.business_audit_events WHERE entity_id='" + productId + "'");
+    "SELECT id FROM public.business_audit_events WHERE entity_id='" + productId + "' AND action='product_created'");
+  const ownerIdentifierAuditRead = await asUser('authenticated', ownerA,
+    "SELECT id FROM public.business_audit_events WHERE entity_id='" + productId + "' AND action='identifier_registered'");
+  const staffIdentifierAuditRead = await asUser('authenticated', staffA,
+    "SELECT id FROM public.business_audit_events WHERE entity_id='" + productId + "' AND action='identifier_registered'");
   check('product audit is readable by administration viewers only',
     ownerAuditRead.rows.length === 1 && staffAuditRead.rows.length === 0);
+  check('identifier registration audit remains visible only to administration viewers',
+    ownerIdentifierAuditRead.rows.length === 1 && staffIdentifierAuditRead.rows.length === 0);
   await db.query(
     "INSERT INTO public.business_member_permissions(business_id,membership_id,module_key,can_view) VALUES ($1,$2,'inventory_products',false)",
     [businessA, staffMembershipA]);
@@ -359,7 +376,7 @@ try {
   await asUser('authenticated', ownerA,
     "UPDATE public.business_products SET is_active=false WHERE id='" + productId + "'");
   const productHistory = await db.query(
-    "SELECT action FROM public.business_audit_events WHERE entity_id=$1 ORDER BY id",
+    "SELECT action FROM public.business_audit_events WHERE entity_id=$1 AND action IN ('product_created','product_updated','product_archived') ORDER BY id",
     [productId]);
   check('product update and archive create before/after history in the same transaction',
     productHistory.rows.map(row => row.action).join(',') === 'product_created,product_updated,product_archived');
@@ -413,7 +430,7 @@ try {
   await asUser('authenticated', ownerA,
     "UPDATE public.business_suppliers SET is_active=false WHERE id='" + supplierId + "'");
   const supplierHistory = await db.query(
-    "SELECT action FROM public.business_audit_events WHERE entity_id=$1 ORDER BY id",
+    "SELECT action FROM public.business_audit_events WHERE entity_id=$1 AND action IN ('supplier_created','supplier_updated','supplier_deactivated') ORDER BY id",
     [supplierId]);
   check('supplier updates and deactivation create transactional audit events',
     supplierHistory.rows.map(row => row.action).join(',') === 'supplier_created,supplier_updated,supplier_deactivated');
@@ -537,7 +554,7 @@ try {
   await asUser('authenticated', ownerA,
     "UPDATE public.business_customers SET is_active=true WHERE id='" + customerId + "'");
   const customerHistory = await db.query(
-    "SELECT action FROM public.business_audit_events WHERE entity_id=$1 ORDER BY id",
+    "SELECT action FROM public.business_audit_events WHERE entity_id=$1 AND action IN ('customer_created','customer_updated','customer_deactivated','customer_reactivated') ORDER BY id",
     [customerId]);
   check('customer edits, deactivation and reactivation create ordered audit events',
     customerHistory.rows.map(row => row.action).join(',') === 'customer_created,customer_updated,customer_deactivated,customer_reactivated');
@@ -810,9 +827,11 @@ try {
     && zeroCountReplay.rows[0].result.replayed===true
     && zeroLine.counted_quantity==='0.000' && blankLine.counted_quantity===null
     && blankLine.baseline_quantity===null);
-  await expectUserError('stocktake owner cannot bypass Admin-only review','authenticated',ownerA,
-    'SELECT public.aamaz_review_stocktake($1,$2,$3::uuid[],$4)','42501',
+  const ownerReview = await asUser('authenticated',ownerA,
+    'SELECT public.aamaz_review_stocktake($1,$2,$3::uuid[],$4) AS result',
     [businessA,stocktakeId,'{'+stocktakeLineIds[countedProductId]+'}','stocktake-owner-review-001']);
+  check('Owner may review stocktake variances under the approved Owner/Admin boundary',
+    ownerReview.rows[0].result.status==='reviewed');
   await db.query(`UPDATE public.business_member_permissions SET can_approve=false
     WHERE membership_id=$1 AND module_key='inventory_products'`,[adminMembershipA]);
   await expectUserError('Admin requires explicit inventory approval for stocktake review','authenticated',adminA,

@@ -62,15 +62,18 @@ try {
   const migrations = (await readdir(path.join(repo, 'supabase', 'migrations')))
     .filter(name => name.endsWith('.sql')).sort();
   let rateMigration = '';
+  let taxMonitorMigration = '';
   for (const migration of migrations) {
     const source = await readFile(path.join(repo, 'supabase', 'migrations', migration), 'utf8');
     if (migration === '202611070021_effective_dated_business_rates.sql') {
       rateMigration = source;
+    } else if (migration === '202611090036_tax_registration_monitor.sql') {
+      taxMonitorMigration = source;
     } else {
       await db.exec(source);
     }
   }
-  check('all migrations before effective-dated rates apply to disposable PostgreSQL', true);
+  check('base migrations apply to disposable PostgreSQL before the effective-dated rate migration', true);
 
   await db.exec(`
     INSERT INTO auth.users(id,email,email_confirmed_at) VALUES
@@ -83,6 +86,7 @@ try {
     INSERT INTO public.business_settings(business_id,gst_rate) VALUES ('${businessB}',0.075);
   `);
   await db.exec(rateMigration);
+  await db.exec(taxMonitorMigration);
   check('effective-dated rate migration applies to an existing business with history to preserve', true);
 
   await db.exec(`
@@ -128,6 +132,18 @@ try {
       && defaultRows['printer.power'].rate_unit === 'kW'
       && defaultRows['labour.hourly'].value === '30.000000'
       && defaultRows['labour.hourly'].rate_unit === 'AUD/hour');
+
+  const safeDefaults = await asUser('authenticated', ownerA,
+    `SELECT gst_registered,gst_rate::text AS legacy_rate FROM public.business_settings WHERE business_id=$1`, [businessA]);
+  check('new business settings default to not registered and GST rate is not an activation flag',
+    safeDefaults.rows[0].gst_registered === false && safeDefaults.rows[0].legacy_rate === '0.0000');
+  const rules = await asUser('authenticated', ownerA,
+    `SELECT standard_threshold::text AS standard_threshold,nonprofit_threshold::text AS nonprofit_threshold,
+      taxable_rate::text AS taxable_rate FROM public.tax_jurisdiction_rule_versions
+     WHERE jurisdiction_code='AU' AND tax_type='GST'`, []);
+  check('Australian GST legal thresholds/rate are in an effective-dated jurisdiction rule pack',
+    rules.rows.length === 1 && rules.rows[0].standard_threshold === '75000.00'
+      && rules.rows[0].nonprofit_threshold === '150000.00' && rules.rows[0].taxable_rate === '0.100000');
 
   const own = await asUser('authenticated', ownerA,
     `SELECT count(*)::integer AS count FROM public.business_rate_versions WHERE business_id=$1`, [businessA]);

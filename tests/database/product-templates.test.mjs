@@ -43,6 +43,11 @@ const memberA = '32000000-0000-0000-0000-000000000001';
 const adminMembership = '32000000-0000-0000-0000-000000000002';
 const templateFunction = 'aamaz_create_business_product_template($1::uuid,$2::text,$3::text,$4::text,$5::text,$6::numeric,$7::jsonb,$8::text)';
 const createSql = `SELECT public.${templateFunction} AS result`;
+const createManualSql = `SELECT public.aamaz_create_business_product_template(
+  $1::uuid,$2::text,$3::text,$4::text,$5::text,$6::numeric,$7::jsonb,$8::text,$9::text) AS result`;
+const saveIdentifierConfig = `SELECT public.aamaz_save_tenant_identifier_config(
+  $1::uuid,$2::text,$3::text,$4::text,$5::text,$6::smallint,$7::bigint,$8::text,
+  $9::boolean,$10::boolean,$11::boolean,$12::text) AS result`;
 const snapshot = JSON.stringify({unit_cost:'4.103800',units_per_batch:4,rate_snapshot:{'material.pla':{rate_value:'40.000000'}}});
 const args = (business, name, key, notes = 'Synthetic viability notes') =>
   [business,name,'Synthetic description','Figurines',notes,'12.50',snapshot,key];
@@ -84,6 +89,10 @@ try {
       ('32000000-0000-0000-0000-000000000003','${businessA}','${staffA}','staff',true),
       ('32000000-0000-0000-0000-000000000004','${businessB}','${ownerB}','owner',true);
   `);
+  const tplConfig = (business) => [business,'manufacturing_family','TPL','-','',5,1,
+    '{prefix}{separator}{number}{suffix}',true,true,true,'Synthetic TPL namespace'];
+  await asUser('authenticated',ownerA,saveIdentifierConfig,tplConfig(businessA));
+  await asUser('authenticated',ownerB,saveIdentifierConfig,tplConfig(businessB));
 
   const acl = (await db.query(`
     SELECT has_table_privilege('anon','public.business_product_templates','SELECT') AS anon_read,
@@ -102,7 +111,7 @@ try {
   const created = await asUser('authenticated',ownerA,createSql,args(businessA,'Synthetic spider','tpl-create-1'));
   const tpl = created.rows[0].result.template;
   check('owner creates an auto-numbered non-sellable TPL',
-    tpl.template_code === 'TPL-1' && tpl.lifecycle_status === 'draft' && tpl.expected_rrp === '12.50');
+    tpl.template_code === 'TPL-00001' && tpl.lifecycle_status === 'draft' && tpl.expected_rrp === '12.50');
   const replay = await asUser('authenticated',ownerA,createSql,args(businessA,'Synthetic spider','tpl-create-1'));
   check('idempotent retry returns the same TPL number without consuming another',
     replay.rows[0].result.replayed === true && replay.rows[0].result.template.id === tpl.id);
@@ -110,9 +119,9 @@ try {
     createSql,args(businessA,'Changed synthetic spider','tpl-create-1'),'23505');
   const second = await asUser('authenticated',ownerA,createSql,args(businessA,'Synthetic planter','tpl-create-2'));
   check('new viability estimates increment the business TPL sequence',
-    second.rows[0].result.template.template_code === 'TPL-2');
+    second.rows[0].result.template.template_code === 'TPL-00002');
   const otherBusiness = await asUser('authenticated',ownerB,createSql,args(businessB,'Other tenant item','tpl-other-1'));
-  check('TPL sequences are isolated per business',otherBusiness.rows[0].result.template.template_code === 'TPL-1');
+  check('TPL sequences are isolated per business',otherBusiness.rows[0].result.template.template_code === 'TPL-00001');
 
   await expectError('staff cannot create TPL without product create permission','authenticated',staffA,
     createSql,args(businessA,'Denied item','tpl-staff'),'42501');
@@ -124,7 +133,7 @@ try {
     'Revised print settings',
   ]);
   check('draft TPL edits retain the same TPL identity and update the estimate',
-    updated.rows[0].result.template.template_code === 'TPL-1'
+    updated.rows[0].result.template.template_code === 'TPL-00001'
       && updated.rows[0].result.template.expected_rrp === '13.50'
       && updated.rows[0].result.template.viability_notes === 'Updated viability note');
 
@@ -133,12 +142,20 @@ try {
   ) VALUES ('${businessA}','${adminMembership}','inventory_products',true,true,true,false,false)`);
   const adminCreated = await asUser('authenticated',adminA,createSql,args(businessA,'Delegated admin template','tpl-admin'));
   check('Admin with explicit product create grant can create TPL',
-    adminCreated.rows[0].result.template.template_code === 'TPL-3');
+    adminCreated.rows[0].result.template.template_code === 'TPL-00003');
+  const manualTpl = await asUser('authenticated',ownerA,createManualSql,
+    [...args(businessA,'Manual identifier template','tpl-manual'), 'TPL-MANUAL-9']);
+  const manualAlias = await db.query(`SELECT identifier_value FROM public.identifier_aliases
+    WHERE business_id=$1 AND entity_type='product_template' AND entity_id=$2 AND is_current`,
+  [businessA,manualTpl.rows[0].result.template.id]);
+  check('owner can assign a controlled manual TPL identifier with an alias record',
+    manualTpl.rows[0].result.template.template_code === 'TPL-MANUAL-9'
+      && manualAlias.rows[0].identifier_value === 'TPL-MANUAL-9');
 
   const archived = await asUser('authenticated',ownerA,archiveSql,[businessA,tpl.id,'Not proceeding after review']);
   check('archive is soft, audited, and retains the template identity',
     archived.rows[0].result.template.lifecycle_status === 'archived'
-      && archived.rows[0].result.template.template_code === 'TPL-1');
+      && archived.rows[0].result.template.template_code === 'TPL-00001');
   await expectError('archived TPL cannot be edited','authenticated',ownerA,
     updateSql,[businessA,tpl.id,'Edited archived item',null,'Figurines',null,'14.00',snapshot,'Bad edit'],'P0002');
 
@@ -157,7 +174,7 @@ try {
   const otherRead = await asUser('authenticated',staffA,
     `SELECT count(*)::integer AS n FROM public.business_product_templates WHERE business_id=$1`,[businessB]);
   check('TPL reads obey view permission and row-level business isolation',
-    ownRead.rows[0].n === 3 && otherRead.rows[0].n === 0);
+    ownRead.rows[0].n === 4 && otherRead.rows[0].n === 0);
 
   const audit = await db.query(`SELECT action,actor_user_id FROM public.business_audit_events
     WHERE business_id=$1 AND entity_type='product_template' AND entity_id=$2 ORDER BY id`,[businessA,tpl.id]);

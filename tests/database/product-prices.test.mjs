@@ -79,7 +79,7 @@ try {
       ('${businessA}','Synthetic Price Business A',true),
       ('${businessB}','Synthetic Price Business B',true);
     INSERT INTO public.business_settings(business_id,gst_registered) VALUES
-      ('${businessA}',true),('${businessB}',true);
+      ('${businessA}',false),('${businessB}',false);
     INSERT INTO public.business_memberships(business_id,user_id,role,is_active) VALUES
       ('${businessA}','${ownerA}','owner',true),
       ('${businessA}','${staffA}','staff',true),
@@ -88,6 +88,18 @@ try {
       ('${businessA}','${productA}','SYN-PRICE-A','Synthetic price product A'),
       ('${businessB}','${productB}','SYN-PRICE-B','Synthetic price product B');
   `);
+  for (const [businessId, ownerId] of [[businessA, ownerA], [businessB, ownerB]]) {
+    await asUser('authenticated', ownerId, `
+      INSERT INTO public.business_tax_registration_profiles(
+        business_id,jurisdiction_code,tax_type,registration_status,entity_classification,
+        registration_reference,registration_effective_from,registration_details_verified,
+        verification_reference,tax_collection_enabled,activation_reason,group_scope_status,
+        registration_triggers
+      ) VALUES ($1,'AU','GST','registered','standard','SYNTHETIC-REG',CURRENT_DATE,
+        true,'Synthetic authority verification',true,'Synthetic tax-price test setup',
+        'standalone_confirmed','{"taxi_or_ride_sourcing":"no","fuel_tax_credit_claim":"no"}'::jsonb)
+    `, [businessId]);
+  }
 
   const acl = (await db.query(`
     SELECT has_table_privilege('anon','public.business_product_price_versions','SELECT') AS anon_read,
