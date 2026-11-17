@@ -484,3 +484,35 @@ test('synthetic tenant/operator workflow and private tenant isolation',async({pa
  expect(errors).toEqual([])
  await op.close()
 })
+
+test('requester and tenant Owner share ticket history while another tenant is denied',async({page})=>{
+ page.setDefaultTimeout(5000)
+ await connect(page,'tenant',staff)
+ await expect(page.getByRole('status')).toHaveText('Support loaded.',{timeout:45000})
+ await page.getByLabel('Subject',{exact:true}).fill('Synthetic shared tenant history')
+ await page.getByRole('combobox',{name:'Category'}).selectOption('access')
+ await page.getByLabel('Description',{exact:true}).fill('Synthetic requester-owned ticket history.')
+ const createdResponse=page.waitForResponse(response=>response.request().method()==='POST'&&response.url().includes(`/api/business/${A}/support/tickets`))
+ await page.getByRole('button',{name:'Submit ticket',exact:true}).click()
+ const created=await (await createdResponse).json()
+ await expect(page.getByRole('heading',{name:'Synthetic shared tenant history',exact:true})).toBeVisible({timeout:45000})
+ await expect(page.getByText('Synthetic requester-owned ticket history.',{exact:true})).toBeVisible()
+
+ await page.getByRole('button',{name:'End local session'}).click()
+ await connect(page,'tenant',owner,A)
+ await expect(page.getByRole('button',{name:/Synthetic shared tenant history/})).toBeVisible({timeout:45000})
+ await page.getByRole('button',{name:/Synthetic shared tenant history/}).click()
+ await idle(page)
+ await expect(page.getByText('Synthetic requester-owned ticket history.',{exact:true})).toBeVisible()
+
+ const crossTenant=await page.request.get(`http://127.0.0.1:8013/api/business/${B}/support/tickets/${created.id}`,{
+  headers:{Authorization:`Bearer ${token('tenant',other)}`},
+ })
+ expect(crossTenant.status()).toBe(404)
+ await page.getByRole('button',{name:'End local session'}).click()
+ await connect(page,'tenant',other,B)
+ await expect(page.getByRole('status')).toHaveText('Support loaded.',{timeout:45000})
+ await expect(page.getByText('No visible tickets.',{exact:true})).toBeVisible()
+ await expect(page.getByRole('button',{name:/Synthetic shared tenant history/})).toHaveCount(0)
+ await page.getByRole('button',{name:'End local session'}).click()
+})
