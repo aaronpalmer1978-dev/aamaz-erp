@@ -12,7 +12,7 @@ The Monitor must not approve, reject, defer, rewrite or close a decision; change
 
 Read each CDR and the linked unresolved D/SO records listed in the CDR register. Keep canonical D/SO IDs as their original IDs; do not mint duplicate CDRs for them. Read these fields from each new CDR: ID, requesting Codex, affected modules, description, approved rules checked, why necessary, options/recommendation/consequences, development-blocked flag/scope, safe work, priority, date raised, optional review target, Owner decision and approval date, status, and implementation references.
 
-Compare the request with the latest library, Business Rules Register, Decisions Required, module SO queue, approved requirements and referenced GitHub issue/PR records. A prior approved rule is not an open Owner request.
+Compare the request with the latest library, Business Rules Register, Decisions Required, module SO queue, approved requirements and referenced GitHub issue/PR records. A prior approved rule is not an open Owner request. Treat the 17 November PR #39 reconciliation addendum as a recap pending Owner acceptance; do not report its stated classifications as newly approved policy before that acceptance.
 
 ## Monitor reports
 
@@ -37,9 +37,10 @@ The Monitor's recency window is operational configuration, not a business-policy
 3. Distinguish policy conflict from implementation/QA status or missing technical specification.
 4. If a proposal conflicts with approved policy, surface both sources and stop short of changing either request or policy.
 5. Missing source evidence is reported as a reconciliation gap, not automatically converted into an Owner decision.
+6. A recap marked pending Owner acceptance remains a source/provenance status. Do not convert it into approval, rejection or a policy conflict. Report the pending acceptance separately from technical, professional and implementation gates.
 
 ## Output and privacy
 
 Reports contain decision metadata, safe summaries and links only. Do not read or expose tenant business data, customer/supplier records, financial data or credentials for decision monitoring. Keep report source timestamps and exact IDs so a human can verify each signal.
 
-**Initial state:** no new CDR entries exist. Existing unresolved decisions are cross-referenced in the CDR register and remain in their D/SO records. The Monitor scans those linked records with their original IDs, reports owner-attention/blocker signals and must avoid creating duplicates.
+**Initial state:** CDR-20261117-001 is Awaiting Owner for emergency-extension duration, frequency and cumulative caps. It is a non-duplicate Owner choice and blocks only emergency-extension implementation/acceptance. Other unresolved decisions remain cross-referenced by their canonical D/SO IDs; the Monitor reports linked signals and avoids creating duplicates. PR #39 reconciliation-derived policies remain pending Owner acceptance until the Owner explicitly accepts the library.

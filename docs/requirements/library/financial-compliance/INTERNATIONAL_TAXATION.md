@@ -1,6 +1,6 @@
 # International Taxation
 
-**Status:** Draft consolidation for Owner review. The repository establishes extensible jurisdiction direction, not a complete international tax policy or approved global rule pack.
+**Status:** Draft consolidation for Owner review. International architecture direction is recorded in an **Owner-discussion recap — pending PR #39 Owner acceptance**. There is still no complete approved foreign tax rule pack. See the [reconciliation addendum](../OWNER_DISCUSSION_RECONCILIATION_2026-11-17.md).
 
 ## Settled rules
 
@@ -23,9 +23,10 @@
 
 | Classification | Requirement or limit |
 |---|---|
-| **Technical specification outstanding** | No approved non-Australian jurisdictions, tax classes, registration triggers, rates, sourcing rules, invoice requirements, filing calendars, rounding or correction rules were found in the reviewed evidence. |
-| **Professional/accountant/legal approval required** | Before enabling live collection, invoicing or filing in any jurisdiction, obtain qualified local review of the effective-dated rule pack and the business's registration facts. No rate or legal treatment is inferred here. |
-| **Previously discussed direction requiring source reconciliation** | The current request includes international taxation, but no prior conversation transcript or jurisdiction list was available. Reconcile any earlier country-specific decision to a cited Owner/professional source before calling it approved. |
+| **Owner-approved policy** | MarketNexa is designed for international operation from the outset, with Australia-first rollout. Jurisdiction-specific rule packs require review and approval for each jurisdiction before use. Tax policies are effective-dated/versioned; transaction history preserves the applied snapshot. Support GST/VAT/sales-tax classes and registration states. Official-source changes are advisory proposals requiring human/professional approval, independent QA and controlled release. Autonomous legal-rule deployment is not permitted. | PR #39 reconciliation recap; pending Owner acceptance. This is architecture direction, not approval of a rate, registration, tax return or country pack. |
+| **Technical specification outstanding** | Define rule-pack schema, jurisdiction/rate provenance, registration-state model, effective-date/versioning, historical snapshots, official-source proposal workflow, independent QA and controlled release. The supported jurisdiction list and detailed rules are not yet specified here. | No rule pack, calculation or legal treatment is inferred. |
+| **Professional/accountant/legal approval required** | Before live collection, invoicing or filing, obtain qualified local review of the applicable effective-dated rule pack and the business's registration facts. | Applies separately to every jurisdiction and business. |
+| **Previously discussed direction requiring source reconciliation** | The recap records prior discussion, but the underlying historical conversation is unavailable. Its provenance remains pending PR #39 Owner acceptance; it does not provide a country-specific policy or technical rule set. | See [Source Register](../SOURCE_REGISTER.md). |
 | **Future enhancement** | Automated external tax registration data, filing connectors and alert delivery are future capabilities; no connector or filing is enabled by this library. |
 
 **Sources:** [DECISIONS_REQUIRED.md](../../DECISIONS_REQUIRED.md), [Master Requirements §17.4](../../MARKETNEXA_Master_Requirements_2026-11-09.md), [Business Rules Register](../../../BUSINESS_RULES_REGISTER.md), [Database Architecture](../../../DATABASE_ARCHITECTURE.md).

@@ -2,13 +2,13 @@
 
 **Status: Draft consolidation for Owner review, 17 November 2026.** This is not the authoritative approved version until the Owner reviews it. It summarizes evidence; it does not replace or rewrite original requirements, registers, decisions, handovers, issues or pull requests.
 
-**Evidence baseline:** current published coordination branch commit `e98506a302ef06581a9b3914aadba5515c5bbaa8`, read-only source reconciliation on 17 November 2026, and the private-repository records in [SOURCE_REGISTER.md](SOURCE_REGISTER.md). The requirements were initially reviewed against `7e3920c`; the three later coordination documentation commits through `e98506a` were also reviewed. A separate uncommitted coordination worktree was observed and left untouched.
+**Evidence baseline:** published coordination records reviewed on 17 November 2026, private-repository records and the Owner-discussion recap in [SOURCE_REGISTER.md](SOURCE_REGISTER.md). The recap is explicitly pending PR #39 Owner acceptance and is not retrospective proof that the repository contained those historical discussions. See the [Owner Discussion Reconciliation addendum](OWNER_DISCUSSION_RECONCILIATION_2026-11-17.md). A separate uncommitted coordination worktree was observed and left untouched.
 
 ## Classification labels
 
 Every substantive requirement is tagged with one or more labels:
 
-- **Owner-approved policy** — explicit Owner approval is recorded in source evidence.
+- **Owner-approved policy** — the cited source states the requirement is approved. Where that source is a recap, preserve its pending-acceptance provenance separately; this draft does not become authoritative until Owner review.
 - **Previously discussed direction requiring source reconciliation** — a topic is referenced, but its exact prior decision or source is missing, conflicting or insufficient to call approved.
 - **Technical specification outstanding** — behavior, contracts, data model or acceptance detail is undefined.
 - **Genuine Owner decision required** — a business choice remains unresolved; a recommendation is not approval.
@@ -31,6 +31,9 @@ A topic can carry several labels. Separate settled rules from open parts. Tenant
 | Technical specifications | [Cross-module contracts](technical-specifications/CROSS_MODULE_CONTRACTS.md) |
 | Outstanding decisions | [Open decisions, gates and blockers](outstanding-decisions/OPEN_DECISIONS_AND_BLOCKERS.md), [Shared Codex Decision Requests](CODEX_DECISION_REQUESTS.md), [Development Monitor contract](DEVELOPMENT_MONITOR_CONTRACT.md) |
 | Evidence | [Source register and evidence gaps](SOURCE_REGISTER.md) |
+| Reconciliation provenance | [Owner Discussion Reconciliation addendum](OWNER_DISCUSSION_RECONCILIATION_2026-11-17.md) |
+
+The reconciliation addendum is a source-labelled supplement to the topical pages. Its pending-acceptance status applies across every recap-derived requirement; do not claim this library is authoritative before Owner review.
 
 ## Conflict and history rules
 
