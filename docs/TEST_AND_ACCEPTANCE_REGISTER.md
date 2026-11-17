@@ -487,18 +487,18 @@ The exact selected-path lists, branch bases, repository visibility check and sou
 
 The migration-049 test records above describe prior local execution only. Because replayable migration SQL and an exact source commit are not present in the reviewed snapshot, those results do not establish a reproducible migration chain through 049.
 
-## Six-workstream coordination and independent QA snapshot — 17 November 2026
+## Six-workstream coordination and independent QA snapshot — superseded 17 November 2026
 
-The private repository Task Board is `docs/MARKETNEXA_CODEX_TASK_BOARD.md` on the existing coordination branch / draft PR #35. It tracks Codex 1–6 ownership, development assignments, QA-01–07, exact available source SHAs, linked blockers and the claim/retest process. The coordination package itself is **Development Complete — Awaiting independent QA** after publication; no independent QA pass is claimed.
+The private repository Task Board is `docs/MARKETNEXA_CODEX_TASK_BOARD.md` on the existing coordination branch / draft PR #35. The earlier snapshot below is retained as history; current dispositions are in “Coordination QA disposition refresh — 17 November 2026”.
 
 | QA item | Current verified record | Status / limitation |
 |---|---|---|
-| QA-01 / QA-02 — PR #33 schema dependency and deterministic ordering | Codex 6 findings are published on PR #33 at `c4b527814b03fd7333f107df3563ec216a42b470`: High `inventory_item_id`/037 schema dependency; Medium customer/supplier name-only ordering. | **Corrections Required.** The API unit tests mock the request and do not establish database compatibility. No correction or independent retest is visible at this snapshot. |
-| QA-03 — PR #32 migration integration | Exact-head limited test evidence/comment on PR #32 at `03c4fadd27ad686b7fac9cdb3674d4bb8c5d973e`. | **Blocked for full-chain/integration acceptance.** 001–032 + 037 synthetic sequential PGlite and focused tests do not validate unpublished 033–036/038–048, PostgreSQL concurrency or hosted Auth/PostgREST. |
-| QA-04 — migration 049 provenance | Codex 6 finding on PR #35; source search did not locate SQL in the reviewed source tree or published history. | **Source correction recorded; Awaiting independent retest.** The prior local synthetic application record is retained as historical evidence but is not a reproducible source chain. No SQL was reconstructed. |
-| QA-05 — Support source boundary | Codex 6 finding on Issue #36; C3's original dirty worktree contains untracked `docs/inventory-control/` documents. | **Corrections Required before package review.** Codex 3 must publish its own path-limited package; the original worktree remains untouched. |
-| QA-06 — combined integration | No compatible integrated source package is published. | **Blocked.** No combined acceptance or integration pass is claimed. |
-| QA-07 — Task Board process | Task Board and claim/update protocol added to PR #35. | **Awaiting independent review.** Single-session rehearsal does not prove simultaneous six-Codex behavior, automation or idle-session wake-up. |
+| QA-01 / QA-02 — PR #33 | At that time Codex 6 had findings on `c4b5278`. | Superseded by scoped passes on `fee5811`, recorded below. |
+| QA-03 — PR #32 | At that time corrected migration 037 awaited independent QA. | Superseded by scoped pass on `d63fff0`, recorded below; full migration package remains unaccepted. |
+| QA-04 — migration 049 provenance | Source search did not locate replayable SQL. | Superseded by a documentation-only scoped pass on PR #35 `7e3920c`; source provenance remains unverified. |
+| QA-05 — Support source/CI | Initial C3 source boundary review found a backend CI dependency defect. | Corrections required on `f41ce4a`; C3 published CI correction `59a279c`, now awaiting independent retest. |
+| QA-06 — combined integration | No complete compatible integration package was accepted. | **Blocked**; PR #38 remains a draft stacked review only. |
+| QA-07 — Task Board process | Initial board review found stale claims/counts at PR #35 `7e3920c`; retest at `cea6b2d` still found corrections needed. | Corrections are published at `8746dc1` and extended by this documentation follow-up; **Corrections Required — Medium** until Codex 6 retests the exact latest PR #35 head. |
 
 GitHub evidence was read from the private repo on 17 November 2026. No issue was duplicated. The separate Live Development Monitor conversation was not invoked; its ability to read/render the new board remains unverified.
 
@@ -525,7 +525,7 @@ Previous local Stage 2 evidence in this register records migration validation th
 
 **Result:** the exact committed migration applies to the empty test DB and the test's first 28 assertions pass, including fail-closed unit preflights. When the fixture inserts an existing movement and replays 037, the migration fails with `Stock movements are immutable; record a linked correction` during the `inventory_item_id` backfill. The process exited 1 at that assertion. The current dirty C1 candidate contains a transactional trigger drop/recreate around that metadata-only backfill; the earlier full local PGlite suite passed 701 assertions across 21 scripts against that candidate.
 
-**Assessment:** migration 037 as published in PR #32 is not compatible with this synthetic populated-history upgrade case. The local candidate is not published, and the repository instruction forbids editing a migration already in history. No real PostgreSQL migration/concurrency claim is made from this PGlite reproduction. Do not approve PR #32 for populated-history migration until the Owner resolves the source constraint, the corrected exact package passes disposable upgrade tests, and Codex 6 independently reviews it.
+**Assessment at the time of this reproduction:** migration 037's original PR #32 commit was incompatible with this synthetic populated-history upgrade case. This finding was corrected by a new, Owner-authorized commit and was independently retested as recorded below. No real PostgreSQL migration/concurrency claim is made from this PGlite reproduction.
 
 ## Migration 037 populated legacy movement correction — 17 November 2026
 
@@ -537,4 +537,28 @@ Previous local Stage 2 evidence in this register records migration validation th
 
 **Ordered-chain regression:** an isolated temporary overlay used current regression scripts and 44 ordered migrations through 048; `npm test` — **PASS, 706 assertions across 21 scripts**. A first attempt with the older PR #32-only test suite failed at an outdated assertion after later migrations changed the expected product behavior; rerunning with the matching current 048 suite passed. The PR #32 branch's own `npm test` (001–037) also passed. The overlay was local and synthetic only.
 
-**Limitations / disposition:** PGlite sequential tests do not prove real PostgreSQL concurrent-session behavior, hosted Auth/PostgREST/RLS behavior or production readiness. Codex 6 independent review was requested on PR #32 and remains pending; do not mark QA accepted, merge or deploy. No shared/hosted/production database or live AAMAZ data was accessed. Migration 049 source provenance remains unverified.
+**Limitations / disposition:** PGlite sequential tests do not prove real PostgreSQL concurrent-session behavior, hosted Auth/PostgREST/RLS behavior or production readiness. Codex 6 recorded QA-03 as PASS for this exact migration-037 correction only. PR #32 remains draft; no shared/hosted/production database or live AAMAZ data was accessed. Migration 049 source provenance remains unverified.
+
+## Coordination QA disposition refresh — 17 November 2026
+
+Live GitHub PR refs were fetched and compared with the PR conversations. The following exact published heads supersede stale SHAs and statuses in prior coordination snapshots:
+
+| PR | Current head | Current status |
+|---|---|---|
+| #32 | `d63fff023518d22fc915bd96974d6c54f7ae76e8` | Draft; QA-03 scoped pass for the 037 correction only; full migration package not accepted. |
+| #33 | `fee5811446b4d89b4b1a8b205eb02c10399d0233` | Draft; QA-01/02 scoped passes; combined integration remains pending. |
+| #35 | Prior QA-07 correction publication `8746dc1f377bcaae97f0535c206e9fd6c9f58840`; this follow-up advances the branch, so verify the resulting SHA on the live PR. Original reviewed head `7e3920c023e4f19923c543237aa4088f7ea0213a`; retest finding `cea6b2d15f36296daafa5ad38a05b48cb459b60f`. | Draft; QA-04 provenance-doc pass. QA-07 remains Corrections Required — Medium until Codex 6 retests the exact latest head. |
+| #37 | `59a279c9dd78df5648d1caec2ff98132e83621c0` | Draft; CI correction commit published; all six GitHub validation checks pass; QA-05 independent retest requested and pending. |
+| #38 | `9af44240f5363214e6b500c80258bedb58d8b23b` | Draft stacked integration review; QA-06 blocked pending review/contracts and complete source chain. |
+
+| QA ID | Disposition and evidence scope | Remaining limitation |
+|---|---|---|
+| QA-01 | **PASS, scoped** — PR #33 `fee5811`; independent Python 41, database regression including 13 schema assertions, master-data frontend tests 2, build/lint and 6/6 GitHub checks. The product projection is compatible with its declared base through migration 032. | No hosted PostgREST or combined integration acceptance. |
+| QA-02 | **PASS, scoped** — PR #33 `fee5811`; independent customer/supplier Python 26, PGlite 13 assertions, frontend 2, duplicate-name boundary/order and synthetic tenant checks; 6/6 GitHub checks. | No browser viewport or hosted PostgREST acceptance. |
+| QA-03 | **PASS, scoped** — PR #32 `d63fff0`; independent disposable PGlite migration test 34 assertions and diff check, including successful backfill, failure rollback/trigger restoration and historical movement/audit preservation. | Does not validate unpublished migrations 033–036/038–048, real-PostgreSQL concurrency, hosted services or production readiness. |
+| QA-04 | **PASS, scoped** — PR #35 `7e3920c`; documents correctly qualify the recorded local migration-049 application as historical, non-replayable evidence; no SQL was reconstructed. | Migration 049 provenance remains unknown; it is excluded from reproducible-chain claims. |
+| QA-05 | **Corrections Required — Medium** at original PR #37 `f41ce4a`: backend CI omitted Support's locked Node dependencies; two tests returned 503. Codex 3 published workflow-only correction `59a279c` (Node 24 setup and `npm ci --ignore-scripts` under `tools/support`). Local focused suite: 53 Python, 9 Support package tests, 1 browser workflow on successful clean rerun; GitHub reports 6/6 checks. Independent retest of `59a279c` is requested, not yet dispositioned. | The CI fix does not turn the local synthetic Support adapter into production auth/Core tenant integration. Await Codex 6 exact-head retest. |
+| QA-06 | **BLOCKED** — PR #38 `9af4424` is a stacked review with local synthetic PGlite/API/frontend tests and 6/6 CI, but no complete migration source, Codex 2/Codex 6 integration disposition or accepted shared contracts. | Migrations 033–036 and 038–048 are not in this PR; PGlite is sequential; no hosted/production acceptance. |
+| QA-07 | **Corrections Required — Medium** at original PR #35 head `7e3920c`, retested at `cea6b2d`: stale PR #32/#33 QA statuses/heads and PR summary counts. The corrected board/register/handover at `8746dc1` measured 20 paths / 5,697 additions / 105 deletions; this follow-up refreshes claim, QA and dependency wording and advances the PR head again. | PR description and current diff must be checked against the latest PR head after publication. Codex 6's independent retest of that exact resulting head is pending; no closure or full integration is claimed. |
+
+No full integration, hosted acceptance or production readiness is claimed. All PRs remain drafts and unmerged; no hosted services or business data were accessed.

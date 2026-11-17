@@ -7,7 +7,7 @@
 
 The six-workstream coordination system is published on the private repository's draft PR #35. The shared board defines ownership, a development queue for Codex 1–5, an independent QA queue for Codex 6, claim and update rules, and explicit limits on what local tests establish. This is a GitHub handoff mechanism; it does not wake stopped Codex conversations or prove that six sessions have participated.
 
-Codex 1 resumed migration-source reconciliation under issue #34. The current source-integration checkout is still dirty and untouched: the latest read-only status count is 31 modified tracked paths and 66 untracked paths, including local migration candidates 033–036 and 038–048. Published PR #32 contains migration 037 only. No migration 049 SQL source was found in the reviewed source tree or published history. The 033–048 package is not yet published or independently reviewed.
+Codex 1 resumed migration-source reconciliation under issue #34. The separate source-integration checkout remains dirty and untouched: its latest read-only count is 31 modified tracked paths and 66 untracked paths, including local migration candidates 033–036 and 038–048. PR #32 contains only migration 037. No migration 049 SQL source was found in the reviewed source tree or published history. The 033–048 package is not yet published or independently reviewed.
 
 ## Published coordination state
 
@@ -19,9 +19,25 @@ Codex 1 resumed migration-source reconciliation under issue #34. The current sou
 - **Support source handover:** [Issue #36](https://github.com/aaronpalmer1978-dev/aamaz-erp/issues/36).
 - **Migration-only review PR:** [PR #32](https://github.com/aaronpalmer1978-dev/aamaz-erp/pull/32).
 - **Master-data PR:** [PR #33](https://github.com/aaronpalmer1978-dev/aamaz-erp/pull/33).
-- **Published coordination commits:** `b5e3ce53dbbe83ee6afaf7e04bc01168561670f2` (board and coordination system), `faa6d0aa32e645a2631f67208332fa0a8382b5d8` (migration QA snapshot), and `8b8e79f7eee8f430369e9b04988ac9eee85b16ac` (root handover). Later documentation-only corrections record the reproduced 037 upgrade blocker; see the current PR #35 branch head for the latest commit.
+- **Support & Operations PR:** [PR #37](https://github.com/aaronpalmer1978-dev/aamaz-erp/pull/37).
+- **Stacked C1/C2 integration review:** [PR #38](https://github.com/aaronpalmer1978-dev/aamaz-erp/pull/38).
+- **Published coordination commits:** `b5e3ce53dbbe83ee6afaf7e04bc01168561670f2` (board and coordination system), `faa6d0aa32e645a2631f67208332fa0a8382b5d8` (migration QA snapshot), `8b8e79f7eee8f430369e9b04988ac9eee85b16ac` (root handover), `fc2e28e3861de3f07a22f71b75c208ad664a462e` (QA/PR refresh), and `8746dc1f377bcaae97f0535c206e9fd6c9f58840` (first QA-07 corrections). This follow-up advances PR #35 again; the live PR ref identifies its resulting exact head.
 
 The board records six owners: Codex 1 Core/Administration/Security/Integration; Codex 2 Products/Services/Customers/Suppliers; Codex 3 Support & Operations; Codex 4 POS; Codex 5 Inventory; Codex 6 independent QA. Codex 6 alone records QA outcomes. No other Codex's participation or completion is inferred from a board update.
+
+### Current PR heads and QA disposition
+
+Live GitHub refs were refreshed for this handover. All listed PRs remain drafts; no full integration, hosted acceptance or production readiness is claimed.
+
+| PR | Exact current head | Status |
+|---|---|---|
+| #32 | `d63fff023518d22fc915bd96974d6c54f7ae76e8` | QA-03 scoped PASS for migration 037 populated-history correction only. Migrations 033–036/038–048 are outside the PR. |
+| #33 | `fee5811446b4d89b4b1a8b205eb02c10399d0233` | QA-01/02 scoped PASS for declared migration-through-032 base and deterministic pagination; combined integration remains pending. |
+| #35 | Prior QA-07 correction publication: `8746dc1f377bcaae97f0535c206e9fd6c9f58840`; this handover follow-up advances the branch again, so consult the live PR ref for the resulting exact head. Original finding: `7e3920c023e4f19923c543237aa4088f7ea0213a`; retest finding: `cea6b2d15f36296daafa5ad38a05b48cb459b60f`. | QA-04 scoped PASS for provenance documentation; QA-07 remains Corrections Required — Medium until Codex 6 independently retests the exact resulting head. |
+| #37 | `59a279c9dd78df5648d1caec2ff98132e83621c0` | Codex 3's workflow-only Support dependency fix is published; GitHub validation 6/6. QA-05 remains Corrections Required — Medium until Codex 6 retests this exact head. |
+| #38 | `9af44240f5363214e6b500c80258bedb58d8b23b` | Stacked C1/C2 review; QA-06 blocked pending responsible-owner and independent QA review, full migration source and contracts. |
+
+QA-01/02, QA-03 and QA-04 are scoped passes only. QA-05 and QA-07 remain Corrections Required; QA-06 is Blocked. This does not establish full integration or hosted acceptance.
 
 ## Coordination process and rehearsal
 
@@ -38,7 +54,7 @@ The C1 source worktree is `codex/complete-inventory-source-handover` at `03c4fad
 - Unpublished: `supabase/migrations/202611100038_stock_locations_and_transfers.sql` through `202611160048_stocktake_correction_lock_order.sql`.
 - Migration 049: no replayable SQL source was located. The register contains a historical local application record named `202611160049_audited_business_profile_update.sql`; that does not establish a reproducible migration source or its exact contents.
 
-The current source audit shows filename ordering 033–036, 037, then 038–048. This is not yet an integration approval: the full unpublished package needs a path-limited review, compatibility/legacy upgrade checks and independent QA. PR #33's high `inventory_item_id` dependency on migration 037 and medium customer/supplier pagination finding remain open; do not integrate it until Codex 2 corrects it and actual schema/API regression passes.
+The current source audit shows filename ordering 033–036, 037, then 038–048. This is not yet an integration approval: the full unpublished package needs a path-limited review, compatibility/legacy upgrade checks and independent QA. PR #33's product projection dependency and customer/supplier pagination findings were corrected at `fee5811` and independently passed their scoped QA-01/02 checks. Its stacked combined source review in PR #38 is still pending; do not treat scoped PR tests as integration acceptance.
 
 ### Original QA finding: migration 037 with legacy movement history (superseded by latest correction)
 
@@ -83,12 +99,12 @@ This handover is a separate root-level document included in its own reviewed com
 
 ## Current blockers and next work
 
-1. **C1-MIG-01:** The 037 correction is published; await independent Codex 6 retest, then complete path-limited review of unpublished migrations 033–036 and 038–048, validate dependencies/legacy history and package the exact ordered source. Keep C1's existing dirty files intact.
+1. **C1-MIG-01:** QA-03 passes for the exact PR #32 037 correction. Continue path-limited review/package of unpublished migrations 033–036 and 038–048, validate dependency order/legacy history and publish the exact ordered source only after tests. Keep C1's existing dirty files intact.
 2. **Migration 049:** Locate the actual source/commit or retain “provenance unverified” in all registers. Do not reconstruct SQL from a description.
-3. **C2-MASTER-01 / QA-01 / QA-02:** Codex 2 to resolve PR #33's migration-037 dependency and deterministic pagination, then test against a compatible actual schema/API before independent Codex 6 review.
-4. **Codex 3:** Publish a path-limited Support package excluding Inventory-owned documentation; coordinate through issue #36.
+3. **C2-MASTER-01 / QA-01 / QA-02:** Corrections are complete and QA-01/02 pass at PR #33 `fee5811` for stated synthetic scope. Codex 2 can proceed with independent product/customer/supplier CRUD and master-data regression work; combined integration review at PR #38 remains pending.
+4. **Codex 3:** PR #37 publishes a path-limited Support package. QA-05 found its backend CI dependency gap; Codex 3's workflow-only fix is at `59a279c` and 6/6 CI passes. Independent QA-05 retest is requested and pending on Issue #36/PR #37.
 5. **Codex 4/5:** Use reviewed published baselines; keep checkout/stock-posting and Inventory implementation within their separate authorisation gates and shared contract dependencies.
-6. **QA-03/QA-04/QA-05/QA-06/QA-07:** Codex 6 independently reviews exact published SHAs; QA-07 includes the limitations of this documentation rehearsal. The task board does not provide automated idle-session wake-up.
+6. **QA-03/QA-04/QA-05/QA-06/QA-07:** QA-03 and QA-04 are scoped passes; QA-05 requires independent retest at PR #37 `59a279c`; QA-06 is blocked on PR #38 combined source/contracts; QA-07 corrections are published, but remain Corrections Required — Medium until Codex 6 retests the exact latest PR #35 head. The Task Board does not provide automated idle-session wake-up.
 
 No new Owner business decision is required to continue the migration-source audit. Migration 049 provenance and PostgreSQL test access are engineering/evidence blockers. Existing tax, inventory valuation and accounting-policy decisions remain in `docs/requirements/DECISIONS_REQUIRED.md` and continue to gate affected postings.
 
@@ -102,8 +118,8 @@ No new Owner business decision is required to continue the migration-source audi
 
 The Owner-approved migration-source exception was applied as a new commit, without rewriting Git history: `d63fff023518d22fc915bd96974d6c54f7ae76e8` on `codex/shared-physical-inventory-baseline`, published to the existing draft PR #32. It changes exactly two files: migration 037 and `tests/database/physical-inventory-identity.test.mjs`. The migration drops only `trg_business_stock_movements_immutable` around the metadata-only movement identity update, then recreates the same trigger/function within the existing migration transaction. A failure rolls back the schema and trigger DDL.
 
-The focused test passed **34 assertions**. Current tests in an isolated temporary overlay applied **44 ordered migration files through 048** and `npm test` passed **706 assertions across 21 scripts**. PR branch `npm test` through migration 037 also passed. Tests cover fail-closed unit preflight, forced failure after trigger drop, schema/trigger rollback restoration, all historical movement fields and prior audit records preserved, successful backfill, immutability afterward, and a second fresh synthetic database. PGlite is sequential; these results do not establish real-PostgreSQL concurrency or hosted Auth/PostgREST behavior.
+The focused test passed **34 assertions**. Current tests in an isolated temporary overlay applied **44 ordered migration files through 048** and `npm test` passed **706 assertions across 21 scripts**. PR branch `npm test` through migration 037 also passed. Tests cover fail-closed unit preflight, forced failure after trigger drop, schema/trigger rollback restoration, all historical movement fields and prior audit records preserved, successful backfill, immutability afterward, and a second fresh synthetic database. PGlite is sequential; these results do not establish real-PostgreSQL concurrency or hosted Auth/PostgREST behavior. Codex 6 has since independently recorded QA-03 as PASS for the exact 037 correction only.
 
-Codex 6 was asked on PR #32 to independently retest the exact commit; no QA disposition has been received, so QA is pending. The PR remains draft and unmerged. Migration 049 still has no replayable SQL in the inspected source; its local history record is not sufficient provenance. The dirty source-integration worktree remains untouched (31 modified tracked paths and 66 untracked paths); migrations 033–036 and 038–048 still need path-limited packaging/review. No shared/hosted/production database, original AAMAZ/Smiddy's data or live Sheets were accessed.
+Codex 6 independently retested the exact commit; QA-03 is PASS for this narrow migration-037 correction only. The PR remains draft and unmerged. Migration 049 still has no replayable SQL in the inspected source; its local history record is not sufficient provenance. The dirty source-integration worktree remains untouched (31 modified tracked paths and 66 untracked paths); migrations 033–036 and 038–048 still need path-limited packaging/review. No shared/hosted/production database, original AAMAZ/Smiddy's data or live Sheets were accessed.
 
-This latest result supersedes the earlier handover paragraph that described the 037 migration-source exception as awaiting Owner direction. Remaining source-integration work is independent Codex 6 retest, review/package of 033–048, and locating (or continuing to mark unavailable) the exact migration 049 source.
+This latest result supersedes the earlier handover paragraph that described the 037 migration-source exception as awaiting Owner direction. Remaining source-integration work is review/package of 033–048 and locating (or continuing to mark unavailable) the exact migration 049 source.
