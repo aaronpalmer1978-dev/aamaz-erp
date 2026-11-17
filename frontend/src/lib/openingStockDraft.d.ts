@@ -2,7 +2,7 @@ export type OpeningStockItem = { id: string; name: string; unit: string; tenantI
 export type OpeningStockLocation = { id: string; name: string; tenantId: string }
 export type OpeningStockLine = { id: string; itemId: string; locationId: string; quantity: string; unit: string }
 export type OpeningStockDraft = { id: string; tenantId: string; tenantName: string; status: 'editing' | 'reviewed' | 'cancelled'; lines: OpeningStockLine[]; updatedAt: string }
-export type OpeningStockState = { drafts: OpeningStockDraft[]; selectedDraftId: string | null; sequence: number; audit: Array<{ draftId: string; action: string; at: string }> }
+export type OpeningStockState = { tenantId: string | null; drafts: OpeningStockDraft[]; selectedDraftId: string | null; sequence: number; audit: Array<{ draftId: string; action: string; at: string }> }
 export const openingStockFixtures: { tenants: Array<{ id: string; name: string }>; items: OpeningStockItem[]; locations: OpeningStockLocation[] }
 export function createOpeningStockState(tenantId?: string | null): OpeningStockState
 export function createDraft(state: OpeningStockState, tenantId: string, actorRole: string, now: string): { state: OpeningStockState; error?: string }

@@ -23,6 +23,7 @@ export default function OpeningStockDrafts({ business }: { business: BusinessCon
   const [quantity, setQuantity] = useState('')
   const [editingLineId, setEditingLineId] = useState<string | null>(null)
   const canPrepare = ['owner', 'admin', 'staff'].includes(role)
+  const canManageDraft = ['owner', 'admin'].includes(role)
   const items = useMemo(() => DEMO_ITEMS.filter(item => item.tenantId === tenant.id), [tenant.id])
   const locations = useMemo(() => DEMO_LOCATIONS.filter(location => location.tenantId === tenant.id), [tenant.id])
   const draft = state.drafts.find(row => row.id === state.selectedDraftId && row.tenantId === tenant.id)
@@ -89,11 +90,11 @@ export default function OpeningStockDrafts({ business }: { business: BusinessCon
     {!canPrepare && <p className="opening-stock-error" role="alert">Your current role cannot prepare Opening Stock drafts.</p>}
     {(!items.length || !locations.length) && <p className="opening-stock-error" role="status">No synthetic items or locations are configured for this tenant.</p>}
     <div className="opening-stock-layout"><aside className="opening-stock-list" aria-label="Draft list"><h3>Drafts</h3>
-      {state.drafts.filter(row => row.tenantId === business.id).length === 0 && <p className="opening-muted">No drafts yet.</p>}
-      {state.drafts.filter(row => row.tenantId === business.id).map(row => <button key={row.id} className={`opening-draft-choice ${row.id === draft?.id ? 'active' : ''}`} onClick={() => chooseDraft(row.id)} aria-current={row.id === draft?.id ? 'page' : undefined}><span>{row.id}</span><small>{row.status} · {row.lines.length} lines</small></button>)}
+      {state.drafts.filter(row => row.tenantId === tenant.id).length === 0 && <p className="opening-muted">No drafts yet.</p>}
+      {state.drafts.filter(row => row.tenantId === tenant.id).map(row => <button key={row.id} className={`opening-draft-choice ${row.id === draft?.id ? 'active' : ''}`} onClick={() => chooseDraft(row.id)} aria-current={row.id === draft?.id ? 'page' : undefined}><span>{row.id}</span><small>{row.status} · {row.lines.length} lines</small></button>)}
     </aside><div className="opening-stock-workspace">
       {!draft ? <div className="opening-empty"><ClipboardCheck size={28}/><h3>Select or create a draft</h3><p>Each draft belongs to {activeBusiness.name}.</p></div> : <>
-        <div className="opening-draft-title"><div><span className={`opening-status ${draft.status}`}>{draft.status}</span><h3>{draft.id}</h3><p>{draft.tenantName} · {new Date(draft.updatedAt).toLocaleString()}</p></div>{draft.status !== 'cancelled' && canPrepare && <button className="opening-secondary danger" onClick={cancel}><Trash2 size={16}/>Cancel draft</button>}</div>
+        <div className="opening-draft-title"><div><span className={`opening-status ${draft.status}`}>{draft.status}</span><h3>{draft.id}</h3><p>{draft.tenantName} · {new Date(draft.updatedAt).toLocaleString()}</p></div>{draft.status !== 'cancelled' && canManageDraft && <button className="opening-secondary danger" onClick={cancel}><Trash2 size={16}/>Cancel draft</button>}</div>
         {draft.status === 'editing' && <form className="opening-line-form" onSubmit={saveDraftLine}>
           <label>Physical item<select required value={itemId} onChange={event => { setItemId(event.target.value); setError('') }}><option value="">Select item</option>{items.map(item => <option value={item.id} key={item.id}>{item.name} ({item.unit})</option>)}</select></label>
           <label>Stock location<select required value={locationId} onChange={event => { setLocationId(event.target.value); setError('') }}><option value="">Select location</option>{locations.map(location => <option value={location.id} key={location.id}>{location.name}</option>)}</select></label>
@@ -102,7 +103,7 @@ export default function OpeningStockDrafts({ business }: { business: BusinessCon
         </form>}
         <div className="opening-lines-wrap"><table className="opening-lines"><caption>Draft lines · {draft.lines.length}</caption><thead><tr><th scope="col">Item</th><th scope="col">Location</th><th scope="col">Quantity</th><th scope="col">Actions</th></tr></thead><tbody>{draft.lines.map(line => { const item = items.find(row => row.id === line.itemId); const location = locations.find(row => row.id === line.locationId); return <tr key={line.id}><td>{item?.name ?? 'Unavailable item'}</td><td>{location?.name ?? 'Unavailable location'}</td><td>{line.quantity} {line.unit}</td><td>{draft.status === 'editing' ? <span className="opening-row-actions"><button className="opening-text-button" onClick={() => editLine(line)}>Edit</button><button className="opening-text-button danger-text" onClick={() => persist(removeLine(state, draft.id, line.id, new Date().toISOString()))}>Remove</button></span> : <span>Locked for review</span>}</td></tr> })}</tbody></table></div>
         {draft.status === 'editing' && <button className="opening-primary" onClick={doReview} disabled={!draft.lines.length}><ClipboardCheck size={17}/>Review draft</button>}
-        {draft.status === 'reviewed' && <div className="opening-reviewed" role="status"><Check size={18}/><span>Reviewed and locked. Posting is not available in this workflow.</span>{canPrepare && <button className="opening-secondary" onClick={reopen}><RotateCcw size={16}/>Return to editing</button>}</div>}
+        {draft.status === 'reviewed' && <div className="opening-reviewed" role="status"><Check size={18}/><span>Reviewed and locked. Posting is not available in this workflow.</span>{canManageDraft && <button className="opening-secondary" onClick={reopen}><RotateCcw size={16}/>Return to editing</button>}</div>}
       </>}
       {error && <p className="opening-stock-error" role="alert">{error}</p>}{notice && <p className="opening-stock-notice" role="status">{notice}</p>}
       <p className="opening-audit-note">Local draft history records creation, line changes, review, return to editing and cancellation. It is a synthetic audit trail, not the canonical business audit log.</p>
