@@ -156,6 +156,39 @@ test('shows Help and announcement empty states only after their own content requ
  await page.getByRole('button',{name:'End local session'}).click()
 })
 
+test('preserves ticket draft and idempotency key across a transient create failure',async({page})=>{
+ page.setDefaultTimeout(5000)
+ const ticketsPath=/\/api\/business\/[^/]+\/support\/tickets$/
+ const idempotencyKeys=[]
+ await page.route(ticketsPath,async route=>{
+  const request=route.request()
+  if(request.method()!=='POST') return route.continue()
+  idempotencyKeys.push(request.headers()['idempotency-key'])
+  if(idempotencyKeys.length===1) return route.fulfill({status:503,contentType:'application/json',body:JSON.stringify({detail:'synthetic temporary failure'})})
+  await route.continue()
+ })
+
+ await connect(page,'tenant',staff)
+ await expect(page.getByRole('status')).toHaveText('Support loaded.',{timeout:45000})
+ await page.getByLabel('Subject',{exact:true}).fill('Synthetic retry ticket')
+ await page.getByRole('combobox',{name:'Category'}).selectOption('bug')
+ await page.getByLabel('Description',{exact:true}).fill('Retry without losing this synthetic draft.')
+ await page.getByRole('button',{name:'Submit ticket',exact:true}).click()
+ await expect(page.getByRole('alert')).toHaveText('Support request rejected (503).')
+ await expect(page.getByLabel('Subject',{exact:true})).toHaveValue('Synthetic retry ticket')
+ await expect(page.getByRole('textbox',{name:'Description',exact:true})).toHaveValue('Retry without losing this synthetic draft.')
+
+ await page.getByRole('button',{name:'Submit ticket',exact:true}).click()
+ await expect(page.getByRole('heading',{name:'Synthetic retry ticket',exact:true})).toBeVisible({timeout:45000})
+ await expect(page.getByLabel('Subject',{exact:true})).toHaveValue('')
+ await expect(page.getByRole('textbox',{name:'Description',exact:true})).toHaveValue('')
+ expect(idempotencyKeys).toHaveLength(2)
+ expect(idempotencyKeys[0]).toBeTruthy()
+ expect(idempotencyKeys[1]).toBe(idempotencyKeys[0])
+ await page.unroute(ticketsPath)
+ await page.getByRole('button',{name:'End local session'}).click()
+})
+
 test('synthetic tenant/operator workflow and private tenant isolation',async({page,browser},info)=>{
  test.setTimeout(120000)
  page.setDefaultTimeout(5000)
