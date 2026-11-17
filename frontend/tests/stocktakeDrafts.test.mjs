@@ -110,6 +110,31 @@ test('local storage isolates tenants, recovers drafts, and fails closed on corru
   assert.equal(saveStocktakeState({ setItem: () => { throw Error('quota') } }, emptyStocktakeState(tenantA.id), tenantA.id), false)
 })
 
+test('persisted stocktake state rejects malformed nested lines and cross-tenant item/location ownership', () => {
+  const created = template(emptyStocktakeState(tenantA.id))
+  const drafted = createCountDraft(created.state, 'staff', created.state.templates[0].id, now)
+  const state = drafted.state
+  const validLine = state.drafts[0].lines[0]
+  const corruptions = [
+    { ...state, templates: [null] },
+    { ...state, templates: [{ ...state.templates[0], lines: {} }] },
+    { ...state, templates: [{ ...state.templates[0], lines: [{ itemId: itemA.id }] }] },
+    { ...state, templates: [{ ...state.templates[0], lines: [{ itemId: itemB.id, locationId: locA.id, unit: itemB.unit }] }] },
+    { ...state, templates: [{ ...state.templates[0], lines: [{ itemId: itemA.id, locationId: locB.id, unit: itemA.unit }] }] },
+    { ...state, drafts: [{ ...state.drafts[0], lines: [null] }] },
+    { ...state, drafts: [{ ...state.drafts[0], lines: [{ ...validLine, itemId: itemB.id }] }] },
+    { ...state, drafts: [{ ...state.drafts[0], lines: [{ ...validLine, locationId: locB.id }] }] },
+    { ...state, drafts: [{ ...state.drafts[0], lines: [{ ...validLine, countedQuantity: '1e2' }] }] },
+    { ...state, drafts: [{ ...state.drafts[0], lines: [validLine, { ...validLine, id: 'duplicate-line-id' }] }] },
+    { ...state, selectedDraftId: 'missing-draft' },
+    { ...state, audit: [{}] },
+  ]
+  for (const corrupted of corruptions) {
+    assert.deepEqual(loadStocktakeState({ getItem: () => JSON.stringify(corrupted) }, tenantA.id), emptyStocktakeState(tenantA.id))
+  }
+  assert.equal(saveStocktakeState({ setItem: () => assert.fail('invalid state must not persist') }, corruptions[5], tenantA.id), false)
+})
+
 test('all draft/template actions produce no movement, balance, reservation, payment or journal surfaces', () => {
   const { state, draft, line } = draftWithOneLine()
   const counted = editCount(state, 'staff', draft.id, line.id, '2', now)
@@ -129,4 +154,7 @@ test('synthetic stocktake UI has no network write or live API path and exposes k
   assert.match(component, /aria-label=/)
   assert.match(component, /scope="col"/)
   assert.match(css, /focus-visible/)
+  assert.match(css, /grid-template-columns: minmax\(0, .9fr\) minmax\(0, 1.4fr\)/)
+  assert.match(css, /\.synthetic-table-wrap \{ min-width: 0; max-width: 100%; overflow-x: auto/)
+  assert.match(css, /min-width: 500px/)
 })

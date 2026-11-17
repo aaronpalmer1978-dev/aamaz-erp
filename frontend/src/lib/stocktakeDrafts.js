@@ -11,15 +11,55 @@ export function loadStocktakeState(storage, tenantId) {
   if (!findTenant(tenantId)) return emptyStocktakeState(null)
   try {
     const parsed = JSON.parse(storage.getItem(`${KEY_PREFIX}:${tenantId}`) || 'null')
-    if (parsed?.tenantId === tenantId && Array.isArray(parsed.templates) && Array.isArray(parsed.drafts)
-      && parsed.templates.every(row => row.tenantId === tenantId) && parsed.drafts.every(row => row.tenantId === tenantId)) return parsed
+    if (isValidStocktakeState(parsed, tenantId)) return parsed
   } catch { /* invalid/disallowed storage starts empty */ }
   return emptyStocktakeState(tenantId)
 }
 
+function validTimestamp(value) { return typeof value === 'string' && Number.isFinite(Date.parse(value)) }
+function validCount(value) { return value === '' || (typeof value === 'string' && /^(?:0|[1-9]\d*)(?:\.\d{1,3})?$/.test(value) && Number.isFinite(Number(value))) }
+function validScopeLine(line, tenantId, lineIds, scopes, countRequired = false) {
+  if (!line || typeof line !== 'object' || typeof line.itemId !== 'string' || typeof line.locationId !== 'string' || typeof line.unit !== 'string') return false
+  const item = openingStockFixtures.items.find(row => row.id === line.itemId && row.tenantId === tenantId)
+  const location = openingStockFixtures.locations.find(row => row.id === line.locationId && row.tenantId === tenantId)
+  const scope = `${line.itemId}:${line.locationId}`
+  if (!item || !location || line.unit !== item.unit || scopes.has(scope)) return false
+  if (countRequired && (typeof line.id !== 'string' || !line.id || lineIds.has(line.id) || !validCount(line.countedQuantity))) return false
+  if (countRequired) lineIds.add(line.id)
+  scopes.add(scope)
+  return true
+}
+function isValidStocktakeState(state, tenantId) {
+  if (!state || typeof state !== 'object' || state.tenantId !== tenantId || !Array.isArray(state.templates) || !Array.isArray(state.drafts) ||
+    !Number.isSafeInteger(state.sequence) || state.sequence < 0 || !Array.isArray(state.audit) ||
+    !(state.selectedDraftId === null || typeof state.selectedDraftId === 'string')) return false
+  const templateIds = new Set()
+  for (const template of state.templates) {
+    if (!template || typeof template !== 'object' || typeof template.id !== 'string' || !template.id || templateIds.has(template.id) ||
+      template.tenantId !== tenantId || typeof template.name !== 'string' || !template.name.trim() || !Array.isArray(template.lines) ||
+      template.lines.length === 0 || !validTimestamp(template.updatedAt)) return false
+    templateIds.add(template.id)
+    const scopes = new Set()
+    for (const line of template.lines) if (!validScopeLine(line, tenantId, new Set(), scopes)) return false
+  }
+  const draftIds = new Set()
+  for (const draft of state.drafts) {
+    if (!draft || typeof draft !== 'object' || typeof draft.id !== 'string' || !draft.id || draftIds.has(draft.id) ||
+      draft.tenantId !== tenantId || typeof draft.templateId !== 'string' || typeof draft.templateName !== 'string' ||
+      !['editing', 'reviewed', 'cancelled'].includes(draft.status) || !Array.isArray(draft.lines) || draft.lines.length === 0 ||
+      !validTimestamp(draft.updatedAt)) return false
+    draftIds.add(draft.id)
+    const lineIds = new Set()
+    const scopes = new Set()
+    for (const line of draft.lines) if (!validScopeLine(line, tenantId, lineIds, scopes, true)) return false
+  }
+  if (state.selectedDraftId !== null && !state.drafts.some(draft => draft.id === state.selectedDraftId && draft.status !== 'cancelled')) return false
+  const actions = new Set(['template-created', 'template-edited', 'template-removed', 'draft-created-from-template', 'count-entered', 'count-line-added', 'count-line-removed', 'draft-reviewed-no-post', 'draft-returned-to-editing', 'draft-cancelled', 'draft-reset'])
+  return state.audit.every(entry => entry && typeof entry === 'object' && typeof entry.entityId === 'string' && entry.entityId && actions.has(entry.action) && validTimestamp(entry.at))
+}
+
 export function saveStocktakeState(storage, state, tenantId) {
-  if (!findTenant(tenantId) || state.tenantId !== tenantId || !state.templates.every(row => row.tenantId === tenantId)
-    || !state.drafts.every(row => row.tenantId === tenantId)) return false
+  if (!findTenant(tenantId) || !isValidStocktakeState(state, tenantId)) return false
   try { storage.setItem(`${KEY_PREFIX}:${tenantId}`, JSON.stringify(state)); return true } catch { return false }
 }
 
