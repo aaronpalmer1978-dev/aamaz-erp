@@ -4,6 +4,7 @@ import type { BusinessContext } from './AuthGate'
 import { supabase } from '../lib/supabase'
 import { listDemoProducts, saveDemoProduct, setDemoProductActive } from '../lib/demoStore'
 import { buildProductImportCandidates, parseCsv, type ProductImportColumnMap, type ProductImportCandidate } from '../lib/csv'
+import { MASTER_DATA_PAGE_SIZE, buildMasterDataPageParams, nextPageOffset, pageNumber, previousPageOffset } from '../lib/masterDataPaging'
 import './ProductCatalog.css'
 
 type Product = {
@@ -31,7 +32,7 @@ type ProductEvent = {
   created_at: string
 }
 
-type ProductsResponse = { products: Product[]; limit: number }
+type ProductsResponse = { products: Product[]; limit: number; offset: number; has_more: boolean }
 type AuditResponse = { events: ProductEvent[]; limit: number }
 type FormValues = {
   sku: string
@@ -73,7 +74,10 @@ function demoApi<T>(path: string, method: string, body?: unknown): T {
     const [, queryString = ''] = path.split('?')
     if (method === 'GET') {
       const params = new URLSearchParams(queryString)
-      return { products: listDemoProducts({ includeInactive: params.get('include_inactive') === 'true', query: params.get('q') ?? '' }), limit: 100 } as T
+      const limit = Number(params.get('limit') ?? MASTER_DATA_PAGE_SIZE)
+      const offset = Number(params.get('offset') ?? 0)
+      const matching = listDemoProducts({ includeInactive: params.get('include_inactive') === 'true', query: params.get('q') ?? '' })
+      return { products: matching.slice(offset, offset + limit), limit, offset, has_more: offset + limit < matching.length } as T
     }
     if (method === 'POST' && body && typeof body === 'object') return { product: saveDemoProduct(body as FormValues) } as T
   }
@@ -98,6 +102,8 @@ export default function ProductCatalog({ business }: { business: BusinessContext
   const [products, setProducts] = useState<Product[]>([])
   const [query, setQuery] = useState('')
   const [includeInactive, setIncludeInactive] = useState(false)
+  const [pageOffset, setPageOffset] = useState(0)
+  const [hasMore, setHasMore] = useState(false)
   const [loading, setLoading] = useState(true)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -126,29 +132,30 @@ export default function ProductCatalog({ business }: { business: BusinessContext
   const reload = useCallback(async () => {
     try {
       const params = new URLSearchParams()
-      if (query.trim()) params.set('q', query.trim())
-      if (includeInactive) params.set('include_inactive', 'true')
+      const pageParams = buildMasterDataPageParams(query, includeInactive, pageOffset)
+      pageParams.forEach((value, key) => params.set(key, value))
       const suffix = params.size ? '?' + params.toString() : ''
       const result = await api<ProductsResponse>(root + '/products' + suffix)
       setProducts(result.products)
+      setHasMore(result.has_more)
     } catch (caught) {
       setProducts([])
+      setHasMore(false)
       setError(caught instanceof Error ? caught.message : 'Unable to load products')
     } finally {
       setLoading(false)
     }
-  }, [includeInactive, query, root])
+  }, [includeInactive, pageOffset, query, root])
 
   useEffect(() => {
     let current = true
-    const params = new URLSearchParams()
-    if (query.trim()) params.set('q', query.trim())
-    if (includeInactive) params.set('include_inactive', 'true')
+    const params = buildMasterDataPageParams(query, includeInactive, pageOffset)
     const suffix = params.size ? '?' + params.toString() : ''
     void api<ProductsResponse>(root + '/products' + suffix)
       .then(result => {
         if (current) {
           setProducts(result.products)
+          setHasMore(result.has_more)
           setError('')
         }
       })
@@ -162,7 +169,16 @@ export default function ProductCatalog({ business }: { business: BusinessContext
         if (current) setLoading(false)
       })
     return () => { current = false }
-  }, [includeInactive, query, root])
+  }, [includeInactive, pageOffset, query, root])
+
+  async function refreshFromFirstPage() {
+    setLoading(true)
+    if (pageOffset !== 0) {
+      setPageOffset(0)
+      return
+    }
+    await reload()
+  }
 
   function beginEdit(product: Product) {
     setEditingId(product.id)
@@ -210,8 +226,7 @@ export default function ProductCatalog({ business }: { business: BusinessContext
         setNotice('Product created.')
       }
       cancelEdit()
-      setLoading(true)
-      await reload()
+      await refreshFromFirstPage()
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : 'Unable to save product')
     } finally {
@@ -227,8 +242,7 @@ export default function ProductCatalog({ business }: { business: BusinessContext
     try {
       await api(root + '/products/' + product.id, 'PATCH', { is_active: isActive })
       setNotice(isActive ? 'Product reactivated.' : 'Product archived.')
-      setLoading(true)
-      await reload()
+      await refreshFromFirstPage()
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : 'Unable to update product')
     } finally {
@@ -273,7 +287,7 @@ export default function ProductCatalog({ business }: { business: BusinessContext
       for (let offset = 0; ; offset += 500) {
         const page = await api<ProductsResponse>(`${root}/products?include_inactive=true&limit=500&offset=${offset}`)
         known.push(...page.products.map(product => product.sku))
-        if (page.products.length < 500) break
+        if (!page.has_more) break
       }
       setKnownSkus(known)
       setImportColumns(mapped)
@@ -305,8 +319,7 @@ export default function ProductCatalog({ business }: { business: BusinessContext
       }
       if (created) {
         setKnownSkus(current => [...new Set([...current, ...createdSkus])])
-        setLoading(true)
-        await reload()
+        await refreshFromFirstPage()
       }
       setImportNotice(`${created} product${created === 1 ? '' : 's'} created. Stock tracking remains off until you configure each product.`)
       if (failures.length) setImportError(failures.slice(0, 8).join(' · '))
@@ -379,8 +392,8 @@ export default function ProductCatalog({ business }: { business: BusinessContext
 
       <section className="pc-panel" aria-label="Product list">
         <div className="pc-toolbar">
-          <label className="pc-search">Search SKU or product name<input value={query} onChange={event => { setLoading(true); setError(''); setQuery(event.target.value) }} maxLength={80} /></label>
-          <label className="pc-toggle"><input type="checkbox" checked={includeInactive} onChange={event => { setLoading(true); setError(''); setIncludeInactive(event.target.checked) }} /> Include archived</label>
+          <label className="pc-search">Search SKU or product name<input value={query} onChange={event => { setLoading(true); setError(''); setPageOffset(0); setQuery(event.target.value) }} maxLength={80} /></label>
+          <label className="pc-toggle"><input type="checkbox" checked={includeInactive} onChange={event => { setLoading(true); setError(''); setPageOffset(0); setIncludeInactive(event.target.checked) }} /> Include archived</label>
         </div>
         <div className="pc-table-wrap">
           <table className="pc-table">
@@ -409,7 +422,12 @@ export default function ProductCatalog({ business }: { business: BusinessContext
             </tbody>
           </table>
         </div>
-        <p className="pc-muted pc-footnote">Showing up to 100 matching products. Product changes are recorded in the business audit history.</p>
+        <div className="pc-actions" aria-label="Product list pages">
+          <button className="pc-button pc-secondary" type="button" onClick={() => setPageOffset(offset => previousPageOffset(offset))} disabled={loading || pageOffset === 0}>Previous</button>
+          <span className="pc-muted">Page {pageNumber(pageOffset)} · showing up to {MASTER_DATA_PAGE_SIZE}</span>
+          <button className="pc-button pc-secondary" type="button" onClick={() => setPageOffset(offset => nextPageOffset(offset, hasMore))} disabled={loading || !hasMore}>Next</button>
+        </div>
+        <p className="pc-muted pc-footnote">Product changes are recorded in the business audit history.</p>
       </section>
 
       {auditProduct && (

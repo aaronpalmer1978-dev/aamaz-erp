@@ -168,7 +168,7 @@ async def list_products(
     offset: Annotated[int, Query(ge=0)] = 0,
 ):
     await require_module_view(business_id, user, business, 'inventory_products')
-    params = {'order': 'sku.asc', 'limit': str(limit), 'offset': str(offset)}
+    params = {'order': 'sku.asc', 'limit': str(limit + 1), 'offset': str(offset)}
     if not include_inactive:
         params['is_active'] = 'eq.true'
     if stock_tracked_only:
@@ -178,7 +178,12 @@ async def list_products(
         if term:
             params['or'] = f'(sku.ilike.*{term}*,product_name.ilike.*{term}*)'
     rows = await product_request('GET', business_id, user['access_token'], params=params)
-    return {'products': rows, 'limit': limit, 'offset': offset}
+    return {
+        'products': rows[:limit],
+        'limit': limit,
+        'offset': offset,
+        'has_more': len(rows) > limit,
+    }
 
 
 @router.post('/products', status_code=201)
