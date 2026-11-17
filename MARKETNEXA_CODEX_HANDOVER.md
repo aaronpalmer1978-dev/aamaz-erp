@@ -19,7 +19,7 @@ Codex 1 resumed migration-source reconciliation under issue #34. The current sou
 - **Support source handover:** [Issue #36](https://github.com/aaronpalmer1978-dev/aamaz-erp/issues/36).
 - **Migration-only review PR:** [PR #32](https://github.com/aaronpalmer1978-dev/aamaz-erp/pull/32).
 - **Master-data PR:** [PR #33](https://github.com/aaronpalmer1978-dev/aamaz-erp/pull/33).
-- **Published coordination commits:** `b5e3ce53dbbe83ee6afaf7e04bc01168561670f2` (board and coordination system), followed by `faa6d0aa32e645a2631f67208332fa0a8382b5d8` (current migration QA snapshot). This handover is being added as a separate exact-path documentation commit.
+- **Published coordination commits:** `b5e3ce53dbbe83ee6afaf7e04bc01168561670f2` (board and coordination system), `faa6d0aa32e645a2631f67208332fa0a8382b5d8` (migration QA snapshot), and `8b8e79f7eee8f430369e9b04988ac9eee85b16ac` (root handover). Later documentation-only corrections record the reproduced 037 upgrade blocker; see the current PR #35 branch head for the latest commit.
 
 The board records six owners: Codex 1 Core/Administration/Security/Integration; Codex 2 Products/Services/Customers/Suppliers; Codex 3 Support & Operations; Codex 4 POS; Codex 5 Inventory; Codex 6 independent QA. Codex 6 alone records QA outcomes. No other Codex's participation or completion is inferred from a board update.
 
@@ -31,7 +31,7 @@ GitHub issues remain the source of truth for task details and dependencies; draf
 
 ## Current migration source reconciliation
 
-The C1 source worktree is `codex/complete-inventory-source-handover` at `03c4fadd27ad686b7fac9cdb3674d4bb8c5d973e`. It has 31 modified tracked paths and 61 untracked paths; these were inspected read-only and preserved. In particular, the candidate migration files are:
+The C1 source worktree is `codex/complete-inventory-source-handover` at `03c4fadd27ad686b7fac9cdb3674d4bb8c5d973e`. The latest read-only status count is 31 modified tracked paths and 66 untracked paths; these were inspected read-only and preserved. In particular, the candidate migration files are:
 
 - Unpublished: `supabase/migrations/202611090033_product_template_sku_promotion.sql` through `202611090036_tax_registration_monitor.sql`.
 - Published baseline: `supabase/migrations/202611090037_shared_physical_inventory_identity.sql` (PR #32).
@@ -79,7 +79,7 @@ Second commit `faa6d0a` updated only:
 - `docs/MASTER_DEVELOPMENT_ROADMAP.md`
 - `docs/TEST_AND_ACCEPTANCE_REGISTER.md`
 
-This handover is a separate root-level document and will be included in its own reviewed commit. No application code or migrations are included in the coordination publication.
+This handover is a separate root-level document included in its own reviewed commit; later coordination commits maintain its findings. No application code or migrations are included in the coordination publication.
 
 ## Current blockers and next work
 
