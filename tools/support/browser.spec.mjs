@@ -334,6 +334,53 @@ test('preserves and safely retries operator assignment after a transient failure
  await op.getByRole('button',{name:'End local session'}).click()
 })
 
+test('preserves and safely retries a private operator note after a transient failure',async({page,browser})=>{
+ page.setDefaultTimeout(5000)
+ const notePath=/\/api\/operator\/support\/business\/[^/]+\/tickets\/[^/]+\/notes$/
+ const attempts=[]
+
+ await connect(page,'tenant',staff)
+ await expect(page.getByRole('status')).toHaveText('Support loaded.',{timeout:45000})
+ await page.getByLabel('Subject',{exact:true}).fill('Synthetic private note retry ticket')
+ await page.getByRole('combobox',{name:'Category'}).selectOption('bug')
+ await page.getByRole('textbox',{name:'Description',exact:true}).fill('Synthetic private note retry coverage.')
+ await page.getByRole('button',{name:'Submit ticket',exact:true}).click()
+ await expect(page.getByRole('heading',{name:'Synthetic private note retry ticket',exact:true})).toBeVisible({timeout:45000})
+
+ const op=await browser.newPage()
+ await op.route(notePath,async route=>{
+  const request=route.request()
+  if(request.method()!=='POST') return route.continue()
+  attempts.push({key:request.headers()['idempotency-key'],payload:request.postDataJSON()})
+  if(attempts.length===1) return route.fulfill({status:503,contentType:'application/json',body:JSON.stringify({detail:'synthetic temporary failure'})})
+  await route.continue()
+ })
+ await connect(op,'operator',lead)
+ const ticketRow=op.getByRole('button',{name:/Synthetic private note retry ticket/})
+ await expect(ticketRow).toBeVisible({timeout:45000})
+ await ticketRow.click()
+ const note=op.getByRole('textbox',{name:'Private operator note',exact:true})
+ await note.fill('PRIVATE SYNTHETIC NOTE RETAINED ON RETRY')
+ await op.getByRole('button',{name:'Save private note',exact:true}).click()
+ await expect(op.getByRole('alert')).toHaveText('Support request rejected (503).')
+ await expect(note).toHaveValue('PRIVATE SYNTHETIC NOTE RETAINED ON RETRY')
+
+ await op.getByRole('button',{name:'Save private note',exact:true}).click()
+ await expect(op.getByText('PRIVATE SYNTHETIC NOTE RETAINED ON RETRY',{exact:true})).toHaveCount(1)
+ await expect(note).toHaveValue('')
+ expect(attempts).toHaveLength(2)
+ expect(attempts[0].key).toBeTruthy()
+ expect(attempts[1].key).toBe(attempts[0].key)
+ expect(attempts.map(attempt=>attempt.payload.body)).toEqual(['PRIVATE SYNTHETIC NOTE RETAINED ON RETRY','PRIVATE SYNTHETIC NOTE RETAINED ON RETRY'])
+
+ await page.getByRole('button',{name:'Refresh ticket',exact:true}).click()
+ await idle(page)
+ await expect(page.getByText('PRIVATE SYNTHETIC NOTE RETAINED ON RETRY',{exact:true})).toHaveCount(0)
+ await op.unroute(notePath)
+ await op.getByRole('button',{name:'End local session'}).click()
+ await page.getByRole('button',{name:'End local session'}).click()
+})
+
 test('blocks incomplete ticket submission and keeps the form draft',async({page})=>{
  page.setDefaultTimeout(5000)
  const ticketsPath=/\/api\/business\/[^/]+\/support\/tickets$/
