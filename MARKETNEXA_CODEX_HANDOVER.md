@@ -33,7 +33,7 @@ Live GitHub refs were refreshed for this handover. All listed PRs remain drafts;
 |---|---|---|
 | #32 | `d63fff023518d22fc915bd96974d6c54f7ae76e8` | QA-03 scoped PASS for migration 037 populated-history correction only. Migrations 033–036/038–048 are outside the PR. |
 | #33 | `fee5811446b4d89b4b1a8b205eb02c10399d0233` | QA-01/02 scoped PASS for declared migration-through-032 base and deterministic pagination; combined integration remains pending. |
-| #35 | `7e3920c023e4f19923c543237aa4088f7ea0213a` was the QA-07 reviewed head; the PR description is now corrected and this coordination commit updates the published records | QA-04 scoped PASS for provenance documentation; QA-07 remains Corrections Required — Medium until Codex 6 independently retests the resulting exact head. |
+| #35 | `7e3920c023e4f19923c543237aa4088f7ea0213a` was the first QA-07 review head; the later retest at `cea6b2d15f36296daafa5ad38a05b48cb459b60f` also required corrections. The corrected Board/register/handover and PR summary are published on the current branch. | QA-04 scoped PASS for provenance documentation; QA-07 remains Corrections Required — Medium until Codex 6 independently retests the resulting exact head. |
 | #37 | `59a279c9dd78df5648d1caec2ff98132e83621c0` | Codex 3's workflow-only Support dependency fix is published; GitHub validation 6/6. QA-05 remains Corrections Required — Medium until Codex 6 retests this exact head. |
 | #38 | `9af44240f5363214e6b500c80258bedb58d8b23b` | Stacked C1/C2 review; QA-06 blocked pending responsible-owner and independent QA review, full migration source and contracts. |
 
