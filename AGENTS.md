@@ -79,6 +79,18 @@ This is a standing **coordination/process rule** for Codex 1–6, not permission
 - Publish handoffs and corrections through the authenticated GitHub PR/issue and Task Board records. If a local session cannot read/write GitHub, give an exact versioned publication packet to an authorised connected coordinator. **GitHub notifications do not wake stopped Codex sessions or grant browser/computer control.**
 - If implementation is tested but **uncommitted or unpublished**, it is **not QA-ready**: the owning Codex must preserve its dirty worktree, resolve its local Git publication blocker, and publish a reviewable commit/draft PR before requesting independent exact-head QA. The coordinator must not infer or reconstruct missing local changes.
 
+## Self-service blocker resolution and proportionate escalation — Owner approved 17 Nov 2026
+
+This is a **process rule**, not new implementation, publication, integration, posting, security, merge or production authority.
+
+- **First-line ownership:** Each Codex diagnoses and resolves routine blockers inside its own authorised workstream and isolated worktree: test failures, local Git/detached HEAD and commit problems, branch publication, UI/API defects, failing checks, evidence gaps and its own QA corrections. Preserve dirty/untracked user files. Do not escalate a routine local repair to Codex 1 or the Owner merely because it initially failed.
+- **Publication access:** First use existing authorised local Git/SSH or connector capabilities; do not assume `gh` is required. If private GitHub issue access is unavailable but a safe branch commit/push is possible, publish the branch and provide a complete claim/PR/QA handover. If no authorised publication mechanism works, send the precise task, branch/base, commit or uncommitted-state manifest, error and next requested action to Development Management's authenticated coordinator. Never fabricate publication or change credentials to bypass access.
+- **QA visibility:** Report substantive blockers and correction evidence on the task's GitHub PR/Issue #34 for Codex 6 tracking, with owner, source SHA or uncommitted state, reproduction, severity and next action. Codex 6 independently verifies QA/test/security corrections; it does not repair another Codex's implementation or decide policy.
+- **Codex 1 involvement:** Ask Codex 1 only for genuine cross-workstream schema, API, authentication, migration, source integration or coordination conflicts. Routine local Git/worktree/browser issues, draft PR paperwork and module test defects stay with the owning workstream or authenticated publication coordinator.
+- **Owner involvement:** Ask the Owner only for genuinely new scope/business rules, restricted operations or approval gates, high-impact risk, and unresolved blockers that cannot be safely solved under existing authority. The coordinator may record already-given Owner approvals; only the Owner can grant new ones.
+- **Continue safely:** Once a fix is published, the owner requests independent exact-head QA and can work on another **already-authorised, nonoverlapping task** while its session is active. If none exists, report no eligible task; do not invent one. A stopped local Codex does not restart from a GitHub update.
+- Preserve all safeguards: no unauthorised merge, deployment, shared migration, real business data, hosted access, stock/payment/accounting posting or acceptance. Do not close Owner, other-stream or shared browser tabs.
+
 ## Browser tab housekeeping — Owner approved 17 Nov 2026
 
 For all Codex 1–6 sessions, minimise browser tab clutter without disrupting the Owner or other workstreams:
