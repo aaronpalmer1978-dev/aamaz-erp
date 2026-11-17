@@ -36,9 +36,12 @@ test('product CSV preview maps known fields and flags existing and repeated SKUs
 })
 
 test('batch cost reconciles exact synthetic PLA, printer power, labour and per-unit packaging', () => {
+  resetDemoStore()
+  const estimateDate = listDemoRates().find(row => row.rate_key === 'material.pla')?.effective_on
+  assert.ok(estimateDate, 'synthetic PLA baseline must be available')
   const estimate = calculateDemoCosting({
     product_id: '30000000-0000-0000-0000-000000000001',
-    estimate_date: '2026-11-09', units_per_batch: 10,
+    estimate_date: estimateDate, units_per_batch: 10,
     material_lines: [{ rate_key: 'material.pla', grams_per_batch: '250' }],
     print_minutes_per_batch: '180', setup_labour_minutes_per_batch: '10', labour_minutes_per_unit: '2',
     other_cost_lines: [{ description: 'Packaging', amount: '0.55', basis: 'per_unit' }],
@@ -68,8 +71,11 @@ test('manual GST-free price keeps GST at zero and does not apply a suggestion', 
 })
 
 test('TPL viability estimate calculates before a product exists and persists in the synthetic store', () => {
+  resetDemoStore()
+  const estimateDate = listDemoRates().find(row => row.rate_key === 'material.pla')?.effective_on
+  assert.ok(estimateDate, 'synthetic PLA baseline must be available')
   const estimate = calculateDemoViabilityCosting({
-    estimate_date: '2026-11-09', units_per_batch: 4,
+    estimate_date: estimateDate, units_per_batch: 4,
     material_lines: [{ rate_key: 'material.pla', grams_per_batch: '100' }],
     print_minutes_per_batch: '120', setup_labour_minutes_per_batch: '0', labour_minutes_per_unit: '0',
     other_cost_lines: [{ description: 'Hardware', amount: '1.25', basis: 'per_batch' }],
@@ -119,7 +125,11 @@ test('local synthetic product create, duplicate detection, archive and price his
   const product = saveDemoProduct({ sku: ' local-1 ', product_name: 'Local sample', track_stock: false })
   assert.equal(product.sku, 'LOCAL-1')
   assert.throws(() => saveDemoProduct({ sku: 'local-1', product_name: 'Duplicate' }), /already exists/i)
-  const today = new Date().toISOString().slice(0, 10)
+  const pla = listDemoRates().find(row => row.rate_key === 'material.pla')
+  const gst = listDemoRates().find(row => row.rate_key === 'gst.taxable')
+  assert.ok(pla && gst, 'synthetic costing rates must be available')
+  const today = pla.effective_on
+  assert.equal(gst.effective_on, today, 'synthetic baseline rates use the same local business date')
   const base = {
     product_id: product.id, effective_on: today, price_inclusive: '10.00', tax_class: 'taxable',
     gst_registered: true, gst_rate: '0.100000', pricing_method: 'manual', pricing_percentage: null,
@@ -130,8 +140,6 @@ test('local synthetic product create, duplicate detection, archive and price his
   assert.equal(correction.supersedes_price_id, first.id)
   assert.equal(currentDemoPrice(product.id, today).id, correction.id)
   assert.equal(listDemoPrices(product.id).length, 2)
-  const pla = listDemoRates().find(row => row.rate_key === 'material.pla')
-  const gst = listDemoRates().find(row => row.rate_key === 'gst.taxable')
   saveDemoRate({ rate_key: 'material.pla', rate_value: '50', rate_unit: 'AUD/kg', effective_on: today, reason: 'Synthetic rate edit', supersedes_rate_id: pla.id })
   saveDemoRate({ rate_key: 'gst.taxable', rate_value: '0.050000', rate_unit: 'fraction', effective_on: today, reason: 'Synthetic GST edit', supersedes_rate_id: gst.id })
   const repriced = calculateDemoCosting({
