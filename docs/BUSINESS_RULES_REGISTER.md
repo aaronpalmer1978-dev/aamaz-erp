@@ -1,6 +1,10 @@
 # AAMAZ ERP business rules register
 
-Updated 10 November 2026 (Australia/Perth). This register separates Owner-approved target rules, verified legacy behavior, implemented behavior and open decisions. The [Milestone 2 requirements amendment](requirements/MARKETNEXA_MILESTONE_2_REQUIREMENTS_AMENDMENT_2026-11-10.md) is authoritative where older text differs. The complete handover is stored at [requirements/AAMAZ_Modular_ERP_Codex_Complete_Technical_Handover_2026-11-09.md](requirements/AAMAZ_Modular_ERP_Codex_Complete_Technical_Handover_2026-11-09.md); external workbook/script IDs and the business Google identity are redacted in that repository copy.
+Updated 17 November 2026 (Australia/Perth). This register separates Owner-approved target rules, verified legacy behavior, implemented behavior and open decisions. The [Milestone 2 requirements amendment](requirements/MARKETNEXA_MILESTONE_2_REQUIREMENTS_AMENDMENT_2026-11-10.md) is authoritative where older text differs. The complete handover is stored at [requirements/AAMAZ_Modular_ERP_Codex_Complete_Technical_Handover_2026-11-09.md](requirements/AAMAZ_Modular_ERP_Codex_Complete_Technical_Handover_2026-11-09.md); external workbook/script IDs and the business Google identity are redacted in that repository copy.
+
+## Owner-approved MarketNexa Requirements Library — 17 November 2026
+
+The Owner approved the Requirements & Decisions Library as the authoritative MarketNexa policy baseline at PR #39 exact head f4f9e78337343c4b6839e35a039a34835512cdd9. The approval record is [comment #6940803040](https://github.com/aaronpalmer1978-dev/aamaz-erp/pull/39#issuecomment-6940803040). Preserve its provenance and historical supersession distinctions. Do not reopen approved rules because technical specifications, professional approvals or implementation evidence remain incomplete. The PR remains draft/unmerged while its two non-blocking QA-09 Low documentation findings are corrected by its owner. CDR-20261117-001 remains Awaiting Owner; this register summarizes the approved baseline and does not resolve that request.
 
 ## Commercial multi-tenant classification
 

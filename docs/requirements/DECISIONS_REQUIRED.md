@@ -1,6 +1,6 @@
 # AAMAZ ERP — Decisions Required
 
-Updated 10 November 2026 (Australia/Perth). This is the active list of unresolved business decisions that affect implementation, acceptance testing, or live operation, followed by clearly marked approved-policy test gates for traceability. Recommendations are safe defaults for review, not approvals. When answered, move each item to [BUSINESS_RULES_REGISTER.md](../BUSINESS_RULES_REGISTER.md) and mark it resolved here. The Owner-approved [Milestone 2 requirements amendment](MARKETNEXA_MILESTONE_2_REQUIREMENTS_AMENDMENT_2026-11-10.md) supersedes conflicting earlier GBM, stocktake, service and transfer assumptions.
+Updated 17 November 2026 (Australia/Perth). This file remains the active technical/business decision list; the Owner-approved MarketNexa Requirements & Decisions Library at PR #39 exact head f4f9e78337343c4b6839e35a039a34835512cdd9 is the authoritative approved policy reference for its stated scope ([approval comment #6940803040](https://github.com/aaronpalmer1978-dev/aamaz-erp/pull/39#issuecomment-6940803040)). Do not reopen those approved rules because implementation details remain open. CDR-20261117-001 remains Awaiting Owner in the canonical [shared CDR register](https://github.com/aaronpalmer1978-dev/aamaz-erp/blob/codex/marketnexa-requirements-library-20261117/docs/requirements/library/CODEX_DECISION_REQUESTS.md); this reference does not duplicate or resolve it. PR #39 still has two non-blocking Low documentation corrections assigned to its owner.
 
 ## Evidence reviewed
 

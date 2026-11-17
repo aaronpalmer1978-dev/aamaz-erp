@@ -41,12 +41,18 @@ Use `tests/fixtures/` for sanitized examples and reconciliation expectations. Ev
 - MarketNexa is the commercial product direction for this existing repository. Evolve the AAMAZ ERP; do not restart it or treat MarketNexa as a separate application.
 - Preserve MarketNexa branding and attribution: AAMAZ Creations is the founding business and original creator. Founding-partner planning is in `docs/requirements/MARKETNEXA_FOUNDING_PARTNER_PLAN.md`; do not grant partner access or process partner data without explicit authorization.
 - Read the approved product specification at docs/requirements/MARKETNEXA_Master_Requirements_2026-11-09.md, the superseding owner-approved Milestone 2 amendment at docs/requirements/MARKETNEXA_MILESTONE_2_REQUIREMENTS_AMENDMENT_2026-11-10.md, and the historical/currently annotated audit at docs/MARKETNEXA_PHASE_0_AUDIT.md before proposing module work.
-- Treat the six development registers as canonical and update them together when a milestone changes scope or status.
+- Treat the Owner-approved Requirements & Decisions Library as the authority for approved policy. Treat the six development registers as current implementation, architecture, migration, acceptance and roadmap records; update them together when a milestone changes scope or status.
 - A reseller must not be forced to configure manufacturing equipment. Keep equipment/production optional and tenant-configurable.
 - Keep market opportunity/application/booking records separate from POS market events. Keep Mod 2 as the source of purchasing transactions; Mod 5 only recommends.
 - Check the active user review gate before implementing a milestone. A documented requirement or fixture is not evidence that a feature is implemented.
 - Six-workstream ownership, source baselines, shared contracts and GitHub coordination rules are documented in `docs/MARKETNEXA_WORKSTREAM_COORDINATION.md`, `docs/MARKETNEXA_CODEX_TASK_BOARD.md` and `docs/ERP_MODULE_ARCHITECTURE.md`. Codex 1 owns Core/security/integration; Codex 2 owns Products/Services/Customers/Suppliers; Codex 3 owns Help & Support/operations; Codex 4 owns POS; Codex 5 is designated Inventory owner but must complete readiness and receive implementation authorization first; Codex 6 owns independent QA and release-readiness verification. At assignment completion, read the latest Task Board and linked GitHub records, publish exact commit/test evidence, and claim the next eligible authorized task while the session remains active. Never assume another worktree contains uncommitted files or mark one's own work QA Passed.
 
+
+### Owner-approved Requirements Library and CDR source
+
+Use the Owner-approved MarketNexa Requirements & Decisions Library at PR #39 exact baseline f4f9e78337343c4b6839e35a039a34835512cdd9 as the authority for approved business policies, with its provenance and historical supersession labels preserved. Approval is recorded at https://github.com/aaronpalmer1978-dev/aamaz-erp/pull/39#issuecomment-6940803040. Do not reopen approved rules merely because implementation details remain unfinished; CDR-20261117-001 remains Awaiting Owner. Two non-blocking QA-09 Low documentation corrections remain assigned to the PR #39 owner.
+
+Codex 1–6 submit genuine proposed Owner decisions through the structured CDR REQUEST process on Issue #34; Codex 1 synchronizes accepted requests to the shared CDR register in the approved library. The Owner alone decides. The Development Monitor reads the CDR register, linked issue evidence, Task Board blockers and Owner approval comments and remains read-only.
 
 ## MarketNexa owner-approved architecture decisions — 10 Nov 2026
 
