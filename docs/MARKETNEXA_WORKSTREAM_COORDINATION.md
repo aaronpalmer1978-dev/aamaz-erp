@@ -21,6 +21,17 @@
 
 Codex 3's support responsibilities remain protected. Codex 5 is the Inventory implementation owner; its current source review does not itself authorize new Inventory implementation. Codex 1 owns shared-contract integration, not every module's feature implementation.
 
+## Standing development cadence (Owner-approved, 17 November 2026)
+
+The Owner approved a continuous, coordinated six-workstream operating model at [Issue #34 comment #6950165454](https://github.com/aaronpalmer1978-dev/aamaz-erp/issues/34#issuecomment-6950165454). This is a **process instruction only**; it does not grant additional implementation, posting, integration, security, production, merge or deployment rights. The repository-wide instruction is in `AGENTS.md`.
+
+1. **Claim and deliver:** Before code changes, verify the current source/head, applicable approved scope and exclusive task claim in linked GitHub records. Each Codex 2–5 implementation owner completes a bounded change, runs local synthetic tests, publishes a draft PR and requests Codex 6 review.
+2. **Maintain parallel momentum:** Waiting for independent QA of one published package does not, by itself, block a different already-authorised, non-overlapping task. Claim the next eligible task and preserve stacked PR dependencies and exact heads. If no such scope exists, report a true blocker; do not manufacture a task or skip a claim.
+3. **Independent QA loop:** Codex 6 claims an exact SHA, independently reproduces applicable evidence, records the result, and routes findings to the responsible stream. Implementers fix findings without self-marking QA passed; changed heads require applicability review and retest.
+4. **Direct coordination:** Codex 1 maintains shared contracts, reviewed source handovers and task-board/QA alignment. Use Issue #34, domain issues and PRs to exchange technical status, not repeated Owner-mediated messages. Missing GitHub permissions must be declared, not bypassed; an authorised coordinator can publish provided versioned evidence.
+5. **Owner escalation:** Escalate only Owner business decisions, new scope/authorisation gates, material security/compliance concerns, or technical blockers that cannot be resolved within existing authority. Never reopen approved policy solely because design or implementation is unfinished.
+6. **Safety and honest session state:** No unapproved stock, tender, payment, accounting or valuation posting, shared production API/migration, hosted or real tenant data, merge or deployment. Local Codex sessions must actually be running; GitHub updates never wake them. Report completion, QA, remaining blockers and decisions succinctly.
+
 ## Central Task Board, claims and independent QA
 
 `docs/MARKETNEXA_CODEX_TASK_BOARD.md` is the current cross-stream snapshot. GitHub issues and PRs remain the authoritative individual task records. Before claiming work, each session reads the current board and linked record, verifies no active claim, branch/HEAD, dependencies and existing authorization, then comments with the stable task ID, workstream, branch/full SHA, bounded scope and timestamp. Progress and completion comments record paths/commit, exact tests/results, limitations, blockers and next action. Do not take over another stream's active task or unpublished dirty worktree.
