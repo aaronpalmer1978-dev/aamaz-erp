@@ -223,6 +223,42 @@ test('uses a new idempotency key when editing a ticket draft after a transient f
  await page.getByRole('button',{name:'End local session'}).click()
 })
 
+test('preserves and safely retries a customer reply after a transient failure',async({page})=>{
+ page.setDefaultTimeout(5000)
+ const messagePath=/\/api\/business\/[^/]+\/support\/tickets\/[^/]+\/messages$/
+ const idempotencyKeys=[]
+ await page.route(messagePath,async route=>{
+  const request=route.request()
+  if(request.method()!=='POST') return route.continue()
+  idempotencyKeys.push(request.headers()['idempotency-key'])
+  if(idempotencyKeys.length===1) return route.fulfill({status:503,contentType:'application/json',body:JSON.stringify({detail:'synthetic temporary failure'})})
+  await route.continue()
+ })
+
+ await connect(page,'tenant',staff)
+ await expect(page.getByRole('status')).toHaveText('Support loaded.',{timeout:45000})
+ await page.getByLabel('Subject',{exact:true}).fill('Synthetic reply retry ticket')
+ await page.getByRole('combobox',{name:'Category'}).selectOption('help')
+ await page.getByRole('textbox',{name:'Description',exact:true}).fill('Synthetic ticket for reply retry coverage.')
+ await page.getByRole('button',{name:'Submit ticket',exact:true}).click()
+ await expect(page.getByRole('heading',{name:'Synthetic reply retry ticket',exact:true})).toBeVisible({timeout:45000})
+
+ const reply=page.getByRole('textbox',{name:'Customer-visible reply',exact:true})
+ await reply.fill('Synthetic customer reply preserved across retry.')
+ await page.getByRole('button',{name:'Send customer-visible reply',exact:true}).click()
+ await expect(page.getByRole('alert')).toHaveText('Support request rejected (503).')
+ await expect(reply).toHaveValue('Synthetic customer reply preserved across retry.')
+
+ await page.getByRole('button',{name:'Send customer-visible reply',exact:true}).click()
+ await expect(page.getByText('Synthetic customer reply preserved across retry.',{exact:true})).toHaveCount(1)
+ await expect(reply).toHaveValue('')
+ expect(idempotencyKeys).toHaveLength(2)
+ expect(idempotencyKeys[0]).toBeTruthy()
+ expect(idempotencyKeys[1]).toBe(idempotencyKeys[0])
+ await page.unroute(messagePath)
+ await page.getByRole('button',{name:'End local session'}).click()
+})
+
 test('blocks incomplete ticket submission and keeps the form draft',async({page})=>{
  page.setDefaultTimeout(5000)
  const ticketsPath=/\/api\/business\/[^/]+\/support\/tickets$/
