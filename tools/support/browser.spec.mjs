@@ -50,6 +50,80 @@ test('announces initial loading and recovers clearly from a synthetic load failu
  await page.getByRole('button',{name:'End local session'}).click()
 })
 
+test('shows Help and announcement empty states only after their own content requests succeed',async({page})=>{
+ page.setDefaultTimeout(5000)
+ const articlesPath=/\/api\/business\/[^/]+\/support\/articles$/
+ const noticesPath=/\/api\/business\/[^/]+\/support\/notices$/
+ const operatorNoticesPath=/\/api\/operator\/support\/announcements$/
+ let articleMode='pending', noticesMode='empty', operatorMode='pending'
+ let releaseArticle, releaseNotices, releaseOperator
+ let articleGate=new Promise(resolve=>{releaseArticle=resolve})
+ let noticesGate=new Promise(resolve=>{releaseNotices=resolve})
+ let operatorGate=new Promise(resolve=>{releaseOperator=resolve})
+ const emptyResponse={status:200,contentType:'application/json'}
+ await page.route(articlesPath,async route=>{
+  if(articleMode==='pending') await articleGate
+  if(articleMode==='failed') return route.fulfill({...emptyResponse,status:503,body:'{}'})
+  await route.fulfill({...emptyResponse,body:JSON.stringify({articles:[]})})
+ })
+ await page.route(noticesPath,async route=>{
+  if(noticesMode==='pending') await noticesGate
+  if(noticesMode==='failed') return route.fulfill({...emptyResponse,status:503,body:'{}'})
+  await route.fulfill({...emptyResponse,body:JSON.stringify({announcements:[]})})
+ })
+ await page.route(operatorNoticesPath,async route=>{
+  if(operatorMode==='pending') await operatorGate
+  if(operatorMode==='failed') return route.fulfill({...emptyResponse,status:503,body:'{}'})
+  await route.fulfill({...emptyResponse,body:JSON.stringify({announcements:[],can_manage:true})})
+ })
+
+ await connect(page,'tenant',staff)
+ await expect(page.getByText('Loading help articles…')).toBeVisible()
+ await expect(page.getByText('No help articles are currently available.')).toHaveCount(0)
+ await expect(page.getByText('No current announcements.')).toBeVisible()
+ releaseArticle()
+ await expect(page.getByText('No help articles are currently available.')).toBeVisible()
+
+ await page.getByRole('button',{name:'End local session'}).click()
+ articleMode='empty'; noticesMode='pending'; noticesGate=new Promise(resolve=>{releaseNotices=resolve})
+ await connect(page,'tenant',staff)
+ await expect(page.getByText('No help articles are currently available.')).toBeVisible()
+ await expect(page.getByText('Loading announcements…')).toBeVisible()
+ await expect(page.getByText('No current announcements.')).toHaveCount(0)
+ releaseNotices()
+ await expect(page.getByText('No current announcements.')).toBeVisible()
+
+ await page.getByRole('button',{name:'End local session'}).click()
+ articleMode='failed'; noticesMode='empty'
+ await connect(page,'tenant',staff)
+ await expect(page.getByText('Help articles could not be loaded. Use Refresh to try again.')).toBeVisible()
+ await expect(page.getByText('No help articles are currently available.')).toHaveCount(0)
+ await expect(page.getByText('No current announcements.')).toBeVisible()
+
+ await page.getByRole('button',{name:'End local session'}).click()
+ articleMode='empty'; noticesMode='failed'
+ await connect(page,'tenant',staff)
+ await expect(page.getByText('No help articles are currently available.')).toBeVisible()
+ await expect(page.getByText('Announcements could not be loaded. Use Refresh to try again.')).toBeVisible()
+ await expect(page.getByText('No current announcements.')).toHaveCount(0)
+
+ await page.getByRole('button',{name:'End local session'}).click()
+ operatorMode='pending'; operatorGate=new Promise(resolve=>{releaseOperator=resolve})
+ await connect(page,'operator',lead)
+ await expect(page.getByText('Loading announcements…')).toBeVisible()
+ await expect(page.getByText('No published announcements.')).toHaveCount(0)
+ releaseOperator()
+ await expect(page.getByText('No published announcements.')).toBeVisible()
+
+ await page.getByRole('button',{name:'End local session'}).click()
+ operatorMode='failed'
+ await connect(page,'operator',lead)
+ await expect(page.getByText('Announcements could not be loaded. Use Refresh to try again.')).toBeVisible()
+ await expect(page.getByText('No published announcements.')).toHaveCount(0)
+ await page.unroute(articlesPath); await page.unroute(noticesPath); await page.unroute(operatorNoticesPath)
+ await page.getByRole('button',{name:'End local session'}).click()
+})
+
 test('synthetic tenant/operator workflow and private tenant isolation',async({page,browser},info)=>{
  test.setTimeout(60000)
  page.setDefaultTimeout(5000)
