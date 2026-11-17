@@ -137,7 +137,7 @@ async def list_suppliers(
     offset: Annotated[int, Query(ge=0)] = 0,
 ):
     require_supplier_owner(business_id, business)
-    params = {'order': 'supplier_name.asc', 'limit': str(limit + 1), 'offset': str(offset)}
+    params = {'order': 'supplier_name.asc,id.asc', 'limit': str(limit + 1), 'offset': str(offset)}
     if not include_inactive:
         params['is_active'] = 'eq.true'
     if q and q.strip():

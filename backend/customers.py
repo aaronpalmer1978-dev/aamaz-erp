@@ -152,7 +152,7 @@ async def list_customers(
     offset: Annotated[int, Query(ge=0)] = 0,
 ):
     require_customer_owner(business_id, business)
-    params = {'order': 'customer_name.asc', 'limit': str(limit + 1), 'offset': str(offset)}
+    params = {'order': 'customer_name.asc,id.asc', 'limit': str(limit + 1), 'offset': str(offset)}
     if not include_inactive:
         params['is_active'] = 'eq.true'
     if q and q.strip():

@@ -11,6 +11,10 @@ import users
 from test_security import BUSINESS, OTHER, TestClient, set_context
 
 
+def test_product_projection_does_not_require_unpublished_inventory_migration():
+    assert 'inventory_item_id' not in products.PRODUCT_COLUMNS
+
+
 def product_rows(monkeypatch, permission_rows=None):
     async def rows(table, token, params, **kwargs):
         if table == 'business_memberships':

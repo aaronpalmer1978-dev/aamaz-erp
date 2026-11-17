@@ -77,7 +77,7 @@ def test_owner_supplier_search_is_business_scoped_and_hides_inactive_by_default(
         '(supplier_name.ilike.*SYN-00*,source_supplier_id.ilike.*SYN-00*,'
         'legacy_supplier_id.ilike.*SYN-00*)'
     )
-    assert captured['params']['order'] == 'supplier_name.asc'
+    assert captured['params']['order'] == 'supplier_name.asc,id.asc'
     assert captured['params']['limit'] == '101'
     assert captured['params']['offset'] == '0'
 
@@ -100,6 +100,42 @@ def test_supplier_list_paginates_with_lookahead(monkeypatch):
     }
     assert captured['params']['limit'] == '3'
     assert captured['params']['offset'] == '5'
+
+
+def test_supplier_duplicate_names_do_not_repeat_or_skip_at_page_boundary(monkeypatch):
+    set_context('owner')
+    rows = [
+        {'id': '00000000-0000-4000-8000-000000000003', 'supplier_name': 'Twin'},
+        {'id': '00000000-0000-4000-8000-000000000001', 'supplier_name': 'Twin'},
+        {'id': '00000000-0000-4000-8000-000000000004', 'supplier_name': 'Zulu'},
+        {'id': '00000000-0000-4000-8000-000000000002', 'supplier_name': 'Twin'},
+    ]
+    requests = []
+
+    async def request(method, business_id, token, **kwargs):
+        params = kwargs['params']
+        requests.append(params.copy())
+        ordered = sorted(rows, key=lambda row: (row['supplier_name'], row['id']))
+        start = int(params['offset'])
+        return ordered[start:start + int(params['limit'])]
+
+    monkeypatch.setattr(suppliers, 'supplier_request', request)
+    with TestClient(main.app) as client:
+        first = client.get(f'/api/business/{BUSINESS}/suppliers?limit=2&offset=0')
+        second = client.get(f'/api/business/{BUSINESS}/suppliers?limit=2&offset=2')
+
+    combined_ids = [row['id'] for row in first.json()['suppliers'] + second.json()['suppliers']]
+    assert first.status_code == second.status_code == 200
+    assert first.json()['has_more'] is True
+    assert second.json()['has_more'] is False
+    assert combined_ids == [
+        '00000000-0000-4000-8000-000000000001',
+        '00000000-0000-4000-8000-000000000002',
+        '00000000-0000-4000-8000-000000000003',
+        '00000000-0000-4000-8000-000000000004',
+    ]
+    assert len(set(combined_ids)) == len(rows)
+    assert [params['order'] for params in requests] == ['supplier_name.asc,id.asc'] * 2
 
 
 def test_supplier_list_rejects_invalid_pagination(monkeypatch):

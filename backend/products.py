@@ -12,7 +12,7 @@ from users import query_rows, require_module_action, require_module_view
 
 router = APIRouter(prefix='/api/business/{business_id}', tags=['Products'])
 PRODUCT_COLUMNS = (
-    'id,business_id,sku,legacy_sku,product_name,description,category,sub_category,base_unit,track_stock,inventory_item_id,is_active,'
+    'id,business_id,sku,legacy_sku,product_name,description,category,sub_category,base_unit,track_stock,is_active,'
     'created_at,updated_at'
 )
 UNIT_PATTERN = re.compile(r'^[a-z0-9][a-z0-9._/-]{0,23}$')
