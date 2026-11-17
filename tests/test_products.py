@@ -11,6 +11,10 @@ import users
 from test_security import BUSINESS, OTHER, TestClient, set_context
 
 
+def test_product_projection_does_not_require_unpublished_inventory_migration():
+    assert 'inventory_item_id' not in products.PRODUCT_COLUMNS
+
+
 def product_rows(monkeypatch, permission_rows=None):
     async def rows(table, token, params, **kwargs):
         if table == 'business_memberships':
@@ -94,7 +98,7 @@ def test_staff_search_is_tenant_filtered_and_only_returns_active_by_default(monk
     with TestClient(main.app) as client:
         response = client.get(f'/api/business/{BUSINESS}/products?q=AAZ-00')
     assert response.status_code == 200
-    assert response.json() == {'products': [], 'limit': 100, 'offset': 0}
+    assert response.json() == {'products': [], 'limit': 100, 'offset': 0, 'has_more': False}
     assert captured['business_id'] == BUSINESS
     assert captured['params']['is_active'] == 'eq.true'
     assert captured['params']['or'] == '(sku.ilike.*AAZ-00*,product_name.ilike.*AAZ-00*)'
@@ -115,10 +119,31 @@ def test_product_list_supports_bounded_business_scoped_pagination(monkeypatch):
         response = client.get(f'/api/business/{BUSINESS}/products?limit=500&offset=500')
 
     assert response.status_code == 200
-    assert response.json() == {'products': [], 'limit': 500, 'offset': 500}
-    assert captured['params']['limit'] == '500'
+    assert response.json() == {'products': [], 'limit': 500, 'offset': 500, 'has_more': False}
+    assert captured['params']['limit'] == '501'
     assert captured['params']['offset'] == '500'
     assert captured['business_id'] == BUSINESS
+
+
+def test_product_list_reports_another_page(monkeypatch):
+    set_context('staff')
+    product_rows(monkeypatch)
+    captured = {}
+
+    async def request(method, business_id, token, **kwargs):
+        captured.update(kwargs)
+        return [{'id': str(index)} for index in range(3)]
+
+    monkeypatch.setattr(products, 'product_request', request)
+    with TestClient(main.app) as client:
+        response = client.get(f'/api/business/{BUSINESS}/products?limit=2&offset=4')
+
+    assert response.status_code == 200
+    assert response.json() == {
+        'products': [{'id': '0'}, {'id': '1'}], 'limit': 2, 'offset': 4, 'has_more': True,
+    }
+    assert captured['params']['limit'] == '3'
+    assert captured['params']['offset'] == '4'
 
 
 def test_barcode_product_query_is_limited_to_active_stock_tracked_items(monkeypatch):
