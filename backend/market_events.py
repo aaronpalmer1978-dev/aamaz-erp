@@ -226,7 +226,7 @@ async def list_market_events(
         return {'events': [], 'limit': 100}
     event_ids = [row['id'] for row in events]
     allocations = await query_rows('business_market_event_allocations', user['access_token'], {
-        'select': 'id,event_id,product_id,stock_unit,reserved_quantity,sold_quantity,released_quantity',
+        'select': 'id,event_id,product_id,inventory_item_id,stock_unit,reserved_quantity,sold_quantity,released_quantity',
         'business_id': f'eq.{business_id}', 'event_id': 'in.(' + ','.join(event_ids) + ')',
         'order': 'event_id.asc,product_id.asc', 'limit': '1000',
     })
@@ -239,7 +239,7 @@ async def list_market_events(
     lines = []
     if sale_ids:
         lines = await query_rows('business_market_sale_lines', user['access_token'], {
-            'select': 'id,event_id,sale_id,product_id,stock_unit,quantity',
+            'select': 'id,event_id,sale_id,product_id,inventory_item_id,stock_unit,quantity',
             'business_id': f'eq.{business_id}', 'sale_id': 'in.(' + ','.join(sale_ids) + ')',
             'order': 'sale_id.asc,product_id.asc', 'limit': '10000',
         })
@@ -247,7 +247,7 @@ async def list_market_events(
     products = []
     if product_ids:
         products = await query_rows('business_products', user['access_token'], {
-            'select': 'id,sku,product_name,base_unit,is_active',
+            'select': 'id,sku,product_name,base_unit,inventory_item_id,is_active',
             'business_id': f'eq.{business_id}', 'id': 'in.(' + ','.join(product_ids) + ')', 'limit': '1000',
         })
     by_product = {row['id']: row for row in products}

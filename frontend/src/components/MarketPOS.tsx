@@ -4,8 +4,8 @@ import { supabase } from '../lib/supabase'
 import { listDemoProducts, readDemoMarketState, saveDemoMarketState } from '../lib/demoStore'
 import './MarketPOS.css'
 
-type Product = { id: string; sku: string; product_name: string; base_unit: string | null; is_active: boolean; track_stock?: boolean }
-type MarketLine = { id: string; product_id: string; stock_unit: string; quantity: string; product: Product | null }
+type Product = { id: string; sku: string; product_name: string; base_unit: string | null; inventory_item_id?: string | null; is_active: boolean; track_stock?: boolean }
+type MarketLine = { id: string; product_id: string; inventory_item_id?: string; stock_unit: string; quantity: string; product: Product | null }
 type Allocation = {
   id: string; product_id: string; stock_unit: string; reserved_quantity: string
   sold_quantity: string; released_quantity: string; product: Product | null
@@ -22,7 +22,7 @@ type MarketEvent = {
 type MarketStatus = {
   enabled: boolean; feature_enabled: boolean; inventory_posting_enabled: boolean; database_market_enabled: boolean
 }
-type StockRow = { product_id: string; quantity_on_hand: string; stock_unit: string | null }
+type StockRow = { product_id: string; inventory_item_id: string; quantity_on_hand: string; stock_unit: string | null }
 type Member = { id: string; user_id: string; role: string; is_active: boolean }
 type Grant = { id: string; membership_id: string; reason: string; revoked_at: string | null; created_at: string }
 
@@ -44,7 +44,7 @@ async function api<T>(path: string, body?: Record<string, unknown>): Promise<T> 
 }
 
 function demoProduct(id: string, sku: string, product_name: string): Product {
-  return { id, sku, product_name, base_unit: 'each', is_active: true, track_stock: true }
+  return { id, sku, product_name, base_unit: 'each', inventory_item_id: id, is_active: true, track_stock: true }
 }
 
 function demoEvents(): MarketEvent[] {
@@ -73,14 +73,15 @@ export default function MarketPOS({ business }: { business: BusinessContext }) {
   })
   const [products, setProducts] = useState<Product[]>(() => demoMode ? listDemoProducts().map(row => ({
     id: row.id, sku: row.sku, product_name: row.product_name,
-    base_unit: row.base_unit, is_active: row.is_active, track_stock: row.track_stock,
+    base_unit: row.base_unit, inventory_item_id: row.inventory_item_id ?? row.id,
+    is_active: row.is_active, track_stock: row.track_stock,
   })) : [])
   const [stock, setStock] = useState<Record<string, StockRow>>((): Record<string, StockRow> => {
     if (!demoMode) return {}
     const saved = readDemoMarketState<MarketEvent, StockRow>().stock
     return Object.keys(saved).length ? saved : {
-      '30000000-0000-0000-0000-000000000001': { product_id: '30000000-0000-0000-0000-000000000001', quantity_on_hand: '18.000', stock_unit: 'each' },
-      '30000000-0000-0000-0000-000000000004': { product_id: '30000000-0000-0000-0000-000000000004', quantity_on_hand: '9.000', stock_unit: 'each' },
+      '30000000-0000-0000-0000-000000000001': { product_id: '30000000-0000-0000-0000-000000000001', inventory_item_id: '30000000-0000-0000-0000-000000000001', quantity_on_hand: '18.000', stock_unit: 'each' },
+      '30000000-0000-0000-0000-000000000004': { product_id: '30000000-0000-0000-0000-000000000004', inventory_item_id: '30000000-0000-0000-0000-000000000004', quantity_on_hand: '9.000', stock_unit: 'each' },
     }
   })
   const [status, setStatus] = useState<MarketStatus>(() => demoMode
@@ -124,15 +125,15 @@ export default function MarketPOS({ business }: { business: BusinessContext }) {
       ['owner', 'admin'].includes(business.role)
         ? api<{ can_manage_events: boolean }>(root + '/market/event-access/me')
         : api<{ can_manage_events: boolean }>(root + '/market/event-access/me'),
-      supabase.from('business_products').select('id,sku,product_name,base_unit,is_active')
+      supabase.from('business_products').select('id,sku,product_name,base_unit,inventory_item_id,is_active')
         .eq('business_id', business.id).eq('is_active', true).eq('track_stock', true).order('sku').limit(1000),
-      supabase.from('business_stock_control').select('product_id,quantity_on_hand,stock_unit')
+      supabase.from('business_stock_control').select('product_id,inventory_item_id,quantity_on_hand,stock_unit')
         .eq('business_id', business.id).limit(1000),
     ])
     if (productResult.error) throw new Error('Stock-tracked products are not available for this role.')
     if (stockResult.error) throw new Error('Stock balances are not available for this role.')
     const nextProducts = (productResult.data ?? []) as Product[]
-    const stockMap = Object.fromEntries(((stockResult.data ?? []) as StockRow[]).map(row => [row.product_id, row]))
+    const stockMap = Object.fromEntries(((stockResult.data ?? []) as StockRow[]).map(row => [row.inventory_item_id, row]))
     setStatus(statusResult)
     setEvents(eventResult.events)
     setCanManageEvents(accessResult.can_manage_events)
@@ -277,8 +278,9 @@ export default function MarketPOS({ business }: { business: BusinessContext }) {
           setStock(current => {
             const next = { ...current }
             for (const line of sale.lines) {
-              const row = next[line.product_id]
-              if (row) next[line.product_id] = { ...row, quantity_on_hand: String(Number(row.quantity_on_hand) - Number(line.quantity)) }
+              const itemId = line.inventory_item_id ?? products.find(product => product.id === line.product_id)?.inventory_item_id ?? line.product_id
+              const row = next[itemId]
+              if (row) next[itemId] = { ...row, quantity_on_hand: String(Number(row.quantity_on_hand) - Number(line.quantity)) }
             }
             return next
           })
@@ -308,8 +310,8 @@ export default function MarketPOS({ business }: { business: BusinessContext }) {
     }, revoke ? 'Event setup access revoked.' : 'Event setup access granted.')
   }
 
-  const selectedStock = productId ? stock[productId] : undefined
-  const selectedSaleStock = saleProductId ? stock[saleProductId] : undefined
+  const selectedStock = productId ? stock[products.find(product => product.id === productId)?.inventory_item_id ?? productId] : undefined
+  const selectedSaleStock = saleProductId ? stock[products.find(product => product.id === saleProductId)?.inventory_item_id ?? saleProductId] : undefined
 
   return (
     <section className="market-pos" aria-label="Market POS">

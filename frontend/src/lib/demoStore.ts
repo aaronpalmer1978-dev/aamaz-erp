@@ -1,5 +1,6 @@
 export type DemoProduct = {
   id: string
+  inventory_item_id?: string
   business_id: string
   sku: string
   legacy_sku: string | null

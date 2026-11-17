@@ -43,7 +43,9 @@ try {
   const migrations = (await readdir(path.join(repo, 'supabase', 'migrations')))
     .filter(name => name.endsWith('.sql')).sort();
   const trackingMigration = '202611070026_stock_tracking_barcode_scope.sql';
-  for (const migration of migrations.filter(name => name !== trackingMigration)) {
+  const physicalInventoryMigration = '202611090037_shared_physical_inventory_identity.sql';
+  for (const migration of migrations.filter(name =>
+    name !== trackingMigration && name !== physicalInventoryMigration)) {
     await db.exec(await readFile(path.join(repo, 'supabase', 'migrations', migration), 'utf8'));
   }
 
@@ -63,12 +65,25 @@ try {
   `);
 
   await db.exec(await readFile(path.join(repo, 'supabase', 'migrations', trackingMigration), 'utf8'));
-  check('stock tracking migration applies after the complete ERP schema', true);
+  await db.exec(await readFile(path.join(repo, 'supabase', 'migrations', physicalInventoryMigration), 'utf8'));
+  check('stock tracking and physical inventory migrations apply in dependency order', true);
 
   const defaults = await db.query(
     `SELECT track_stock FROM public.business_products WHERE business_id=$1 AND id=$2`,
     [business, legacyStock]);
   check('legacy products default to untracked without an inferred classification', defaults.rows[0].track_stock === false);
+  const legacyIdentity = await db.query(`
+    SELECT p.track_stock, p.inventory_item_id, s.inventory_item_id AS stock_item_id,
+      s.quantity_on_hand, i.base_unit
+    FROM public.business_products p
+    JOIN public.business_stock_control s ON s.business_id=p.business_id AND s.product_id=p.id
+    JOIN public.business_inventory_items i ON i.business_id=s.business_id AND i.id=s.inventory_item_id
+    WHERE p.business_id=$1 AND p.id=$2`, [business, legacyStock]);
+  check('legacy unclassified balance retains one physical identity and quantity without enabling stock tracking',
+    legacyIdentity.rows.length === 1 && !legacyIdentity.rows[0].track_stock
+      && legacyIdentity.rows[0].inventory_item_id === legacyIdentity.rows[0].stock_item_id
+      && Number(legacyIdentity.rows[0].quantity_on_hand) === 5
+      && legacyIdentity.rows[0].base_unit === 'each');
   await expectError('a product cannot become stock-tracked without a base unit',
     `UPDATE public.business_products SET track_stock=true WHERE id='${unconfigured}'`, '23514');
 

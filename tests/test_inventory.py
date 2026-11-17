@@ -175,9 +175,9 @@ def test_stock_and_movement_reads_are_scoped_to_requested_business(monkeypatch):
     set_context('staff')
     calls = []
     permission_rows(monkeypatch, tables={
-        'business_stock_control': [{'product_id': OTHER, 'quantity_on_hand': '2.000', 'stock_unit': 'each', 'updated_at': '2026-11-07T00:00:00Z'}],
-        'business_products': [{'id': OTHER, 'sku': 'AAZ-SYN-001', 'product_name': 'Synthetic Product', 'base_unit': 'each', 'is_active': True}],
-        'business_stock_movements': [{'id': OTHER, 'product_id': OTHER, 'quantity_delta': '2.000', 'stock_unit': 'each'}],
+        'business_stock_control': [{'product_id': OTHER, 'inventory_item_id': BUSINESS, 'quantity_on_hand': '2.000', 'stock_unit': 'each', 'updated_at': '2026-11-07T00:00:00Z'}],
+        'business_products': [{'id': OTHER, 'inventory_item_id': BUSINESS, 'sku': 'AAZ-SYN-001', 'product_name': 'Synthetic Product', 'base_unit': 'each', 'is_active': True}],
+        'business_stock_movements': [{'id': OTHER, 'product_id': OTHER, 'inventory_item_id': BUSINESS, 'quantity_delta': '2.000', 'stock_unit': 'each'}],
         'business_inventory_settings': [{'posting_enabled': False}],
     })
     original = inventory.query_rows
@@ -200,6 +200,55 @@ def test_stock_and_movement_reads_are_scoped_to_requested_business(monkeypatch):
     assert status.status_code == 200
     assert status.json()['posting_enabled'] is False
     assert all(params['business_id'] == f'eq.{BUSINESS}' for _, params in calls)
+
+
+def test_owner_links_a_product_through_the_audited_physical_item_rpc(monkeypatch):
+    set_context('owner')
+    permission_rows(monkeypatch)
+    captured = {}
+    real_async_client = inventory.httpx.AsyncClient
+
+    class FakeClient:
+        def __new__(cls, **kwargs):
+            if 'transport' in kwargs:
+                return real_async_client(**kwargs)
+            return super().__new__(cls)
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *args):
+            pass
+
+        async def post(self, url, *, headers, json):
+            captured.update(url=url, headers=headers, payload=json)
+            return SimpleNamespace(status_code=200, json=lambda: {
+                'product_id': OTHER,
+                'inventory_item_id': BUSINESS,
+                'replayed': False,
+            })
+
+    monkeypatch.setattr(inventory.httpx, 'AsyncClient', FakeClient)
+    with TestClient(__import__('main').app) as client:
+        response = client.request('POST',
+            f'/api/business/{BUSINESS}/inventory/products/{OTHER}/physical-item',
+            json={
+                'inventory_item_id': BUSINESS,
+                'reason': '  Same physical item  ',
+                'idempotency_key': '  physical-link-001  ',
+            },
+        )
+
+    assert response.status_code == 200
+    assert captured['url'].endswith('/rpc/aamaz_link_business_product_inventory_item')
+    assert captured['headers']['Authorization'] == 'Bearer test-token'
+    assert captured['payload'] == {
+        'p_business_id': BUSINESS,
+        'p_product_id': OTHER,
+        'p_inventory_item_id': BUSINESS,
+        'p_reason': 'Same physical item',
+        'p_idempotency_key': 'physical-link-001',
+    }
 
 
 def test_owner_starts_stocktake_with_only_explicitly_selected_products(monkeypatch):
@@ -364,15 +413,16 @@ def test_stocktake_list_surfaces_exact_movement_revision_and_variance(monkeypatc
         }],
         'business_stocktake_lines': [{
             'id': line_id, 'stocktake_id': stocktake_id, 'product_id': OTHER,
+            'inventory_item_id': BUSINESS,
             'opening_quantity': '4.000', 'counted_quantity': '6.000',
             'baseline_quantity': '4.000', 'baseline_revision': 2,
             'count_recorded_at': '2026-11-07T00:00:00Z', 'is_selected': False,
         }],
         'business_products': [{
-            'id': OTHER, 'sku': 'SYN-001', 'product_name': 'Synthetic Product', 'is_active': True,
+            'id': OTHER, 'inventory_item_id': BUSINESS, 'sku': 'SYN-001', 'product_name': 'Synthetic Product', 'is_active': True,
         }],
         'business_stock_control': [{
-            'product_id': OTHER, 'quantity_on_hand': '5.000', 'stock_revision': 3,
+            'product_id': OTHER, 'inventory_item_id': BUSINESS, 'quantity_on_hand': '5.000', 'stock_revision': 3,
         }],
     })
     calls = []

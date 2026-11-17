@@ -3,7 +3,7 @@ import type { BusinessContext } from './AuthGate'
 import { supabase } from '../lib/supabase'
 import './Stocktakes.css'
 
-type Product = { id: string; sku: string; product_name: string; is_active: boolean }
+type Product = { id: string; sku: string; product_name: string; inventory_item_id: string; is_active: boolean }
 type StocktakeLine = {
   id: string
   product_id: string
@@ -109,9 +109,15 @@ export default function Stocktakes({ business }: { business: BusinessContext }) 
   }, [load])
 
   const filteredProducts = useMemo(() => {
+    const seenItems = new Set<string>()
+    const oneProductPerPhysicalItem = products.filter(product => {
+      if (seenItems.has(product.inventory_item_id)) return false
+      seenItems.add(product.inventory_item_id)
+      return true
+    })
     const term = search.trim().toLocaleLowerCase()
-    if (!term) return products
-    return products.filter(product =>
+    if (!term) return oneProductPerPhysicalItem
+    return oneProductPerPhysicalItem.filter(product =>
       product.sku.toLocaleLowerCase().includes(term)
       || product.product_name.toLocaleLowerCase().includes(term),
     )
