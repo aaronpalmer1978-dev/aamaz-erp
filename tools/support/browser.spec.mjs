@@ -751,3 +751,52 @@ test('denies reassignment by an assigned regular operator and preserves the assi
  await op.getByRole('button',{name:'End local session'}).click()
  await op.close()
 })
+
+test('denies an unassigned operator reassignment access without changing the assignee',async({page,browser})=>{
+ page.setDefaultTimeout(5000)
+ await connect(page,'tenant',staff)
+ await expect(page.getByRole('status')).toHaveText('Support loaded.',{timeout:45000})
+ await page.getByLabel('Subject',{exact:true}).fill('Synthetic unassigned reassignment denial')
+ await page.getByRole('combobox',{name:'Category'}).selectOption('access')
+ await page.getByLabel('Description',{exact:true}).fill('An unassigned operator cannot change this ticket assignment.')
+ const createdResponse=page.waitForResponse(response=>response.request().method()==='POST'&&response.url().includes(`/api/business/${A}/support/tickets`))
+ await page.getByRole('button',{name:'Submit ticket',exact:true}).click()
+ const created=await (await createdResponse).json()
+ await expect(page.getByRole('heading',{name:'Synthetic unassigned reassignment denial',exact:true})).toBeVisible({timeout:45000})
+
+ const op=await browser.newPage()
+ await connect(op,'operator',lead)
+ const leadRow=op.getByRole('button',{name:/Synthetic unassigned reassignment denial/})
+ await expect(leadRow).toBeVisible({timeout:45000})
+ await leadRow.click()
+ await op.getByLabel('Assign operator UUID (lead only)',{exact:true}).fill(agent)
+ await op.getByRole('button',{name:'Assign ticket',exact:true}).click()
+ await idle(op)
+ const detailUrl=`http://127.0.0.1:8013/api/operator/support/business/${A}/tickets/${created.id}`
+ const leadAuth=`Bearer ${token('operator',lead)}`
+ const beforeResponse=await op.request.get(detailUrl,{headers:{Authorization:leadAuth}})
+ expect(beforeResponse.status()).toBe(200)
+ const before=await beforeResponse.json()
+ expect(before.assigned_id).toBe(agent)
+ await op.getByRole('button',{name:'End local session'}).click()
+
+ await connect(op,'operator',agent2)
+ await expect(op.getByRole('status')).toHaveText('Support loaded.',{timeout:45000})
+ const denied=await op.request.post(`${detailUrl}/assignments`,{
+  data:{operator_id:agent2,version:before.version},
+  headers:{Authorization:`Bearer ${token('operator',agent2)}`,'Idempotency-Key':'synthetic-unassigned-agent-assignment-denial'},
+ })
+ expect(denied.status()).toBe(404)
+ await op.getByRole('button',{name:'End local session'}).click()
+
+ await connect(op,'operator',lead)
+ await expect(op.getByRole('status')).toHaveText('Support loaded.',{timeout:45000})
+ const afterResponse=await op.request.get(detailUrl,{headers:{Authorization:leadAuth}})
+ expect(afterResponse.status()).toBe(200)
+ const after=await afterResponse.json()
+ expect(after.assigned_id).toBe(agent)
+ expect(after.version).toBe(before.version)
+ await page.getByRole('button',{name:'End local session'}).click()
+ await op.getByRole('button',{name:'End local session'}).click()
+ await op.close()
+})
