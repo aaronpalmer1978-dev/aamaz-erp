@@ -166,6 +166,8 @@ A1 connects the current application to its existing business identity/settings r
 
 Migration 049 was applied to the local MarketNexa database only. No workbook, legacy Apps Script, live AAMAZ sheet, or partner data was accessed. Connected AAMAZ profile testing stopped when a non-synthetic contact value was found in the local test profile; its value is not recorded here. The profile now includes temporary synthetic acceptance values that were not restored because the restore request returned HTTP 422. This local row is not a safe migration fixture and must not be used for legacy mapping or onboarding until the Owner approves remediation.
 
+**Source-provenance qualification (17 Nov 2026):** independent review of the private published source and the inspected C1 source tree did not find the SQL file or exact commit for migration 049. The filename/application history above is a prior local acceptance record only; the migration is not currently replayable from the reviewed source baseline. Do not treat migration 049 as verified legacy behavior or include it in a reproducible upgrade chain until its actual source is located. No migration was reconstructed for this review.
+
 ## Owner-approved business data portability and local-to-hosted pilots — 17 November 2026
 
 - This is a **new MarketNexa portability requirement**, not a claim about legacy Apps Script. Legacy Maintenance's workbook copy/recovery checks remain partial and are not proof of a tenant-scoped restore.

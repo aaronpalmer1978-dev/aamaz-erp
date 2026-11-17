@@ -350,6 +350,8 @@ Read-only preflight found Windows 10 Home, build 26200 x64, 15.8 GiB RAM and an 
 
 ## A1 profile API and audit — migration 049 (16 November 2026)
 
+**Source-provenance qualification (17 November 2026):** the reviewed GitHub/source snapshot does not contain the SQL file or exact source commit for migration 049. The details below summarize prior local acceptance/architecture records and have not been verified against replayable SQL in this source baseline. Treat the migration definition and full-chain reproducibility as **unverified** until the actual SQL and history are located; do not reconstruct it from this description.
+
 Migration 049 is forward-only and adds no table or duplicate business settings. It adds:
 
 - public.aamaz_is_valid_australian_abn(text), an immutable checksum helper.
@@ -363,6 +365,8 @@ Future onboarding recommendation only: keep authoritative profile data in busine
 ### Local application evidence — 16 November 2026
 
 Migration 049 was applied only to the preserved local Supabase project at `127.0.0.1:54322/postgres`; the local migration history now ends at 049. No hosted database was contacted. The local volume also contains a non-synthetic business contact value despite having synthetic tenant/Auth identifiers. A connected test profile restore returned HTTP 422, so the local AAMAZ row retains temporary synthetic values in trading name, ABN and state/region. Preserve the volume and do not treat it as an entirely synthetic fixture until the Owner approves a recovery plan. The ignored local DB password file does not match the persisted volume credential; this must be reconciled before another migration operation.
+
+The preceding “applied” statement is historical local-environment evidence only. It is not proof that the migration can currently be replayed from the reviewed repository source.
 
 ## Owner-approved business data portability and local pilot architecture — 17 November 2026
 
@@ -379,4 +383,4 @@ Migration 049 was applied only to the preserved local Supabase project at `127.0
 
 ## Shared contract/source baseline status — 17 November 2026
 
-No schema was changed by the coordination task. Draft PR #32 publishes migration 037 over the reviewed `codex/market-event-pos` source baseline and establishes a single tenant-owned canonical physical inventory item with shared commercial-product references. It does not publish local migrations 038–049. In particular, location/transfer, location-aware reservation, stocktake workflow, tracking conversion, correction and business-profile work must not be inferred from PR #32. Their exact API/RPC payloads and migration package require separate review before another workstream depends on them. Issue #34 tracks the inventory, UOM, service-usage, POS/tender and accounting-event contracts. No displayed SKU is introduced as a foreign key, and no tenant-specific configuration or permission rule was changed.
+No schema was changed by the coordination task. Draft PR #32 publishes migration 037 over the reviewed `codex/market-event-pos` source baseline and establishes a single tenant-owned canonical physical inventory item with shared commercial-product references. It does not publish local migrations 038–048. Migration 049's source provenance is unverified as noted above. In particular, location/transfer, location-aware reservation, stocktake workflow, tracking conversion, correction and business-profile work must not be inferred from PR #32. Their exact API/RPC payloads and migration package require separate review before another workstream depends on them. Issue #34 tracks the inventory, UOM, service-usage, POS/tender and accounting-event contracts. No displayed SKU is introduced as a foreign key, and no tenant-specific configuration or permission rule was changed.

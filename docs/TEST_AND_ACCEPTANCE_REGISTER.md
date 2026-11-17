@@ -470,7 +470,7 @@ No implementation or test has been performed. Before release, acceptance must pr
 
 **Status: Planned; not authorized or implemented.** Acceptance criteria for a later stage: private tenant-scoped object storage; Owner/Admin permission check at API and storage policy; upload type/size validation and safe replacement; metadata/checksum and audit event; no public cross-tenant object access; stable display in header/sidebar; removal/archive behavior without breaking historical documents; and local/hosted storage configuration without hard-coded host URLs. Local storage service availability and retention/backup requirements must be decided before connected acceptance.
 
-## Five-workstream ownership update — 17 November 2026
+## Codex 5 Inventory ownership update — 17 November 2026
 
 Codex 5 is designated Inventory & Stock Control owner but is still conducting readiness assessment; implementation has not been authorized. Codex 3 remains responsible for Help & Support, operator console, monitoring and recovery. No Inventory implementation, migration or test run was started from this ownership update. Acceptance evidence for Codex 5 must be added only after its readiness report and an authorized implementation package.
 
@@ -484,3 +484,20 @@ Codex 5 is designated Inventory & Stock Control owner but is still conducting re
 | C3 Support & Operations focused tests | `py -3.14 -m pytest -q tests/test_support.py` — 11 passed; `npm test` in `tools/support` — 9 PGlite tests passed; `npm run test:browser` in `tools/support` — 1 local loopback browser test passed. | C3 worktree is dirty and was not copied, committed or published. Test services used only 127.0.0.1:8013 and 127.0.0.1:5174 and stopped afterward. Issue #36 requests C3 path-level review. |
 
 The exact selected-path lists, branch bases, repository visibility check and source-security scan are in `docs/MARKETNEXA_WORKSTREAM_COORDINATION.md` and the consolidated handover. No merge, hosted access, deployment or live-data operation occurred.
+
+The migration-049 test records above describe prior local execution only. Because replayable migration SQL and an exact source commit are not present in the reviewed snapshot, those results do not establish a reproducible migration chain through 049.
+
+## Six-workstream coordination and independent QA snapshot — 17 November 2026
+
+The private repository Task Board is `docs/MARKETNEXA_CODEX_TASK_BOARD.md` on the existing coordination branch / draft PR #35. It tracks Codex 1–6 ownership, development assignments, QA-01–07, exact available source SHAs, linked blockers and the claim/retest process. The coordination package itself is **Development Complete — Awaiting independent QA** after publication; no independent QA pass is claimed.
+
+| QA item | Current verified record | Status / limitation |
+|---|---|---|
+| QA-01 / QA-02 — PR #33 schema dependency and deterministic ordering | Codex 6 findings are published on PR #33 at `c4b527814b03fd7333f107df3563ec216a42b470`: High `inventory_item_id`/037 schema dependency; Medium customer/supplier name-only ordering. | **Corrections Required.** The API unit tests mock the request and do not establish database compatibility. No correction or independent retest is visible at this snapshot. |
+| QA-03 — PR #32 migration integration | Exact-head limited test evidence/comment on PR #32 at `03c4fadd27ad686b7fac9cdb3674d4bb8c5d973e`. | **Blocked for full-chain/integration acceptance.** 001–032 + 037 synthetic sequential PGlite and focused tests do not validate unpublished 033–036/038–048, PostgreSQL concurrency or hosted Auth/PostgREST. |
+| QA-04 — migration 049 provenance | Codex 6 finding on PR #35; source search did not locate SQL in the reviewed source tree or published history. | **Source correction recorded; Awaiting independent retest.** The prior local synthetic application record is retained as historical evidence but is not a reproducible source chain. No SQL was reconstructed. |
+| QA-05 — Support source boundary | Codex 6 finding on Issue #36; C3's original dirty worktree contains untracked `docs/inventory-control/` documents. | **Corrections Required before package review.** Codex 3 must publish its own path-limited package; the original worktree remains untouched. |
+| QA-06 — combined integration | No compatible integrated source package is published. | **Blocked.** No combined acceptance or integration pass is claimed. |
+| QA-07 — Task Board process | Task Board and claim/update protocol added to PR #35. | **Awaiting independent review.** Single-session rehearsal does not prove simultaneous six-Codex behavior, automation or idle-session wake-up. |
+
+GitHub evidence was read from the private repo on 17 November 2026. No issue was duplicated. The separate Live Development Monitor conversation was not invoked; its ability to read/render the new board remains unverified.

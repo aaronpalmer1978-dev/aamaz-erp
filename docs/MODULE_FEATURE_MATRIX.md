@@ -257,11 +257,12 @@ The previous database-concurrency blocker is resolved for the local synthetic St
 | Business logo upload | Core Administration | **Planned; outside A1 authorization** | No Storage service or logo workflow added. |
 | Shared business-document templates | Core + source-owning module | **Planned; outside A1 authorization** | No invoice/quote/statement/receipt/credit-note renderer or document lifecycle added. |
 
-## Five-workstream source coordination — 17 November 2026
+## Six-workstream source coordination — 17 November 2026
 
 | Feature | Owner | Dependencies | Current status | Evidence / remaining work |
 | --- | --- | --- | --- | --- |
-| Reviewed private source handover, issues and stacked draft PRs | Core Platform | Private remote verification, path-level source review, isolated tests, domain-owner review | **Partially implemented** | `docs/MARKETNEXA_WORKSTREAM_COORDINATION.md`; shared physical inventory PR #32 and Codex 2 master-data PR #33 are draft and unmerged; issue #34 tracks cross-module contracts. Codex 3 source remains in its original dirty worktree. Codex 4/5 can inspect PR #32; C5 Inventory implementation remains authorization-gated. |
+| Reviewed private source handover, issues and stacked draft PRs | Core Platform | Private remote verification, path-level source review, isolated tests, domain-owner review | **Partially implemented** | `docs/MARKETNEXA_WORKSTREAM_COORDINATION.md` and `docs/MARKETNEXA_CODEX_TASK_BOARD.md`; PRs #32, #33 and #35 are drafts and unmerged; issue #34 tracks cross-module contracts; issue #36 tracks C3 Support. C3/C1 dirty work remains unpublished. C5 implementation remains authorization-gated. |
+| Independent QA queue and source-specific QA outcomes | Core coordination + Codex 6 QA | Published commit, declared schema baseline, independent synthetic tests and linked issue/PR evidence | **Partially implemented** | QA findings for PR #33, PR #35 migration 049 provenance and C3 source boundaries are published. Task Board defines QA-01–07 and changed-SHA retest rules. No six-session execution, automated scheduling, full-chain QA, hosted validation or QA pass for the board package is claimed. |
 
 ### A1 connected acceptance status — 16 November 2026
 

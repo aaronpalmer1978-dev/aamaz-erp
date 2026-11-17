@@ -1,8 +1,16 @@
 name: Shared contract change
 description: Propose a versioned API, RPC, schema, or event-contract change.
 title: "[contract] "
-labels: []
+labels:
+  - coordination
 body:
+  - type: input
+    id: task_id
+    attributes:
+      label: Stable Task Board ID
+      description: Reuse the ID in docs/MARKETNEXA_CODEX_TASK_BOARD.md; do not create a duplicate issue.
+    validations:
+      required: true
   - type: input
     id: proposer
     attributes:
