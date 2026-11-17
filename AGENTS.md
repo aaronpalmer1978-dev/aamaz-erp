@@ -1,0 +1,57 @@
+# AAMAZ ERP — Development Instructions
+
+## Read first
+
+- Business requirements and decisions: `docs/requirements/AAMAZ_Modular_ERP_Codex_Complete_Technical_Handover_2026-11-09.md` and `docs/requirements/DECISIONS_REQUIRED.md`.
+- The six living registers: `docs/MASTER_DEVELOPMENT_ROADMAP.md`, `docs/MODULE_FEATURE_MATRIX.md`, `docs/BUSINESS_RULES_REGISTER.md`, `docs/DATABASE_ARCHITECTURE.md`, `docs/LEGACY_MIGRATION_MATRIX.md`, and `docs/TEST_AND_ACCEPTANCE_REGISTER.md`.
+- Legacy evidence and source limits: `docs/ERP_SCRIPT_AUDIT.md`, `docs/ERP_WORKBOOK_DISCOVERY.md`, and `docs/ERP_TRANSACTION_RULE_MATRIX.md`.
+
+## Preserve safety and local work
+
+- Before editing, inspect `git status` and preserve all existing modified and untracked work. Never use `git clean`, `git reset --hard`, or overwrite a user's local files.
+- Never edit the LIVE Google Sheets ERP or run/push its Apps Script. Never use production data or raw customer, supplier, financial, credential, or workbook exports in fixtures or Git.
+- Use disposable local databases and synthetic data. Do not change shared Supabase schema, data, privileges, or authentication settings during unattended development.
+- Do not enable irreversible stock/accounting posts, execute live imports, apply destructive migrations, deploy, merge to `main`, or create paid resources without explicit approval.
+- Feature flags and transaction gates stay off until API and database authorization, idempotency, atomic audit, reconciliation, correction, and denial paths pass.
+
+## Architecture and implementation
+
+- Preserve Core and Module 1–7 boundaries; Module 8 is unassigned. Mod 1 owns canonical inventory, locations, stocktake templates and physical stock movements. Mod 2 owns Products/Services/Bundles POS source transactions and purchasing; Mod 5 may recommend purchases but must not create a second purchasing ledger. Service usage is separate from service revenue.
+- D-18 stocktake approval is Owner-approved: staff with access may save counts and authorized staff may submit; only Owner/Admin may approve/post, reject or return. The current implementation has not been changed by this documentation task; do not enable posting until its workflow and acceptance tests are implemented and pass. D-30 locations/transfers and D-08 variance handling are also approved; see the decision register.
+- Design for multiple businesses. Put prefixes, rates, GST settings, printer profiles, thresholds, and approval settings in tenant configuration. Use immutable tenant-scoped UUIDs for relationships; never use a displayed SKU as a foreign key.
+- Enforce tenant isolation and permissions in both API and database. A UI control is not authorization. Preserve the Owner-only initial AAMAZ path and existing group defaults/additive grants.
+- Use `Decimal` in Python and PostgreSQL `numeric` for money/quantities. Keep estimates separate from actual valuation. Preserve immutable transaction history; correct posted effects with linked compensating events.
+- Add versioned migrations; do not edit migrations already in the repository history. Keep write paths transactional, idempotent, audited, and replay-safe.
+- Make complete, logically grouped changes. Update affected registers and handoff notes. Label behavior **verified**, **partial**, **planned**, **blocked**, or **superseded** using evidence; a file/API/table alone is not completion.
+- Never weaken/remove a test or authorization check merely to get a pass. Report hosted Supabase/PostgREST and physical-device coverage separately from PGlite/demo tests.
+
+## Local validation commands
+
+- Backend: `py -3.14 -m pytest -q` (or the active supported Python interpreter).
+- Database migrations/regressions: from `tests/database`, `npm test`; this must remain disposable PGlite only.
+- Frontend: from `frontend`, `npm run lint`, `npm run build`, `npm run test:demo`, and `npm run test:barcode`.
+- CI also runs dependency audits. Record the actual commands, pass/failure counts, warnings, and scope in `docs/TEST_AND_ACCEPTANCE_REGISTER.md`.
+
+## Synthetic fixture policy
+
+Use `tests/fixtures/` for sanitized examples and reconciliation expectations. Every fixture must declare itself synthetic, use `.invalid` domains/fake IDs, and avoid copied live workbook rows. Keep known business examples (TPL/SKU/VAR, market, GBM, orders and purchasing) separate from accountant-dependent expected journal outputs. No fixture authorizes a live posting.
+
+## MarketNexa direction
+
+- MarketNexa is the commercial product direction for this existing repository. Evolve the AAMAZ ERP; do not restart it or treat MarketNexa as a separate application.
+- Preserve MarketNexa branding and attribution: AAMAZ Creations is the founding business and original creator. Founding-partner planning is in `docs/requirements/MARKETNEXA_FOUNDING_PARTNER_PLAN.md`; do not grant partner access or process partner data without explicit authorization.
+- Read the approved product specification at docs/requirements/MARKETNEXA_Master_Requirements_2026-11-09.md, the superseding owner-approved Milestone 2 amendment at docs/requirements/MARKETNEXA_MILESTONE_2_REQUIREMENTS_AMENDMENT_2026-11-10.md, and the historical/currently annotated audit at docs/MARKETNEXA_PHASE_0_AUDIT.md before proposing module work.
+- Treat the six development registers as canonical and update them together when a milestone changes scope or status.
+- A reseller must not be forced to configure manufacturing equipment. Keep equipment/production optional and tenant-configurable.
+- Keep market opportunity/application/booking records separate from POS market events. Keep Mod 2 as the source of purchasing transactions; Mod 5 only recommends.
+- Check the active user review gate before implementing a milestone. A documented requirement or fixture is not evidence that a feature is implemented.
+- Five-workstream ownership, source baselines, shared contracts and GitHub coordination rules are documented in `docs/MARKETNEXA_WORKSTREAM_COORDINATION.md` and `docs/ERP_MODULE_ARCHITECTURE.md`. Codex 1 owns Core/security/integration; Codex 2 owns Products/Services/Customers/Suppliers; Codex 3 owns Help & Support/operations; Codex 4 owns POS; Codex 5 is designated Inventory owner but must complete readiness and receive implementation authorization first. Use the repository issue/PR templates and current coordination issues; never assume another worktree contains uncommitted files.
+
+
+## MarketNexa owner-approved architecture decisions — 10 Nov 2026
+
+- Services and consumables are universal tenant-configurable capabilities. GBM is an AAMAZ service configuration example, never a required MarketNexa subsystem.
+- Stocktake and service-usage variances are never auto-accepted. Owner/Admin approval requires a comment; a variance is an inventory adjustment unless explicitly approved as service consumption.
+- Tenants start with one default stock location and may configure more. Staff may submit transfers; Owner/Admin approves and posts them atomically.
+- MarketNexa requires an integrated accounting system architecture. Detailed valuation, tax and accounting policies still gate affected postings.
+- At the end of each authorized task, maintain one repository-root `MARKETNEXA_CODEX_HANDOVER.md` for sharing with ChatGPT. This reporting requirement does not grant implementation, test, migration, commit, push or deployment authority.

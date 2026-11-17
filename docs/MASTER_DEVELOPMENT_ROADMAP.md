@@ -1,0 +1,354 @@
+# AAMAZ ERP master development roadmap
+
+Updated 10 November 2026 (Australia/Perth). Canonical roadmap for Core and Modules 1–7. Module 8 is intentionally unassigned. The Owner-approved [Milestone 2 requirements amendment](requirements/MARKETNEXA_MILESTONE_2_REQUIREMENTS_AMENDMENT_2026-11-10.md) supersedes conflicting earlier GBM, stocktake, service, transfer and accounting assumptions. “Verified implemented” means the current feature branch passed the relevant local API, database and UI checks; it does not mean merged, deployed or connected to the live business system.
+
+Requirements reference: [owner's complete handover](requirements/AAMAZ_Modular_ERP_Codex_Complete_Technical_Handover_2026-11-09.md). Current code evidence: this repository on `codex/market-event-pos`. GitHub private-repository and open-PR state were refreshed on 17 November 2026. The reviewed shared physical-inventory baseline is draft PR #32; the isolated Codex 2 master-data package is draft PR #33; shared dependencies are tracked in issue #34. See [workstream coordination](MARKETNEXA_WORKSTREAM_COORDINATION.md) and [PROGRESS.md](PROGRESS.md) for exact SHAs and test evidence.
+
+Commercial licensing rule: AAMAZ is the initial tenant, not the global template. Core safety and integrity invariants are mandatory; identifiers, roles, GST/rates, costing limits, printers, workflows and licence plans are tenant-configurable; the AAMAZ values are seeded only for AAMAZ. The Owner-approved per-business subscription architecture is documented, while billing and activation remain future scope. See [DECISIONS_REQUIRED.md](requirements/DECISIONS_REQUIRED.md) for the per-decision classification.
+
+## Status definitions
+
+- **Verified implemented** — the intended workflow boundary is present and its relevant tests passed. State whether it is draft-only, default-off, or synthetic-only.
+- **Partially implemented** — some necessary layer(s) exist, but one or more of UI, API, database enforcement, integration, reconciliation, reversal or operational acceptance is missing.
+- **Planned** — not started or no verified implementation found.
+- **Blocked pending business decision** — implementation would require an unapproved accounting, tax, stock, workflow or permission rule.
+- **Deprecated or superseded** — legacy behavior or earlier design must not be reproduced as the new-system rule.
+
+## Current milestone snapshot
+
+| Milestone | Scope | Status and evidence | Dependency / next action |
+| --- | --- | --- | --- |
+| Core P0 — identity, tenant isolation, permissions, temporary access and audit | Membership lifecycle, role-group defaults, additive grants, expiry/revocation, business settings and audit. | **Verified implemented (foundation)** in versioned migrations and API tests. Temporary access database and API enforcement exists; no shared database was changed. Full deployment/runtime integration remains unverified. | Keep as the shared base. Complete end-to-end authenticated Supabase/PostgREST validation before release. |
+| Core/M1 P0 — shared physical inventory identity | One tenant-owned physical item may be referenced by multiple commercial products; one balance and movement history per physical identity. | **Verified implemented locally (synthetic only):** migration 037, API, stock UI and stock/order/market/stocktake RPC paths now use `inventory_item_id`. PGlite, backend and frontend checks pass. No live data was mapped. | Milestone 1 local implementation is complete. Hosted Supabase/PostgREST and independent PostgreSQL concurrency remain unverified; keep live posting disabled. Await separate milestone authorization before proceeding. |
+| M2 P0a — market opportunity → application → booking | Manual discovery/calendar, applications/submissions/waitlist/decision and confirmed booking, separate from POS events. | **Not implemented.** Current `business_market_events` records POS/reconciliation events only. | Depends on Core tenant access, permission and audit; **does not depend on shared inventory**. A separate milestone authorization is required. |
+| Core/M7 D-06 — tenant tax registration and compliance monitor | Effective-dated jurisdiction rules, tenant registration profile and verification, legal turnover tests, separately configured warnings, immutable assessment and explicit activation. | **Partially implemented:** migration 036, FastAPI/UI, 20 Python tests and 17 local database assertions. Australia GST only; alert is advisory. Identical-snapshot POST retry is found in storage but the API response incorrectly reports it was not persisted; no retry regression test exists. Source transaction integration and AAMAZ profile facts remain. | Fix and test idempotent retry reporting; connect approved Mod 2 transaction events and monthly completeness evidence; confirm AAMAZ entity/group/activity facts before a conclusive assessment. Never activate collection from an alert. |
+| M1 P0e-1 — TPL viability costing | Batch-aware estimate, adjustable GST/cost inputs, optional labour/hardware/packaging/other, saved non-sellable TPL, edit/archive and audit. | **Verified implemented**; migration 032. No sellable SKU, stock, sale or journal is created. | P0e-2. |
+| M1 P0e-2 — TPL promotion to parent sellable identifier | Promote a saved TPL to a tenant-configured SKU with product details, print time/material slots, selected initial price and history. | **Verified implemented for the non-posting promotion boundary:** migrations 033–034 and API/UI/demo work pass local validation. PGlite promotion assertions pass; full database suite now applies migrations 001–036; no on-hand quantity or stock movement is created. AAMAZ `AAZ` is seed data only. | P0e-3 catalog-only VARs; retain hosted auth/RLS validation as a release gate. |
+| M1 P0e-3 — TPL/SKU physical VAR catalog | Tenant-configured suffix alphabet/format, real option combinations, immutable IDs, archive-only lifecycle and parent SKU link. | **Partially implemented:** migration 035, authenticated API, local synthetic UI, and PGlite/demo/backend tests cover VAR catalog create/list/archive. No stock balance, printer profile or production effect is included. | Add printer-specific profile revisions and finish hosted Supabase/RLS validation. |
+| M2 P0 — market events, reservations, reviewed sales and non-posting closeout | Owner/Admin or granted event setup, reservation without on-hand deduction, pending sale, review then one movement, cash/EFTPOS/fees/variance closeout. | **Partially implemented** in migrations 030–031 and tested in PGlite (41 market assertions). Market closeout is non-posting. Full authenticated transport and operational acceptance remain outstanding; all live posting gates remain off. | Complete integration tests and remaining event/return workflows; do not activate production gates without approval. |
+| M1/M2 P7b — purchase order and receipt transaction | Owner creates, explicitly granted Admin approval, Owner or granted receiver, multiple partial receipts, stock event per accepted receipt. | **Partially implemented**: additive authorization foundation and procurement planning drafts exist; no complete PO/receipt workflow is present in this branch. | Build only after API/database transaction, idempotency, audit and correction tests are complete. Supplier AP/tax/payment remain separately gated. |
+
+## Dependency-ordered milestones
+
+| Order | Milestone and modules | Completion evidence / acceptance criteria | Status |
+| ---: | --- | --- | --- |
+| 0 | Forensic audit and safeguards — Core + M1–M7 | Read repository/migrations, 92-file Apps Script export and workbook structure; preserve local work; label observed behavior vs requirement; record current tests, schema, dependencies, source limitations and decisions; keep live Sheets/shared Supabase unchanged. | **Verified implemented as documentation**; refreshed registers are being maintained with this roadmap. |
+| 1 | Core security and audit | Business isolation and server/API/database permission checks; temporary grant expiry/revoke immediately enforced; audit rollback is atomic; recovery and future module entitlements cannot bypass authorization. | **Partially implemented**; foundation tests pass, but live-like Supabase/PostgREST and entitlement/backups are not verified. |
+| 1a | Core/M1 shared physical inventory identity | A tenant-owned UUID item has one balance/movement identity and can be referenced by multiple commercial products. Mapping is explicit; no name/SKU-based merge. Synthetic acceptance covers tenant isolation, constraints, shared aliases, replay, legacy product linkage, audit rollback, negative-stock rejection, linked correction, and all existing stock RPCs. | **Verified locally on 9 Nov 2026:** forward migration 037; 28 PGlite assertions including missing/inconsistent-unit fail-closed preflight; full database suite, 329 Python tests, frontend lint/build/demo/barcode. Hosted integration and independent-session PostgreSQL concurrency remain unverified. No real-data backfill. |
+| 1b (future) | M2 market opportunity lifecycle | Manual opportunity/calendar → application/submission → decision/waitlist → confirmed booking; audit every state change; link booking records to POS events through explicit tenant-scoped association records. Track quoted/due fee metadata without payment/GL posting. | **Not implemented.** Depends on Core access/audit only; separate implementation requires its own authorization. |
+| 2 | M1 P0e — TPL → parent SKU | Save TPL without creating saleable stock; promote once to a tenant-configured sellable identifier, independent of TPL sequence; preserve both internal UUIDs; create immutable/effective-dated first price and print/material specification; exact decimals; actor/reason/audit; no on-hand or accounting effect. | **Verified for local non-posting promotion boundary:** targeted 20 TPL DB assertions, 37 SKU/VAR DB assertions and 15 API/model tests passed on 9 Nov. Tenant-sequence code uses row locks, but concurrent independent-session allocation and hosted auth have not been verified. Controlled identifier changes/history are also missing (SKU edits fail closed; no supersede RPC); do not mark the full identifier requirement complete. |
+| 3 | M1 P0e-3 — child VAR catalog and equipment profiles | Add only real variants under a tenant-configured parent/root; store explicit options; retain parent commercial grouping; allow a distinct canonical physical UUID where a variant is separately stock-tracked; equipment profiles remain tenant-specific. Test suffix sequence, tenant isolation, archive/history and catalog non-posting. | **Partially implemented:** migration 035 catalog is locally tested; VAR inventory identity and printer/equipment profiles are not implemented. The 10 Nov MarketNexa review supersedes the parent-only stock rule. |
+| 4 | M1/M2 P0e-4 — variant stock and aggregate reconciliation | Model the tenant's explicit tracked-variant versus aggregate mode; link separately tracked VARs to one canonical physical UUID each; preserve parent commercial identity and prevent duplicate parent balances. Full/Custom counts require tracked variants; Quick aggregate mismatch is recorded as unresolved and cannot be split or posted to variants without evidence and review. | **Planned; approved requirement.** Requires a safe model for non-stock-tracked aggregates, migration/backfill policy, idempotent movement path and acceptance tests. |
+| 5 | M1 P0f — universal stocktake profiles, locations and corrections | Tenant-configurable Full/Partial/Custom templates; blank differs from zero; versioned count/review/pre-post; Owner/Admin approval with mandatory variance comment; linked correction. Add tenant default location and optional locations; staff submit transfers, Owner/Admin atomically posts. | **Partially implemented:** migration 038, API, Stock Control UI and local synthetic location/transfer tests implement the location/transfer slice. Only Owner/Admin can create/rename/deactivate locations; authorized staff may view/submit requests; Owner/Admin posts. Reusable stocktake templates and variance approval remain unimplemented. Concurrent real PostgreSQL and hosted Supabase validation remain before production use. |
+| 6 | M2 P0 — market POS vertical workflow | Event setup, stock allocation, pending product sale, Owner/Admin review, one source-linked stock movement, event close with products/cash/EFTPOS/fees/variance; corrections preserve revisions and use reversal after posting. Test reconciliation of every line/tender and retry. | **Partially implemented**, default-off and synthetic-database tested; full Supabase/PostgREST/browser acceptance outstanding. |
+| 7 | M2 P7b — purchasing and receiving | PO draft, explicit approval, partial goods receipts, backorder balance, duplicate-proof received quantity, supplier mapping and unit conversion; no supplier bill/AP posting until separately approved. | **Partially implemented** authorization/planning foundations; PO and receipt transactions are next after P0 reconciliation and integration validation. |
+| 8 | M1/M3 — production execution | Versioned recipe/BOM, explicit units, job start/pause/complete/fail/requeue, actual inputs/yield, good output once, failures/scrap/rework, approved inventory movement and corrections. | **Partially blocked:** completion consumption, good-yield and D-16 retry/scheduling rules are approved; canonical BOM/unit mapping, measured failure/rework capture, implementation acceptance and accountant-approved valuation remain. Recipe and plan drafts are non-posting. |
+| 9 | M2 — customer order, invoice, payment, return/refund and bank reconciliation | Order state independent from invoice/payment; one invoice per Order ID; review/send separation; partial receipts/allocation; inspect before restock; tender matching and linked correction. | **Planned/blocked** by detailed permissions, refund, tax, recognition, clearing and bank import policies. |
+| 10 | M6 — accounting ledger and reports | Approved chart, immutable posted journal/event link, balanced/idempotent journal, linked reversal, AR/AP, period control, trial balance/P&L/balance sheet/cash flow; no double posting from Mod 2. | **Partially implemented** account and balanced journal drafts only. Posting is blocked by accountant/owner decisions. |
+| 11 | Core/M7 — tax registration and Australian GST compliance monitoring | Effective-dated jurisdiction rules; tenant registration/status/effective dates; Australian current/projected GST turnover using legal definitions and exclusions; optional warning thresholds distinct from legal thresholds; immutable assessment; verified and authorized activation. No automatic registration, collection, tax invoice or return filing from an alert. | **Partially implemented:** migration 036/API/UI and local tests; no complete Mod 2 source evidence integration. AAMAZ remains not registered. |
+| 11a | M7 — transaction GST and BAS | Effective-dated tax codes, transaction tax snapshots, GST calculations/reconciliation, reviewed BAS workpapers and period amendments. No ATO lodgement without separately authorized integration. | **Planned/decision-gated:** monitor foundation exists; transaction tax, rounding, accountant-approved basis/period/reviewer, adjustments and posted ledger integration remain. |
+| 12 | M4 — Social Intelligence | Idempotent CSV batches, provenance, metric-specific daily/lifetime mapping, attribution, approval, trend/forecast and controlled exports; no direct stock or financial writes. | **Planned** for the new application. D-09 policy is approved (metrics only, no private messages/contact details, 12-month raw retention, Owner approval); sanitized header compatibility and acceptance tests remain. D-10 requires a tested composite-score formula; period is tenant-selected with no fixed default. |
+| 13 | M5 — Purchasing Automation | Reorder rules, projected demand, supplier lead times/minimums, price freshness/confidence and draft recommendations that feed Mod 2's one PO workflow. | **Partially implemented** non-posting procurement plan drafts; automation rules and approved Mod 2 integration planned. |
+| 14 | Core/M1–M7 — controlled migration and release | Read-only source mapping, sanitized trial import, duplicate resolution, opening stock/value reconciliation, accounting/BAS comparison, backup/restore, user acceptance and explicit cutover approval. | **Planned**; live source remains operational. No live import. |
+
+## Module dependency order
+
+```mermaid
+flowchart LR
+  Core[Core Platform]
+  M1[Mod 1 Production & Inventory]
+  M2[Mod 2 POS & Business Transactions]
+  M3[Mod 3 Production Automation]
+  M4[Mod 4 Social Intelligence & Trends]
+  M5[Mod 5 Purchasing Automation]
+  M6[Mod 6 Accounting & Financial Reports]
+  M7[Mod 7 GST & BAS]
+  Core --> M1
+  Core --> M2
+  M1 --> M2
+  Core --> M3
+  M1 --> M3
+  M2 -. order signals where enabled .-> M3
+  Core --> M4
+  M1 -. product data .-> M4
+  M2 -. approved sales context .-> M4
+  Core --> M5
+  M1 --> M5
+  M2 --> M5
+  Core --> M6
+  M2 --> M6
+  Core --> M7
+  M2 -. reviewed turnover evidence and completeness .-> M7
+  M6 --> M7
+```
+
+Modules 1–7 share the Core identity, permissions, audit, configuration and migration infrastructure. The D-06 monitor is a Core financial foundation owned by Mod 7: it consumes reviewed, complete transaction evidence from Mod 2 and is distinct from Mod 6 ledger posting. Mod 5 does not own purchasing transactions; Mod 6 does not own POS records; Mod 7 does not own the ledger. Module 8 has no dependency or scope because it is unassigned.
+
+## Global gates and acceptance
+
+- Keep the existing ERP Sheet read-only source and live operating system until approved cutover. Never use raw customer/financial rows as GitHub fixtures.
+- Use a disposable database and synthetic data. No shared Supabase changes, production data changes, destructive migration, deployment or merge to `main` without explicit approval.
+- Do not enable a stock/money side effect until role/permission enforcement, database atomicity, idempotency, transactional audit, reconciliation, linked correction, and success/denial/rollback tests pass.
+- Keep estimated product cost separate from actual inventory valuation; never use estimated defaults as a GL valuation policy.
+- Mark a milestone complete only when its acceptance criteria and local tests are recorded in [TEST_AND_ACCEPTANCE_REGISTER.md](TEST_AND_ACCEPTANCE_REGISTER.md), the schema and feature maps are updated, and known integration limitations are stated.
+
+## Previous milestone recommendation (superseded by MarketNexa Phase 0)
+
+Historical Phase 0 planning identified shared physical inventory as the first critical path. The Owner approved and authorized this milestone on 9 November 2026, and local synthetic implementation is now verified. The milestone preserved TPL/SKU/VAR identities and did not map live records. It does not authorize any next feature milestone, hosted migration, or live posting.
+## 12-week focused delivery plan
+
+This remains a target for a narrow initial operating slice, not a promise to finish Modules 1–7. Phase 0 is approved and shared physical inventory Milestone 1 is complete locally. The original 12-week schedule is not a revised forecast; it assumed focused full-time development, an available disposable authenticated test stack and timely owner review. No safety or accounting gate may be bypassed to meet it. The initial slice prioritizes product pricing and market reconciliation for resellers and manufacturers. It excludes live migration/cutover, financial posting, GST/BAS posting, GBM posting, online connectors, offline POS, Social forecasting, automatic machine start and commercial subscriptions. Actual production stock conversion is also excluded unless recipe/BOM, actual-input, failed-yield and variant rules pass their own acceptance gates. Any next feature milestone requires separate Owner authorization.
+
+| Week(s) | Milestone and owner-visible result | Measurable acceptance / gate | Dependency / risk |
+| ---: | --- | --- | --- |
+| 1 | Core test environment and baseline | Clean local setup runs Python, all migrations, frontend build/lint and demo/barcode tests; synthetic reseller and manufacturer tenants are available. | Phase 0 approved; hosted-like test stack availability remains a risk. |
+| 2 | Shared physical inventory identity | Multiple commercial SKUs can reference one tenant item; one source movement changes one balance; tenant denial, duplicate replay, audit rollback and correction tests pass. No live mapping. | **Complete locally** under Core/Mod 1; no valuation policy required. Hosted and independent concurrency acceptance remain. |
+| 3 | Product/TPL/SKU/VAR integration | Create a priced parent SKU linked by UUID to TPL and explicit VARs; preserve configured identifiers and history; catalog work creates no stock. | Existing non-posting milestone preserved; hosted auth still needs validation. |
+| 4 | Universal Cost Library and initial Pricing Profiles | Reseller landed-cost profile and batch-manufacturing profile use exact units/decimals, effective-dated inputs and good yield; estimate remains distinct from valuation. | Shared item identity and approved AAMAZ estimate defaults. |
+| 2–5 (parallel) | Market opportunity, application and booking | Manual opportunity/calendar, deadlines, application/submission, decision/waitlist and confirmed booking are auditable; booking-to-POS associations use immutable IDs and preserve both record histories. | Core access/audit only; independent of inventory. No external submission, payment, stock or GL effect. |
+| 6 | Purchasing and accepted partial receipts | Owner creates; explicit-grant approval/receiver rules enforced; two partial receipts and retry create accepted quantity once and leave correct open balance. Owner-approved exception paths quarantine unaccepted stock and preserve linked corrections. AP/tax remains separate. | Shared item and supplier catalog; D-04 policy is resolved, but its authorization and correction paths require tests before enabling. |
+| 7 | Stocktakes and market preparation | Configurable full/products/supplies profiles; blank differs from zero; event reservation changes available only; checklist and allocation corrections retain history. | Shared inventory; location/VAR decisions remain scoped. |
+| 8 | Market POS sale review | Pending sale has no movement; required review creates one parent-SKU movement; unauthorized and replay requests do not change stock again. | Authenticated local API/database path and product stock. |
+| 9 | Market closeout and reconciliation | Product quantities and event cash/card totals, fees and variance reconcile; correction preserves audit; no GL/bank posting. | Week 8; phone POS import remains adapter-specific future work. |
+| 10 | Product/price CSV trial-import tooling | Preview preserves current product and price values, reports ambiguous/shared-item mappings and duplicates, and writes only to disposable synthetic tenant. | D-32 mapping approval before any real trial; no live data. |
+| 11 | End-to-end, security and recovery rehearsal | Browser→API→database tenant/auth path, failure rollback, audit, replay, restore exercise and all regressions pass. | Local authenticated Supabase/PostgREST stack; RPO/RTO capability must be demonstrated. |
+| 12 | Owner acceptance package | Usable local pilot for product costing/pricing, stock control, event booking, market sale and reconciliation; known gaps, support/rollback and acceptance evidence recorded. Live cutover remains separately approval-gated. | Owner acceptance; no assumption that all Modules 1–7 are delivered. |
+### Critical path and safe parallel work
+
+`Core tenant/auth/audit/configuration → shared physical identity → location-aware stock ledger → Mod 1 stocktake templates/approval → Mod 2 typed Products/Services/Bundles checkout and source events → service-consumable reconciliation → Mod 6 ledger/event bridge and Mod 7 tax snapshots → reports/close. Market opportunity/application/booking may proceed independently of stock; Mod 3/4/5 build from approved inventory and transaction signals.` The market opportunity lifecycle has no stock dependency; keep its records distinct from POS events and avoid fee-payment posting until accounting policy is approved. The tax-monitor foundation is in Core/M7; a conclusive turnover assessment depends on reviewed Mod 2 source events and complete month coverage. Mod 4 may build synthetic/read-only parser and retention tests under the approved D-09 policy; live imports require those controls to pass. Mod 6/7 draft and reconciliation work can proceed, but posting cannot proceed without approvals.
+
+Earlier planning identified independent work tracks. Phase 0 is now approved, but the current authorization covered Milestone 1 only; these other tracks remain unstarted and require separate Owner authorization. No parallel feature work was started during Milestone 1. Any later track must pass its own checks and update the registers before integration.
+
+### Definition of done for the 12-week slice
+
+- Owner can create and price a product from a TPL, retain an editable parent SKU with real VARs, record inventory, count stock, prepare a market event, enter sales and cash/EFTPOS totals, approve sales, and see an auditable reconciliation.
+- Owner can create a PO and receive partial quantities safely. Manufacturing products can be costed, but production stock conversion remains disabled unless BOM, actual-input, yield, failure/retry and correction rules pass their own tests.
+- Tenant isolation, permissions, decimal arithmetic, idempotency, audit, corrections, migration rollback and no-negative-stock controls pass at API and database boundaries.
+- Local authenticated end-to-end tests and synthetic reconciliation fixtures pass; no feature is called complete from demo/UI tests alone.
+- Import and release runbooks include mapping, duplicate handling, opening balance reconciliation, rollback and backup/restore results. Live data migration and production use still require explicit approval.
+
+**Principal risks:** hosted Supabase/PostgREST and PostgreSQL concurrency remain unverified; the location/transfer slice is locally implemented but does not yet prove multi-session concurrency. Location-blind stocktake/POS/order paths use the default location or fail closed where distributed stock cannot be interpreted; a future location-aware fulfillment/stocktake stage is needed. Live source values and POS CSV headers are unavailable as sanitized fixtures; D-05/D-06/D-07 accountant and payment policies gate financial/tax postings; D-18 variance/stocktake approval remains unimplemented; approved D-09 privacy controls need acceptance before Social import; D-12 blocks production recovery claims until restore capability/hosting are approved; feature gates remain off until end-to-end acceptance.
+
+
+
+
+
+## MarketNexa Phase 0 update — 9 November 2026
+
+Historical Phase 0 note: before Owner approval, feature implementation was paused. The Owner approved Phase 0 and authorized Milestone 1 on 9 November 2026; the shared physical inventory milestone is now implemented locally. No later feature milestone is authorized by that approval.
+
+The older note naming P0e-3 as the next implementation milestone is superseded. Core/Mod 1 shared physical identity and explicit product linkage are implemented in migration 037 and validated on synthetic data. Production mappings still require reviewed source reconciliation and separate approval. This prerequisite supports multiple commercial SKUs, parent-SKU sales, VAR mix, GBM shared stock, reservations and manufacturing without duplicate balances. TPL promotion and the non-posting VAR catalog remain preserved. Do not enable live stock paths until hosted authorization, concurrency and source reconciliation are accepted.
+
+Dependency order: Core tenant/configuration/audit → shared inventory identity → product/variant tracking mode and units/cost/pricing → location-aware stocktake and corrections → Mod 2 POS/reconciliation → versioned variant recipes and Mod 3 equipment/production → Mod 5 replenishment → Mod 4 Social/trends → customer/online expansion → Mod 6/7 accounting/tax → commercial licensing/recovery. Mod 2 market opportunity/application/booking can proceed independently of stock, but remains separately authorized. This is a dependency map only; it does not reorder or authorize the approved Stage 1–6 delivery sequence.
+
+**Commercialisation milestone (future; architecture approved, implementation not started):** implement one per-business subscription, three included enabled users, billable additional enabled users, selectable modules/bundles and tenant-configurable price versions. Core includes administration/permissions, basic catalogue/costing, customer directory, basic reports and CSV import/export; shared dependencies are included. Deliver monthly/annual auto-renewal, customer-controlled cancellation, annual notices, prorated immediate upgrades, paid-period-end downgrades, noticed renewal-only price increases, historical pricing and idempotent charges. Implement a 14-day trial, seven-day failed-payment recovery, 30-day read-only grace and 90-day inactive retention, plus audited legal-retention-aware deletion; preserve paid access through the paid-through date. AAMAZ uses Internal. Founding Partner is invitation-only and agreement-bound; lifetime scope covers MarketNexa-provided modules/features/users/managed hosting/services, but not third-party fees. Bespoke work, participation, transfer, no-equity/no-automatic-access and non-participation remedies must be written into the agreement. Core $19 AUD/month, additional active user $5 AUD/month and annual billing at ten monthly payments remain provisional; bundles, discounts and included modules remain configurable. Exact payment provider, trial module set, notice/retry schedules, legal-hold process and partner non-participation remedy remain open. This is future scope, not a Milestone 1 blocker.
+
+**Hosting and integration strategy (future planning; not part of Milestone 1):** retain PostgreSQL as transaction authority. Evaluate MarketNexa-managed cloud first as a candidate; design customer-connected Drive/OneDrive/equivalent only for documents, exports and approved backup copies; defer self-hosting until security, recovery, updates, support and licensing are separately approved. Establish the tenant-isolated integration framework before provider adapters. Due-diligence order is: choose operational priorities by module; inspect current API permissions, commercial terms, region, fees, limits and data scopes; test an isolated read-only adapter; then consider write-enabled flows only after source-event, idempotency, reconciliation and reversal acceptance. Candidate providers and framework requirements are in the master requirements and D-20. Basic connector inclusion with modules and premium automation/self-hosted support charges remain provisional commercial policy. Do not register developer applications, connect live services, or incur fees under this planning item.
+
+A 12-week goal is a narrow pilot only, not completion of Modules 1–7. Initial scope excludes external market submission, offline sync, automatic machine start, online-store connectors, unapproved postings, GBM posting, advanced Social forecasting and subscription billing. See the audit for acceptance and limits.
+
+## Owner addendum roadmap integration — 9 November 2026
+
+Phase 0 includes Sections A–I and Parts 1–4 of the complete Owner addendum. Shared physical inventory Milestone 1 is implemented locally. The following are candidate later milestones only; each needs separate Owner authorization:
+
+1. **Recommended next candidate: Mod 2 manual market reconciliation vertical slice**, after approval. Use the existing tenant catalog and shared item balance; enter product name/SKU plus quantity, then event cash and card/EFTPOS totals, with fees/variance visible. Keep sale approval before deduction and keep closeout non-posting to accounting.
+2. **Mod 1 stocktake foundation** adds saved tenant-configurable templates and versioned sessions for full/partial, products/supplies, product/category, location and event-allocation scopes. Keep blank distinct from zero; approval and correction gates are D-18/D-30.
+3. **Mod 1/2 POS-aware usage reconciliation** calculates a draft residual only after direct sales and all known movements; human review resolves evidence. It never fabricates a load or posts inferred usage. D-08 variance review/classification is approved; D-05/D-06B/D-07 accountant decisions still gate financial/tax treatment.
+4. **Mod 2 market opportunity → application → booking** remains separate from POS events and does not depend on stock.
+5. **Mod 3 generalized equipment and production** adds tenant-specific capabilities, product/task eligibility, machine-specific time/material/waste/yield, operator roster, maintenance and Preferred Machine First. The AAMAZ 56-day schedule is tenant configuration. Approvals precede alternatives; no automatic machine start.
+6. **Mod 4 reporting/forecasting** separates direct sales from service consumption and reports actual consumable costs/service profitability. Both channels contribute to total demand; forecasts remain advisory.
+
+Dependencies: Core tenant identity/authorization/audit → shared inventory item → location ledger/transfers → Stock Control templates and Owner/Admin variance posting → Mod 2 service catalogue/POS/fulfilment → actual usage reconciliation → Mod 4 demand read model. Mod 6 full integrated accounting architecture is approved, but D-05/D-06B/D-07 policies and source-event acceptance gate live journals, tax, refunds and settlement. The register-level D-06 defects (duplicate assessment retry response and database-session versus tenant-local effective date) are engineering fixes and tests required before that monitor is accepted; they do not change AAMAZ's not-registered default.
+
+## Founding partner and pilot readiness
+
+The business plan is recorded in [MARKETNEXA_FOUNDING_PARTNER_PLAN.md](requirements/MARKETNEXA_FOUNDING_PARTNER_PLAN.md). AAMAZ Creations is the founding business and original creator; Smiddy's 3d Prints is the planned founding testing/business-development/promotion partner and a potential separate pilot tenant. This is planning only. Before external onboarding, require passing two-business tenant-isolation tests using synthetic partner data, a ready agreed pilot scope and separately agreed access/data-handling terms. Never access/import the partner's spreadsheet without explicit authorization. Complimentary lifetime licence scope, public acknowledgement wording/consent, sales commission and possible ownership remain undecided and are not development commitments.
+
+
+## Owner-approved Milestone 2 architecture alignment — 10 Nov 2026
+
+This is a documentation plan, not implementation authorization. D-08, D-18 and D-30 policies are approved; D-11 requires a complete integrated accounting system. Requirements and architecture take precedence over earlier GBM-only proposals.
+
+### Recommended implementation sequence
+
+1. **Location-aware inventory foundation (Mod 1):** add a forward-only schema for tenant locations and location movement legs while preserving migration 037 and its item UUIDs. Seed one default location per existing tenant; prove total stock unchanged. Implement transfer request → submit → Owner/Admin approve/post with atomic paired effects, idempotency, audit and corrections.
+2. **Reusable stocktake manager (Mod 1):** versioned Full/Partial/Custom templates and sessions; scopes for products, supplies, consumables, categories, groups and locations; service-consumable-list template creation; units; blank versus zero; draft editing; submit preview; Owner/Admin approval and posted correction links.
+3. **Services catalog and POS (Mod 2):** tenant services, effective-dated prices/tax snapshots, zero/multiple consumables and per-consumable capture timing; mixed timing; one service-sale event and tender; no automatic usage assumption. Preserve Products/Services/Bundles & Offers sections.
+4. **Actual consumable reconciliation (Mod 1 + Mod 2):** reconcile counts against all known inventory movements; compare service quantities without treating a match as proof; classify Owner/Admin-approved quantity as service use or inventory adjustment with mandatory comment; enforce one effect, no duplicated usage, no negative stock and linked correction.
+5. **Ordinary Bundles & Offers fulfillment (Mod 2):** fixed/mix-and-match/quantity/time/market offers preserve typed component quantities and snapshots. Product deductions and service usage follow component rules; discounts create no movements. Gift-card and voucher types remain disabled until D-33's separate stored-value, expiry/refund and tax/accounting decisions are approved.
+6. **Integrated accounting (Core/Mod 6/7):** design the chart, event bridge, balanced ledger, subledgers, close, tax snapshots and reports from the start. Implement in staged non-posting and synthetic phases; enable live financial/tax postings only after D-05/D-06/D-07 policies, authorization, valuation and acceptance are approved.
+
+### Acceptance gates
+
+Each stage must pass tenant isolation, unauthorized denial, idempotent replay/content-mismatch, concurrency/atomicity, audit rollback, no duplicate movement/revenue, correction linkage and dependency-disabled tests on synthetic data. Location totals reconcile to movement legs. Stocktake submit is non-posting; only Owner/Admin can post with required comments. Service usage candidates include every verified movement and remain unattributed when evidence is insufficient. No production posting or live migration is authorized by this roadmap entry.
+
+## Owner-approved universal architecture review — planning addendum (10 Nov 2026)
+
+This addendum updates dependencies and acceptance criteria from the MarketNexa Consolidated Architecture & Requirements Review. It does **not** reorder or authorize implementation of the previously approved six-stage sequence: (1) locations/transfers; (2) custom stocktakes; (3) universal products/services/POS; (4) service consumables; (5) bundles/offers; (6) accounting bridge. Stage 1's local implementation remains preserved.
+
+### Cross-module critical path
+
+`Core tenant identity/authorization/configuration/audit → Mod 1 canonical physical UUID + units → explicit aggregate-vs-variant stock model (D-34) → location-aware Full/Quick/Custom stocktakes and correction → Mod 2 variant-aware Products/Services/POS source events → Mod 1 service consumable usage → Mod 1 immutable base/variant recipe snapshots (D-35/D-36) → Mod 3 equipment, safety eligibility and multi-stage actual production (D-37) → Mod 5 advisory purchasing/replenishment + Mod 4 demand evidence → Mod 6 valuation/ledger (D-05) + Mod 7 tax (D-06B) → production acceptance/release. Market opportunity/application/booking remains an independent Mod 2 workstream. Gift cards/vouchers remain disabled pending D-33.`
+
+Variant inventory must be designed before stocktake acceptance; recipe resolution and equipment safety must be settled before production postings; shared-batch cost policy and D-05 must be settled before inventory valuation/COGS. Every dependency remains tenant-configurable where it is business policy. Core invariants (tenant isolation, UUID links, exact quantities, audit, idempotency, safe no-negative effects and no duplicate stock/revenue) cannot be tenant-disabled.
+
+### Recommended next planning step (no implementation authorized here)
+
+Prepare a bounded design/acceptance packet for the already ordered Stage 2 stocktake stage, explicitly covering D-34 variant tracking mode and non-posting conversion/reconciliation. Include synthetic two-tenant examples, schema/API ownership and approval boundaries. In parallel, clarify D-35/D-36 recipe snapshots and D-37 safety model at design level only; do not pull production or scheduler work ahead of the approved stage order. Request separate Owner authorization before any implementation step.
+
+### Definition of done for the architecture review
+
+- A parent commercial identity may group variants, while each separately tracked physical variant maps to one canonical UUID and never duplicates a parent balance.
+- Full/Custom counts use configured physical granularity; Quick count records aggregate evidence only and never invents a VAR movement.
+- Variant price/recipe snapshots, in-progress job pinning, production-stage output, quality/rework and equipment safety are represented in dependencies and remain implementation/test gates.
+- Two isolated synthetic tenants can configure different IDs, units, variants, recipes and equipment with no cross-tenant access.
+- Registers and the one consolidated handover distinguish working evidence, design-only work, open choices and implementation authority.
+
+## Autonomous validation update — 10 November 2026
+
+This update supersedes earlier Stage 1 validation snapshots in this roadmap. Migration 039 is a forward-only correction; migrations 001–038 remain unchanged.
+
+### Stage 1 locations, transfers and stock-writer validation
+
+- **Verified locally with synthetic data:** migrations 001–039 apply to a fresh disposable PostgreSQL 17.11 database; the complete PGlite database suite exits successfully; Python has 336 passing tests; frontend TypeScript/Vite build and barcode tests pass; the demo workflow suite now passes 8/8 after its historical-rate seed was corrected.
+- **Migration 039:** reservations for sales orders and market allocations now validate against the selected default-location on-hand quantity and jointly outstanding order/market commitments. Transfer approval follows the same total-item then location-balance lock order. Stock writer product/unit triggers use compatible shared row locks, preventing the observed concurrent adjustment deadlock. No quantity is moved by this migration.
+- **Independent PostgreSQL evidence:** separate-connection synthetic tests passed for concurrent same-key idempotent adjustment, competing deductions, transfer versus adjustment, order reservation versus transfer, competing market reservations and simultaneous order creation. The observed duplicate stocktake-draft race is not counted as a passing case: the database unique-open-session index rejected one request, but the temporary harness expected two successes; a repeat invocation reused a synthetic primary key before reaching the race.
+- **Status:** the locally testable Stage 1 slice is substantially validated, but it is not production accepted. Hosted Supabase/PostgREST, hosted RLS and actual authenticated browser transport remain unverified. Keep live stock/accounting/tax posting disabled.
+
+### Stage 2 — Stocktake design and dependency sequence (design only)
+
+No Stage 2 schema, API, frontend workflow or production posting is implemented or authorized by this update.
+
+1. **Resolve D-34 before variant stock acceptance.** Recommended tenant-configurable parent mode: aggregate physical count or separately tracked variants. In variant mode every physical variant points to one tenant-owned canonical inventory UUID; parent grouping never owns a duplicate balance. Conversion is preview-only, requires explicit per-location counts that reconcile to the source quantity, and blocks on reservations, open transfers, open counts, missing quantities or mismatches.
+2. **Stocktake profile revisions.** Mod 1 owns tenant-scoped Full, Quick and Custom templates. A revision snapshots selected physical items/variants, categories, locations and count granularity. Support save, version, duplicate, archive and reuse. Copying service consumable identities into a template never copies assumed usage.
+3. **Count sessions and snapshots.** Full counts every in-scope tracked physical identity/location. Quick records parent aggregate evidence; if separately tracked variants disagree, open a non-posting reconciliation case without apportionment. Custom uses one immutable template revision. Blank is distinct from zero. Capture expected quantity, unit, location, scope, template revision and movement/revision watermark.
+4. **Review and posting.** Staff with applicable grants may create, save and submit. Submission is non-posting and freezes review evidence. Owner/Admin may return, reject, approve and post. Approval requires a mandatory comment and exactly one supported classification per quantity. Posting rechecks staleness and available reservations, adjusts one canonical location balance atomically, is idempotent and audited; corrections are linked compensating movements.
+5. **Acceptance before the Stage 2 gate:** synthetic two-tenant isolation; aggregate and VAR modes; exact conversion and mismatch blocks; location-aware Full/Quick/Custom scope; blank versus zero; stale movement detection; no posting on draft/submit/reject; Owner/Admin approval and staff denial; one movement on retry; audit rollback; negative-stock denial; linked correction; concurrent sessions and movement posting on independent PostgreSQL connections.
+
+### Proposed forward-only database/API sequence for Stage 2
+
+- **040, only after authorization:** tenant-configurable tracking mode, variant-to-canonical-item relation with tenant-scoped uniqueness/foreign keys, no duplicate parent/child physical identity constraint, append-only mapping events and conversion preview state. No automatic quantity split.
+- **041:** tenant-owned stocktake profile and immutable profile revision, with explicit selected scopes and granularity.
+- **042:** session headers, immutable session/template snapshots, location/item/variant lines, nullable count state and revision watermark, reconciliation cases and append-only events.
+- **043:** authorized RPCs for submit/review/post/correct, stale checks, reservation-aware availability, idempotency, audit, atomic location movement and linked correction.
+- Application APIs and guided UI follow the same boundaries. These numbers are proposals only; do not create or apply them before separate Stage 2 authorization and D-34 resolution.
+
+## Stage 2 implementation update — 16 November 2026
+
+The former “design only” Stage 2 wording above is historical and is superseded by the Owner authorization dated 10 November 2026. Stage 2 is **partially implemented and locally validated**, not complete or production accepted.
+
+- Migrations 040–043 now provide per-parent aggregate/variant mode, variant physical identities, versioned templates, Full/Quick/Custom sessions, immutable submission revisions, aggregate discrepancy cases and guarded posting. Migration 044 adds stale-reviewed return-to-recount handling. Migrations 001–039 remain unchanged.
+- PGlite covers Full, Quick and Custom paths; template revision reuse; location selection; blank versus zero; immutable submission; Admin approval/post and staff denial; rejection; stale movement conflict; returned recount; idempotent posting; tenant isolation; and legacy stocktake RPC compatibility.
+- Stage 2 remains incomplete because a safe non-posting tracking-mode conversion preview/reconciliation and linked stocktake correction creation/history are missing. Independent PostgreSQL concurrency could not be run in this environment (no disposable database URL, PostgreSQL executables or loopback server were available). No hosted validation was performed.
+
+### Remaining Stage 2 sequence
+
+1. Implement and test per-location tracking-mode conversion preview and explicit reconciliation; fail closed on unresolved reservations, transfers, stocktakes or historical references.
+2. Implement linked correction stocktake creation and UI history/review, retaining the original submission and movements.
+3. Add dedicated browser-level Stocktakes interaction coverage, including reservation-stale feedback and reviewed return flow.
+4. Run independent PostgreSQL concurrent stocktake/transfer/reservation/adjustment posting tests in a disposable local instance.
+5. Re-run the full regression set and present Stage 2 for Owner acceptance only after those gates pass.
+
+## Stage 2 completion continuation — 16 November 2026
+
+This current-status addendum supersedes the preceding “remaining work” list for the implemented local slice. Stage 2 is still **not ready for formal Owner acceptance** because the requested independent PostgreSQL concurrency suite could not be run and hosted Supabase/PostgREST remains outside this authorization.
+
+- **Migration 045 — tracking-mode conversion:** Owner/Admin preview and explicit approval action; exact per-variant/per-location allocations for aggregate-to-variant conversion; exact roll-up for the reverse direction; history-preserving conversion evidence; atomic/idempotent update; preview and mutation block outstanding reservations, pending transfers, active stocktakes, shared identities and mismatched global/location totals. It creates no stock movement and selects no valuation policy.
+- **Migration 046 — posted-stocktake correction:** a closed posted stocktake can produce a linked recount workflow. Original counts/movements remain immutable; correction posting must match the original physical item, variant and location, rechecks current balance/reservations, captures reason/actor/time/before/after and is limited to one posted correction per original movement. Stale attempts and retries are tested. A source stocktake must be closed before correction creation.
+- **Application:** FastAPI conversion preview/execute and correction-create routes; Product Variants conversion controls; Stocktakes correction history/action and aggregate stale feedback. Stocktakes is reachable from the application navigation.
+- **Browser evidence:** seven Playwright cases use synthetic Auth/Supabase/API route mocks. They exercise Full/Quick/Custom, staff submission, Admin approval/post/close, Owner return/recount/reject, stale Quick feedback, staff denial and starting a linked correction. This is UI interaction evidence, not a live API integration test.
+- **Regression:** full Python, PGlite, frontend lint/build, demo, barcode and browser results are recorded in `docs/TEST_AND_ACCEPTANCE_REGISTER.md` and the root handover.
+
+### Remaining Stage 2 acceptance gates
+
+1. Run independent-connection PostgreSQL races for stocktake posting, adjustments, reservations, transfers, recount and correction. No local PostgreSQL executable, container runtime, configured disposable database URL or loopback listener is available in this session. PGlite is not a substitute.
+2. Hosted Supabase/PostgREST RLS, RPC grants and authenticated transport remain unverified. They are a later release gate and were not accessed.
+3. Formal Owner acceptance remains pending. Do not begin Stage 3 Products/Services/POS, commit, push, merge, deploy or activate live posting under this task.
+
+### Correction workflow limitation
+
+Corrections are only created from a **closed** stocktake that has a posted stocktake movement. This prevents overlap with the existing one-open-stocktake constraint. If a later tracking-mode conversion changes the physical identity so the original movement no longer matches the current product mode, correction creation fails closed. No valuation, accounting, GST, GBM or live stock policy was selected or activated.
+
+## Stage 2 PostgreSQL validation — 16 November 2026
+
+This entry supersedes earlier notes that independent PostgreSQL validation was unavailable. The exact local synthetic target now passes the Stage 2 race suite on PostgreSQL 17.12 through migrations 047–048. Same-key legacy/v2 posting, posting versus adjustments/reservations/transfers, conversions, corrections, stale recount and tenant/location isolation are covered. Full evidence and hosted limitations are in the test register and root handover. Stage 2 is ready for local Owner acceptance review; hosted Supabase remains a separate release gate. Stage 3 remains unauthorized.
+
+## Stage 2 Owner acceptance preparation — 16 November 2026
+
+- **Ready for visual Owner review:** the frontend opens directly to a synthetic Stocktakes walkthrough using `/?acceptance=stocktakes`. It includes AAMAZ-style products/variants, Workshop and Market display stock, zero stock, printable components, filament, template revisions, and Owner/Admin/Staff role switching.
+- **Not a connected acceptance deployment:** this workflow is a clearly labeled browser-local simulator. The local PostgreSQL concurrency database remains separate and untouched by the browser. Current API routes depend on Supabase Auth/PostgREST; no local compatible stack is installed. Configure an isolated local Auth/PostgREST service or design an explicitly authorized local API adapter before connected UI acceptance.
+- **Gate status:** Stage 2 remains pending Owner acceptance. This walkthrough is suitable for reviewing workflow wording and navigation only. Hosted service verification and production readiness remain blocked/unverified. No Stage 3 work is included or authorized.
+
+
+## Owner-approved functional development order — 16 November 2026
+
+This order supersedes earlier near-term sequencing for future work; it does not change prior completion evidence or authorize implementation by itself.
+
+1. **Administration & Business Setup** — complete the business profile/settings contract, resolve the Users & Permissions local backend configuration and empty-state defect, and define the shared business-document template foundation.
+2. **Products, Services & Customer Accounts** — complete tenant-configurable commercial catalogue and customer workflows, preserving distinct product/service/consumable behavior.
+3. **Opening Inventory & Stocktakes** — use the existing canonical physical inventory and Stage 2 stocktake foundation after connected acceptance and opening-count controls are ready.
+4. **Market POS** — product, service and offer sales, market reconciliation and their approved stock/revenue effects.
+5. Other modules remain in scope but are deferred.
+
+### Administration foundation plan (design only; no implementation authorized by this review)
+
+| Work package | Concrete scope | Dependencies / gates | Definition of done |
+| --- | --- | --- | --- |
+| A1 Business profile and settings | Expose existing legal/trading names, country, currency and timezone; connect them to contact/address and business defaults; add supported country/region selection including all Australian states and territories; provide explicit, audited updates. | The businesses table currently has profile columns but authenticated users are read-only. Use a tenant-scoped Owner/Admin server or narrow database function; do not broaden client table privileges. | Two synthetic tenants independently read/update their own profiles; unauthorized roles and cross-tenant access are denied; partial updates preserve omitted values; selecting Australia cannot register the business for GST or change tax settings. |
+| A2 Users & Permissions | Supply the local server-side Supabase secret to FastAPI through ignored server configuration, or replace broad privileged reads with a narrowly scoped RPC; correct the UI so a failed membership/profile request is “unavailable,” never a factual zero. | Owner/Admin authorization and business scope must be verified by the API; the secret must never reach Vite/browser, logs or Git. | Local Owner/Admin can list memberships and profiles; Staff cannot enumerate members or change permissions; all requests remain tenant-scoped; unavailable backend produces an error and no zero-count claim. |
+| A3 Business logo | Add tenant-private persistent upload/reference and retrieval; validate type/size, authorize upload/read, preserve safe replacement and keep object keys private. | Requires local Supabase Storage for connected acceptance; Storage API was excluded from the stopped minimal stack. | Two tenants cannot read, replace or enumerate each other’s logo objects; uploads are validated/audited and persist across restart. |
+| A4 Shared document-template foundation | Define tenant-scoped versioned templates and a renderer contract for invoices, quotes, statements, receipts and credit notes, with immutable branding/customer/line/tax snapshots and per-type number allocation. | Transaction sources belong to later Mod 2 workflows; statements depend on customer balances/accounting; requirements are truncated after “tax presentation,”. Numbering and lifecycle/tax details remain open. | Synthetic previews use a pinned template revision; generated records preserve source and tax snapshots; numbering is atomic and non-reused; tax output uses verified effective-dated registration/classification; rendering creates no sale, stock movement, payment or journal. |
+| A5 Acceptance and release gate | Run API/database/browser tests against the preserved local stack only when testing is required; use synthetic data and keep runtime stopped until then. | Connected testing requires local services and adequate RAM; no hosted service or operational data is in scope. | A1–A4 acceptance tests and relevant regressions pass; Owner reviews the working local UI before the next phase. |
+
+The business-documents work package is not evidence that invoice, quote, statement, receipt or credit-note transactions exist. Type-specific generation must follow the authoritative source transaction in its owning module and approved accounting/tax policy.
+
+
+
+## A1 Business Profile & Settings implementation status — 16 November 2026
+
+**A1 code complete; connected acceptance is partial and blocked.** Forward-only migration 049 was applied to the preserved local Supabase volume after exact local-target checks. Connected Owner Auth/FastAPI/PostgREST API checks passed for profile access, partial update, validation, persistence, tenant denials, GST safeguard and redacted audit. Acceptance stopped before browser walkthrough because the local AAMAZ profile contained a non-synthetic contact value and the restore request returned HTTP 422. The current profile contains synthetic test values in trading name, ABN and state/region. The database volume remains preserved; do not guess original values or continue writing before an Owner-approved remediation. No Admin/Staff identities were present, so those connected permissions remain unverified. A1 is not formally accepted.
+
+**Environment after acceptance attempt:** FastAPI, Vite, local Supabase containers and the existing `marketnexa-local` Podman machine are stopped. The local DB volume is present. The ignored `.env.local` password differs from the persisted DB credential and must be reconciled before the next migration operation. No production, hosted Supabase or live Sheets data was accessed.
+
+The next functional sequence remains Administration & Business Setup → Products, Services & Customer Accounts → Opening Inventory & Stocktakes → Market POS. This A1 update does not authorize A2 user management, A3 logo storage, A4 document templates, a welcome screen, registration or onboarding wizard.
+
+## Owner status update — 17 November 2026
+
+This update supersedes the 16 November A1/A2 gate statements above. The Owner formally accepted A1 for local development: **LOCAL ACCEPTANCE PASSED — HOSTED VALIDATION OUTSTANDING**. The original AAMAZ profile recovery and ignored local database-credential mismatch remain separate unresolved issues; the original AAMAZ database was not touched during A2 work.
+
+A2 Users & Permissions is authorized and its connected synthetic acceptance has passed locally. It remains **partially implemented pending Owner review and hosted validation**. The current sequence is A1 accepted locally → A2 implementation/evidence ready for Owner review → A3 logo → A4 shared business documents, subject to future authorization. No A3 work has started.
+
+## Owner status update — 17 November 2026
+
+The Owner approved **A2 LOCAL ACCEPTANCE** based on the previously recorded connected synthetic browser, Python, database and frontend evidence. Status: **LOCAL ACCEPTANCE PASSED — HOSTED VALIDATION OUTSTANDING**. This does not approve hosted validation, production deployment, or changes to the original AAMAZ database. The AAMAZ profile recovery and local credential mismatch remain separate approval-gated issues.
+
+This status supersedes the earlier 17 Nov statement that A2 was awaiting Owner review.
+
+### Approved future foundation: business data portability (not implemented)
+
+Add a Core data-export/restore milestone before any hosted tenant cutover or local-pilot migration. Export/import covers only one tenant's business records, relationships, history and associated business files. It excludes application code/installation files, server configuration, authentication secrets and other tenants. Required gates: encrypted package and key custody; versioned manifest/schema compatibility; checksums/integrity validation; referential and financial consistency checks; destination-tenant mapping; safe staging, backup, rollback and controlled cutover; role/audit coverage; verified restore drill. Do not select providers or claim offline capability without evidence.
+
+### Parallel sequence and readiness
+
+- **Codex 1:** Core Platform, Administration, security, shared contracts and integration. A2 local acceptance is owner-approved; coordinate review rather than duplicating A2 implementation.
+- **Codex 2:** Products, Services, Customers and Suppliers. Independent master-data pagination/email validation is published in draft PR #33; its original dirty worktree is preserved. No stock posting, universal UOM/conversion, service-consumption or accounting interface without a reviewed contract.
+- **Codex 3:** Help & Support, operator console, monitoring and recovery. Its existing dirty support worktree remains isolated; focused support tests pass (11), and no source has been published from that worktree.
+- **Codex 4:** Market POS. Its existing checkout is detached at the older baseline with a local planning document; it may inspect draft PR #32 and continue non-posting source/contract discovery. Do not add tenders or stock posting against unreviewed interfaces.
+- **Codex 5:** Inventory & Stock Control owner (Opening Stock, Stocktakes, Locations, Transfers and Adjustments). Its existing clean checkout is detached at the older baseline; it may inspect draft PR #32 for migration 037 and canonical physical identity. Inventory implementation remains unauthorized pending readiness and separate authorization. Local migrations 038–048 are not in PR #32.
+
+Next safe work is to close the shared-contract issue #34, prepare the reviewed source handover for Stage 2 inventory without mixing A1/A2 changes, and let each stream consume the published draft baselines. No A3 code, POS posting, new Inventory implementation, pilot installation, hosted migration or deployment is authorized by this status entry.
+
+### Weekly milestone order (sequence, not duration commitment)
+
+1. Review draft PR #32 and #33 against their exact base/head SHAs; keep them draft until domain review and required checks complete.
+2. Prepare the distinct migration-038–048 Inventory/Stocktake source package for Codex 5 review, keeping migrations 049 and later Administration work out of it.
+3. Close or explicitly retain issue #34 after contract-owner review of inventory writes, UOM, service consumables, POS/tenders and operational accounting events.
+4. Authorize and implement A3 separately; validate private logo storage, authorization, upload limits, audit and tenant isolation.
+5. After Codex 5 readiness and explicit implementation authorization, continue Inventory; then integrate POS vertical workflows against the stable inventory contract.
+6. Design and implement data portability, local-pilot packaging and hosted cutover only after storage/hosting, key-custody, retention and compatibility decisions are approved.
+
+Definition of done per milestone: reviewed source baseline; acceptance criteria exercised through relevant API/database/UI paths; tenant/permission/negative/retry/correction tests; forward-only migration compatibility if applicable; exact tests and limitations recorded; affected registers updated; no live data; and explicit Owner acceptance for operational/production gates.
+
+## Controlled Git coordination status — 17 November 2026
+
+The private remote `aaronpalmer1978-dev/aamaz-erp` was verified before publication. Draft PR #32 exposes the exact 13-path migration-037 shared-inventory commit `03c4fadd27ad686b7fac9cdb3674d4bb8c5d973e`, based on `codex/market-event-pos` at `19c8c3fa3b7591e613fe9e49e06feb8df8be4a4b`. Draft PR #33 exposes the 12-path C2 CRUD pagination/email validation commit `c4b527814b03fd7333f107df3563ec216a42b470`, also based on that commit. Neither PR is merged. Issue #34 tracks the minimum dependent contracts. Exact test results and file manifests are in `MARKETNEXA_WORKSTREAM_COORDINATION.md` and the consolidated local handover. C1's other uncommitted work, all original worktrees and local database volumes remain preserved.

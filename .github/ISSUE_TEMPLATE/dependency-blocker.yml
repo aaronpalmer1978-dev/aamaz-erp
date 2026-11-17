@@ -1,0 +1,61 @@
+name: Dependency or blocker
+description: Record a cross-workstream dependency, blocker, or integration request.
+title: "[dependency] "
+labels: []
+body:
+  - type: input
+    id: workstream
+    attributes:
+      label: Requesting workstream and owner
+      description: Use Codex 1–5 and a named human owner where known.
+      placeholder: "Codex 4 — POS"
+    validations:
+      required: true
+  - type: input
+    id: baseline
+    attributes:
+      label: Worktree, branch, and full HEAD SHA
+      description: Include the source baseline used for this request.
+    validations:
+      required: true
+  - type: textarea
+    id: affected
+    attributes:
+      label: Affected modules and workstreams
+    validations:
+      required: true
+  - type: textarea
+    id: blocker
+    attributes:
+      label: Dependency or blocker
+      description: State the exact interface, decision, or evidence needed.
+    validations:
+      required: true
+  - type: textarea
+    id: safe_work
+    attributes:
+      label: Safe work that can continue
+      description: Identify independent work and any operation that must remain disabled.
+    validations:
+      required: true
+  - type: input
+    id: decision
+    attributes:
+      label: Existing Owner decision ID
+      description: Link DECISIONS_REQUIRED.md; do not create a parallel decision register.
+      placeholder: "D-xx or None"
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Acceptance evidence required
+      description: Specify API/database/UI/security tests and expected result.
+    validations:
+      required: true
+  - type: textarea
+    id: links
+    attributes:
+      label: Related issues, PRs, and source references
+    validations:
+      required: false
