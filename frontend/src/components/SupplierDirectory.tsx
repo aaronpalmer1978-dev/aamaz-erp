@@ -3,6 +3,7 @@ import { Archive, ClipboardList, Edit3, RotateCcw, Truck, X } from 'lucide-react
 import type { BusinessContext } from './AuthGate'
 import { supabase } from '../lib/supabase'
 import { MASTER_DATA_PAGE_SIZE, buildMasterDataPageParams, nextPageOffset, pageNumber, previousPageOffset } from '../lib/masterDataPaging'
+import { useAccessibleDialog } from '../hooks/useAccessibleDialog'
 import './SupplierDirectory.css'
 
 type Supplier = {
@@ -78,6 +79,10 @@ export default function SupplierDirectory({ business }: { business: BusinessCont
   const [auditSupplier, setAuditSupplier] = useState<Supplier | null>(null)
   const [events, setEvents] = useState<SupplierEvent[]>([])
   const [auditError, setAuditError] = useState('')
+  const { dialogRef: auditDialogRef, initialFocusRef: auditCloseRef } = useAccessibleDialog(
+    auditSupplier !== null,
+    () => setAuditSupplier(null),
+  )
 
   const root = '/api/business/' + business.id
   const canManage = business.role === 'owner'
@@ -292,8 +297,8 @@ export default function SupplierDirectory({ business }: { business: BusinessCont
 
       {auditSupplier && (
         <div className="sd-modal-backdrop" role="presentation" onMouseDown={event => { if (event.target === event.currentTarget) setAuditSupplier(null) }}>
-          <section className="sd-modal" role="dialog" aria-modal="true" aria-labelledby="sd-audit-title">
-            <header><div><p className="sd-eyebrow">SUPPLIER HISTORY</p><h3 id="sd-audit-title">{auditSupplier.supplier_name}</h3></div><button type="button" className="sd-icon-button" onClick={() => setAuditSupplier(null)} aria-label="Close history"><X size={18} /></button></header>
+          <section ref={auditDialogRef} className="sd-modal" role="dialog" aria-modal="true" aria-labelledby="sd-audit-title" tabIndex={-1}>
+            <header><div><p className="sd-eyebrow">SUPPLIER HISTORY</p><h3 id="sd-audit-title">{auditSupplier.supplier_name}</h3></div><button ref={auditCloseRef} type="button" className="sd-icon-button" onClick={() => setAuditSupplier(null)} aria-label="Close history"><X size={18} /></button></header>
             {auditError ? <div className="sd-message sd-error" role="alert">{auditError}</div> : events.length ? <ol className="sd-events">
               {events.map(item => <li key={item.id}><strong>{item.action.replace('supplier_', '')}</strong><time>{new Date(item.created_at).toLocaleString()}</time><small>Changed: {item.details.changed_fields?.join(', ') || '—'}</small><small>Actor: {item.actor_user_id ?? 'Unavailable'}</small></li>)}
             </ol> : <p className="sd-muted">No history events found.</p>}

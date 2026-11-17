@@ -3,6 +3,7 @@ import { Archive, ClipboardList, Edit3, RotateCcw, Users, X } from 'lucide-react
 import type { BusinessContext } from './AuthGate'
 import { supabase } from '../lib/supabase'
 import { MASTER_DATA_PAGE_SIZE, buildMasterDataPageParams, nextPageOffset, pageNumber, previousPageOffset } from '../lib/masterDataPaging'
+import { useAccessibleDialog } from '../hooks/useAccessibleDialog'
 import './CustomerDirectory.css'
 
 const CUSTOMER_TYPES = ['Individual', 'Business', 'Internal', 'Personal'] as const
@@ -91,6 +92,10 @@ export default function CustomerDirectory({ business }: { business: BusinessCont
   const [auditCustomer, setAuditCustomer] = useState<Customer | null>(null)
   const [events, setEvents] = useState<CustomerEvent[]>([])
   const [auditError, setAuditError] = useState('')
+  const { dialogRef: auditDialogRef, initialFocusRef: auditCloseRef } = useAccessibleDialog(
+    auditCustomer !== null,
+    () => setAuditCustomer(null),
+  )
 
   const root = '/api/business/' + business.id
   const canManage = business.role === 'owner'
@@ -320,8 +325,8 @@ export default function CustomerDirectory({ business }: { business: BusinessCont
 
       {auditCustomer && (
         <div className="cd-modal-backdrop" role="presentation" onMouseDown={event => { if (event.target === event.currentTarget) setAuditCustomer(null) }}>
-          <section className="cd-modal" role="dialog" aria-modal="true" aria-labelledby="cd-audit-title">
-            <header><div><p className="cd-eyebrow">CUSTOMER HISTORY</p><h3 id="cd-audit-title">{auditCustomer.customer_name}</h3></div><button type="button" className="cd-icon-button" onClick={() => setAuditCustomer(null)} aria-label="Close history"><X size={18} /></button></header>
+          <section ref={auditDialogRef} className="cd-modal" role="dialog" aria-modal="true" aria-labelledby="cd-audit-title" tabIndex={-1}>
+            <header><div><p className="cd-eyebrow">CUSTOMER HISTORY</p><h3 id="cd-audit-title">{auditCustomer.customer_name}</h3></div><button ref={auditCloseRef} type="button" className="cd-icon-button" onClick={() => setAuditCustomer(null)} aria-label="Close history"><X size={18} /></button></header>
             {auditError ? <div className="cd-message cd-error" role="alert">{auditError}</div> : events.length ? <ol className="cd-events">
               {events.map(item => <li key={item.id}><strong>{item.action.replace('customer_', '')}</strong><time>{new Date(item.created_at).toLocaleString()}</time><small>Changed: {item.details.changed_fields?.join(', ') || '—'}</small><small>Actor: {item.actor_user_id ?? 'Unavailable'}</small></li>)}
             </ol> : <p className="cd-muted">No history events found.</p>}
