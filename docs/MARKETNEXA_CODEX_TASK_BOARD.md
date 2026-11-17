@@ -28,6 +28,20 @@
 
 **Concurrent board edits:** Owners should immediately publish claims/blockers/results on their linked GitHub tasks and PRs. If Codex 7 is actively editing this Task Board branch, owners must not overwrite its work: Codex 7 reconciles linked records and commits the board. An out-of-date board row is not permission to override a current authoritative PR/issue.
 
+## Owner-approved international security and privacy design — Issue #78
+
+**Status: Approved design direction — implementation Proposed / Not authorised.** [Issue #78](https://github.com/aaronpalmer1978-dev/aamaz-erp/issues/78) records the Owner's 18 November 2026 requirements. This is a **cross-cutting security and privacy track across Core and all modules**, not a separate Codex and not evidence of compliance or production readiness.
+
+- **Global baseline for every tenant:** EU GDPR privacy-by-design/default principles; OWASP ASVS Level 2 verification target (stronger controls according to risk); ISO/IEC 27001-aligned security management. Include tenant isolation, strong authentication and server/database access controls, encryption, audit logs, backups/recovery, incident response, privacy rights and vulnerability management. No claim of ISO certification or legal compliance.
+- **Jurisdiction-aware business onboarding:** Use structured/confirmed country from a business address as one input to a jurisdiction applicability assessment; support multiple relevant countries/states/sector obligations. Suggest approved, version-controlled *policy configuration packs* (AU/UK/US/EU), not automatic downloads or execution of security code. Address changes require reassessment; no silent control downgrade, data-residency change, transfer, deletion or compliance assertion.
+- **Ready — SEC-DESIGN-01 (C7):** Maintain the requirements/control matrix, applicable jurisdiction catalog and gap/acceptance plan as documentation, linked to Issue #78 and existing approved requirements. Separate current verified controls, designed controls, and unimplemented controls; draft grouped implementation milestones with genuine Owner approval gates. No implementation.
+- **Ready — SEC-ARCH-01 (C1):** Read-only architecture gap assessment for existing Core/tenant isolation, auth/RLS/API, structured business address/profile and policy pack versioning/trust, storage region and cross-border transfer surfaces. Do not implement new onboarding, shared schema or hosting.
+- **Ready — SEC-OPS-01 (C3):** Read-only operational fit/gap assessment for support access, incidents/breach reporting, privacy/retention requests, backup/restore and cross-border access. Do not connect hosted data, change provider or issue legal commitments.
+- **Ready — SEC-QA-01 (C6):** Independent design/control traceability review of Issue #78 and published SEC assessment artifacts; require exact-head evidence. No self-approval of implementation, certification or legal compliance.
+- **Blocked/Proposed — SEC-IMPLEMENT-01 (C1/C2/C3 owning modules):** Business onboarding runtime policy evaluator, compliance pack release/configuration, enforcement, related schema/API/UI and data residency. Requires bounded Owner implementation authorisation, shared contracts, independent QA and jurisdiction-specific professional legal assessment before any market enablement. C2 must not treat SEC-DESIGN-01 as onboarding-code authorisation.
+
+**Board maintenance:** Codex 7 reconciles this section, task claims and cross-stream blockers against linked GitHub issues/PRs. Security requirements apply to every future module; do not leave this item permanently in an isolated proposal appendix.
+
 ## Forward development task pipeline — 18 November 2026
 
 This pipeline turns the reconciled roadmap into the next reviewable tasks. Exact PR and QA status remains authoritative on GitHub. Pipeline IDs are planning references only; they do not create claims, restart sessions or grant scope.
