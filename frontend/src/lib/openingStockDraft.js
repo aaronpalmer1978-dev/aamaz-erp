@@ -1,0 +1,73 @@
+export const openingStockFixtures = {
+  tenants: [
+    { id: '91000000-0000-0000-0000-000000000001', name: 'Synthetic Clothing Co' },
+    { id: '91000000-0000-0000-0000-000000000002', name: 'Synthetic Hardware Co' },
+  ],
+  items: [
+    { id: '94000000-0000-0000-0000-000000000001', name: 'Synthetic shirt · Blue / M', unit: 'each', tenantId: '91000000-0000-0000-0000-000000000001' },
+    { id: '94000000-0000-0000-0000-000000000002', name: 'Synthetic bolt · 10 mm', unit: 'each', tenantId: '91000000-0000-0000-0000-000000000002' },
+  ],
+  locations: [
+    { id: '93000000-0000-0000-0000-000000000001', name: 'Main store', tenantId: '91000000-0000-0000-0000-000000000001' },
+    { id: '93000000-0000-0000-0000-000000000002', name: 'Main store', tenantId: '91000000-0000-0000-0000-000000000002' },
+    { id: '93000000-0000-0000-0000-000000000003', name: 'Overflow store', tenantId: '91000000-0000-0000-0000-000000000001' },
+  ],
+}
+
+export function createOpeningStockState() { return { drafts: [], selectedDraftId: null, sequence: 0, audit: [] } }
+function audit(state, draftId, action, now) { return { ...state, audit: [...state.audit, { draftId, action, at: now }] } }
+function updateDraft(state, draftId, now, action, mutate) {
+  const draft = state.drafts.find(row => row.id === draftId)
+  if (!draft || draft.status !== 'editing') return state
+  return audit({ ...state, drafts: state.drafts.map(row => row.id === draftId ? { ...mutate(row), updatedAt: now } : row) }, draftId, action, now)
+}
+
+export function createDraft(state, tenantId, actorRole, now) {
+  const tenant = openingStockFixtures.tenants.find(row => row.id === tenantId)
+  if (!tenant) return { state, error: 'Select a valid tenant.' }
+  if (!['owner', 'admin', 'staff'].includes(actorRole)) return { state, error: 'This role cannot prepare an opening stock draft.' }
+  const id = `draft-${state.sequence + 1}`
+  const draft = { id, tenantId, tenantName: tenant.name, status: 'editing', lines: [], updatedAt: now }
+  return { state: audit({ ...state, drafts: [...state.drafts, draft], selectedDraftId: id, sequence: state.sequence + 1 }, id, 'created', now) }
+}
+
+export function saveLine(state, draftId, line, now) {
+  const draft = state.drafts.find(row => row.id === draftId)
+  if (!draft || draft.status !== 'editing') return { state, error: 'This draft is not editable.' }
+  const item = openingStockFixtures.items.find(row => row.id === line.itemId && row.tenantId === draft.tenantId)
+  const location = openingStockFixtures.locations.find(row => row.id === line.locationId && row.tenantId === draft.tenantId)
+  if (!item || !location) return { state, error: 'Choose an item and location belonging to this tenant.' }
+  if (line.unit !== item.unit) return { state, error: 'Choose the item’s supported unit.' }
+  if (!/^(?:0|[1-9]\d*)(?:\.\d{1,3})?$/.test(line.quantity) || Number(line.quantity) <= 0 || !Number.isFinite(Number(line.quantity))) return { state, error: 'Enter a positive quantity with no more than three decimal places.' }
+  if (draft.lines.some(row => row.id !== line.id && row.itemId === line.itemId && row.locationId === line.locationId)) return { state, error: 'This item already has a line for that location. Edit the existing line instead.' }
+  return { state: updateDraft(state, draftId, now, draft.lines.some(row => row.id === line.id) ? 'line-updated' : 'line-added', current => ({ ...current,
+    lines: current.lines.some(row => row.id === line.id) ? current.lines.map(row => row.id === line.id ? { ...line } : row) : [...current.lines, { ...line }],
+  })) }
+}
+
+export function removeLine(state, draftId, lineId, now) { return updateDraft(state, draftId, now, 'line-removed', draft => ({ ...draft, lines: draft.lines.filter(line => line.id !== lineId) })) }
+export function reviewDraft(state, draftId, now) {
+  const draft = state.drafts.find(row => row.id === draftId)
+  if (!draft || draft.status !== 'editing') return { state, error: 'This draft is not editable.' }
+  if (!draft.lines.length) return { state, error: 'Add at least one valid line before review.' }
+  const reviewed = { ...state, drafts: state.drafts.map(row => row.id === draftId ? { ...row, lines: row.lines.map(line => ({ ...line })), status: 'reviewed', updatedAt: now } : row) }
+  return { state: audit(reviewed, draftId, 'reviewed', now) }
+}
+export function returnToEditing(state, draftId, actorRole, now) {
+  const draft = state.drafts.find(row => row.id === draftId)
+  if (!draft || draft.status !== 'reviewed') return { state, error: 'Only a reviewed draft can be returned to editing.' }
+  if (!['owner', 'admin'].includes(actorRole)) return { state, error: 'Only an Owner or Admin can return a reviewed draft to editing.' }
+  return { state: audit({ ...state, drafts: state.drafts.map(row => row.id === draftId ? { ...row, status: 'editing', updatedAt: now } : row) }, draftId, 'returned-to-editing', now) }
+}
+export function cancelDraft(state, draftId, actorRole, now) {
+  const draft = state.drafts.find(row => row.id === draftId)
+  if (!draft || draft.status === 'cancelled') return { state, error: 'This draft cannot be cancelled.' }
+  if (!['owner', 'admin'].includes(actorRole)) return { state, error: 'Only an Owner or Admin can cancel a draft.' }
+  return { state: audit({ ...state, drafts: state.drafts.map(row => row.id === draftId ? { ...row, status: 'cancelled', updatedAt: now } : row), selectedDraftId: null }, draftId, 'cancelled', now) }
+}
+
+export function switchTenant(state, tenantId) {
+  if (!openingStockFixtures.tenants.some(tenant => tenant.id === tenantId)) return { ...state, selectedDraftId: null }
+  const drafts = state.drafts.filter(draft => draft.tenantId === tenantId)
+  return { ...state, drafts, selectedDraftId: drafts.some(draft => draft.id === state.selectedDraftId) ? state.selectedDraftId : null }
+}
