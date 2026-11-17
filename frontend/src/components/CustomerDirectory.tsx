@@ -5,6 +5,7 @@ import { supabase } from '../lib/supabase'
 import { MASTER_DATA_PAGE_SIZE, buildMasterDataPageParams, nextPageOffset, pageNumber, previousPageOffset } from '../lib/masterDataPaging'
 import { scheduleDebouncedValue } from '../lib/debounce'
 import { useAccessibleDialog } from '../hooks/useAccessibleDialog'
+import { requiredTextError } from '../lib/masterDataValidation'
 import './CustomerDirectory.css'
 
 const CUSTOMER_TYPES = ['Individual', 'Business', 'Internal', 'Personal'] as const
@@ -94,6 +95,8 @@ export default function CustomerDirectory({ business }: { business: BusinessCont
   const [notice, setNotice] = useState('')
   const [editingId, setEditingId] = useState('')
   const [form, setForm] = useState<FormValues>(emptyForm)
+  const [customerNameError, setCustomerNameError] = useState('')
+  const customerNameInputRef = useRef<HTMLInputElement>(null)
   const [auditCustomer, setAuditCustomer] = useState<Customer | null>(null)
   const [events, setEvents] = useState<CustomerEvent[]>([])
   const [auditError, setAuditError] = useState('')
@@ -192,16 +195,25 @@ export default function CustomerDirectory({ business }: { business: BusinessCont
     })
     setNotice('')
     setError('')
+    setCustomerNameError('')
   }
 
   function cancelEdit() {
     setEditingId('')
     setForm(emptyForm())
+    setCustomerNameError('')
   }
 
   async function saveCustomer(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (!canManage || busy) return
+    const nameError = requiredTextError(form.customer_name, 'Customer name')
+    if (nameError) {
+      setCustomerNameError(nameError)
+      customerNameInputRef.current?.focus()
+      return
+    }
+    setCustomerNameError('')
     setBusy(true)
     setError('')
     setNotice('')
@@ -292,7 +304,7 @@ export default function CustomerDirectory({ business }: { business: BusinessCont
         <form className="cd-form" onSubmit={saveCustomer}>
           <div className="cd-fields">
             <label>Customer type<select required value={form.customer_type} onChange={event => setForm({ ...form, customer_type: event.target.value as FormValues['customer_type'] })}><option value="">Select type</option>{CUSTOMER_TYPES.map(type => <option key={type} value={type}>{type}</option>)}</select></label>
-            <label>Customer name<input required maxLength={160} value={form.customer_name} onChange={event => setForm({ ...form, customer_name: event.target.value })} /></label>
+            <label>Customer name<input ref={customerNameInputRef} required maxLength={160} aria-invalid={Boolean(customerNameError)} aria-describedby={customerNameError ? 'cd-customer-name-error' : undefined} value={form.customer_name} onChange={event => { const value = event.target.value; setForm({ ...form, customer_name: value }); if (value.trim()) setCustomerNameError('') }} />{customerNameError && <span id="cd-customer-name-error" className="cd-field-error">{customerNameError}</span>}</label>
             <label>Business name<input maxLength={160} value={form.business_name} onChange={event => setForm({ ...form, business_name: event.target.value })} /></label>
             <label>Source customer ID<input maxLength={64} value={form.source_customer_id} onChange={event => setForm({ ...form, source_customer_id: event.target.value })} /></label>
             <label>Legacy customer ID<input maxLength={64} value={form.legacy_customer_id} onChange={event => setForm({ ...form, legacy_customer_id: event.target.value })} /></label>

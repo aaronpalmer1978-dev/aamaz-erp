@@ -10,6 +10,7 @@
 .cd-form { display: grid; gap: 14px; }
 .cd-fields { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
 .cd-fields label, .cd-search { display: grid; gap: 6px; color: #334155; font-size: 12px; font-weight: 700; }
+.cd-field-error { color: #9f2525; font-size: 11px; font-weight: 500; }
 .cd-fields input, .cd-fields select, .cd-search input { width: 100%; min-height: 38px; box-sizing: border-box; padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 7px; background: #fff; color: #0f172a; font: inherit; font-weight: 400; }
 .cd-fields input:focus, .cd-fields select:focus, .cd-search input:focus { border-color: #3980a8; outline: 3px solid #dceef8; }
 .cd-actions { display: flex; gap: 8px; }

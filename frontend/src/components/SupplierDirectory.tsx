@@ -5,6 +5,7 @@ import { supabase } from '../lib/supabase'
 import { MASTER_DATA_PAGE_SIZE, buildMasterDataPageParams, nextPageOffset, pageNumber, previousPageOffset } from '../lib/masterDataPaging'
 import { scheduleDebouncedValue } from '../lib/debounce'
 import { useAccessibleDialog } from '../hooks/useAccessibleDialog'
+import { requiredTextError } from '../lib/masterDataValidation'
 import './SupplierDirectory.css'
 
 type Supplier = {
@@ -81,6 +82,8 @@ export default function SupplierDirectory({ business }: { business: BusinessCont
   const [notice, setNotice] = useState('')
   const [editingId, setEditingId] = useState('')
   const [form, setForm] = useState<FormValues>(emptyForm)
+  const [supplierNameError, setSupplierNameError] = useState('')
+  const supplierNameInputRef = useRef<HTMLInputElement>(null)
   const [auditSupplier, setAuditSupplier] = useState<Supplier | null>(null)
   const [events, setEvents] = useState<SupplierEvent[]>([])
   const [auditError, setAuditError] = useState('')
@@ -175,16 +178,25 @@ export default function SupplierDirectory({ business }: { business: BusinessCont
     })
     setNotice('')
     setError('')
+    setSupplierNameError('')
   }
 
   function cancelEdit() {
     setEditingId('')
     setForm(emptyForm())
+    setSupplierNameError('')
   }
 
   async function saveSupplier(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (!canManage || busy) return
+    const nameError = requiredTextError(form.supplier_name, 'Supplier name')
+    if (nameError) {
+      setSupplierNameError(nameError)
+      supplierNameInputRef.current?.focus()
+      return
+    }
+    setSupplierNameError('')
     setBusy(true)
     setError('')
     setNotice('')
@@ -268,7 +280,7 @@ export default function SupplierDirectory({ business }: { business: BusinessCont
         <h3 id="sd-form-title">{editingId ? 'Edit supplier' : 'Add a supplier'}</h3>
         <form className="sd-form" onSubmit={saveSupplier}>
           <div className="sd-fields">
-            <label>Supplier name<input required maxLength={160} value={form.supplier_name} onChange={event => setForm({ ...form, supplier_name: event.target.value })} /></label>
+            <label>Supplier name<input ref={supplierNameInputRef} required maxLength={160} aria-invalid={Boolean(supplierNameError)} aria-describedby={supplierNameError ? 'sd-supplier-name-error' : undefined} value={form.supplier_name} onChange={event => { const value = event.target.value; setForm({ ...form, supplier_name: value }); if (value.trim()) setSupplierNameError('') }} />{supplierNameError && <span id="sd-supplier-name-error" className="sd-field-error">{supplierNameError}</span>}</label>
             <label>Source supplier ID<input maxLength={64} value={form.source_supplier_id} onChange={event => setForm({ ...form, source_supplier_id: event.target.value })} /></label>
             <label>Legacy supplier ID<input maxLength={64} value={form.legacy_supplier_id} onChange={event => setForm({ ...form, legacy_supplier_id: event.target.value })} /></label>
             <label>Website<input maxLength={500} value={form.website} onChange={event => setForm({ ...form, website: event.target.value })} /></label>
