@@ -66,15 +66,18 @@ describe('MarketCheckoutPreview', () => {
     apiMock()
     render(<MarketCheckoutPreview business={tenantA} />)
     await user.selectOptions(await screen.findByRole('combobox', { name: 'Product' }), 'product-a')
+    await screen.findByText('Current price: 12.50')
     await user.click(screen.getByRole('button', { name: 'Add product' }))
     await user.click(screen.getByRole('button', { name: 'Remove Synthetic dragon' }))
     expect(screen.getByText('Your preview basket is empty.')).toBeTruthy()
     await user.selectOptions(screen.getByRole('combobox', { name: 'Product' }), 'product-a')
+    await screen.findByText('Current price: 12.50')
     await user.click(screen.getByRole('button', { name: 'Add product' }))
     await user.click(screen.getByRole('button', { name: 'Review preview' }))
     await user.click(screen.getByRole('button', { name: 'Cancel preview' }))
     expect(screen.getByText('Your preview basket is empty.')).toBeTruthy()
     expect(screen.queryByRole('heading', { name: 'Review preview' })).toBeNull()
+    expect(screen.getByText('Preview cancelled. The basket has been cleared.')).toBeTruthy()
   })
 
   it('clears tenant A basket and product selection when context switches to tenant B', async () => {
@@ -91,12 +94,32 @@ describe('MarketCheckoutPreview', () => {
     vi.mocked(supabase.auth.getSession).mockResolvedValue({ data: { session: { access_token: 'synthetic-token' } }, error: null } as never)
     const view = render(<MarketCheckoutPreview business={tenantA} />)
     await user.selectOptions(await screen.findByRole('combobox', { name: 'Product' }), 'product-a')
+    await screen.findByText('Current price: 12.50')
     await user.click(screen.getByRole('button', { name: 'Add product' }))
+    expect(screen.getByRole('spinbutton', { name: 'Quantity' })).toBeTruthy()
     view.rerender(<MarketCheckoutPreview business={tenantB} />)
     expect(await screen.findByRole('option', { name: 'B-1 · Synthetic stand' })).toBeTruthy()
     expect(screen.queryByText('A-1 · Synthetic dragon')).toBeNull()
     expect(screen.getByText('Your preview basket is empty.')).toBeTruthy()
     expect(fetchMock.mock.calls.every(([url]) => String(url).includes('tenant-a') || String(url).includes('tenant-b'))).toBe(true)
+  })
+
+  it('ignores an older tenant product response after switching context', async () => {
+    let resolveTenantA!: (response: Response) => void
+    vi.mocked(supabase.auth.getSession).mockResolvedValue({ data: { session: { access_token: 'synthetic-token' } }, error: null } as never)
+    vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL) => {
+      const url = String(input)
+      if (url.includes('/business/tenant-a/products?')) return new Promise<Response>(resolve => { resolveTenantA = resolve })
+      if (url.includes('/business/tenant-b/products?')) return Promise.resolve(json({ products: [productB] }))
+      return Promise.resolve(json({ price: { price_inclusive: '8.00' }, as_of: '2026-11-17' }))
+    }))
+    const view = render(<MarketCheckoutPreview business={tenantA} />)
+    await waitFor(() => expect(resolveTenantA).toBeTypeOf('function'))
+    view.rerender(<MarketCheckoutPreview business={tenantB} />)
+    expect(await screen.findByRole('option', { name: 'B-1 · Synthetic stand' })).toBeTruthy()
+    resolveTenantA(json({ products: [productA] }))
+    await waitFor(() => expect(screen.queryByRole('option', { name: 'A-1 · Synthetic dragon' })).toBeNull())
+    expect(screen.getByRole('option', { name: 'B-1 · Synthetic stand' })).toBeTruthy()
   })
 
   it('shows product-list and current-price read failures', async () => {
@@ -127,8 +150,103 @@ describe('MarketCheckoutPreview', () => {
     await userEvent.setup().keyboard('{Enter}')
     expect(await screen.findByRole('spinbutton', { name: 'Quantity' })).toBeTruthy()
     expect(storageWrite).not.toHaveBeenCalled()
+    expect(localStorage.length).toBe(0)
+    expect(sessionStorage.length).toBe(0)
     expect(calls.every(call => call.method === undefined || call.method === 'GET')).toBe(true)
     expect(calls.some(call => /sales|stock|movement|payment|accounting|receipt/i.test(call.url))).toBe(false)
+  })
+
+  it('rejects empty, zero, negative and non-finite quantities before review', async () => {
+    const user = userEvent.setup()
+    apiMock()
+    render(<MarketCheckoutPreview business={tenantA} />)
+    await user.selectOptions(await screen.findByRole('combobox', { name: 'Product' }), 'product-a')
+    await user.click(await screen.findByRole('button', { name: 'Add product' }))
+    const quantity = screen.getByRole('spinbutton', { name: 'Quantity' })
+    const review = screen.getByRole('button', { name: 'Review preview' })
+
+    for (const value of ['', '0', '-2', 'Infinity']) {
+      await user.clear(quantity)
+      if (value) await user.type(quantity, value)
+      expect(quantity.getAttribute('aria-invalid')).toBe('true')
+      expect(screen.getByText('Enter a quantity greater than zero.')).toBeTruthy()
+      expect(review.hasAttribute('disabled')).toBe(true)
+    }
+
+    await user.clear(quantity)
+    await user.type(quantity, '0.25')
+    expect(quantity.getAttribute('aria-invalid')).toBe('false')
+    expect(review.hasAttribute('disabled')).toBe(false)
+    await user.click(review)
+    expect(screen.getByText('Quantity: 0.25')).toBeTruthy()
+  })
+
+  it('allows retrying failed product and current-price reads without writes', async () => {
+    const user = userEvent.setup()
+    vi.mocked(supabase.auth.getSession).mockResolvedValue({ data: { session: { access_token: 'synthetic-token' } }, error: null } as never)
+    let productAttempts = 0
+    let priceAttempts = 0
+    const calls: Array<{ url: string; method?: string }> = []
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input)
+      calls.push({ url, method: init?.method })
+      if (url.includes('/products?')) return ++productAttempts === 1
+        ? json({ detail: 'Product read unavailable' }, 503) : json({ products: [productA] })
+      if (url.includes('/pricing/current')) return ++priceAttempts === 1
+        ? json({ detail: 'Price read unavailable' }, 503) : json({ price: { price_inclusive: '12.50' } })
+      return json({ detail: 'Unexpected request' }, 404)
+    }))
+
+    render(<MarketCheckoutPreview business={tenantA} />)
+    expect(await screen.findByText('Product read unavailable')).toBeTruthy()
+    await user.click(screen.getByRole('button', { name: 'Retry product loading' }))
+    await user.selectOptions(await screen.findByRole('combobox', { name: 'Product' }), 'product-a')
+    expect(await screen.findByText('Price read unavailable')).toBeTruthy()
+    await user.click(screen.getByRole('button', { name: 'Retry current price' }))
+    expect(await screen.findByText('Current price: 12.50')).toBeTruthy()
+    expect(calls.every(call => call.method === undefined || call.method === 'GET')).toBe(true)
+    expect(calls.some(call => /sales|stock|movement|payment|accounting|receipt/i.test(call.url))).toBe(false)
+  })
+
+  it('invalidates cached price on reselect and cancellation until a fresh read succeeds', async () => {
+    const user = userEvent.setup()
+    vi.mocked(supabase.auth.getSession).mockResolvedValue({ data: { session: { access_token: 'synthetic-token' } }, error: null } as never)
+    let priceAttempts = 0
+    let resolveSecondPrice!: (response: Response) => void
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input)
+      if (url.includes('/products?')) return json({ products: [productA] })
+      if (url.includes('/pricing/current')) {
+        priceAttempts += 1
+        if (priceAttempts === 1) return json({ price: { price_inclusive: '12.50' } })
+        if (priceAttempts === 2) return new Promise<Response>(resolve => { resolveSecondPrice = resolve })
+        return json({ detail: 'Fresh price unavailable' }, 503)
+      }
+      return json({ detail: 'Unexpected request' }, 404)
+    }))
+
+    render(<MarketCheckoutPreview business={tenantA} />)
+    const picker = await screen.findByRole('combobox', { name: 'Product' })
+    const addButton = screen.getByRole('button', { name: 'Add product' })
+
+    await user.selectOptions(picker, 'product-a')
+    expect(await screen.findByText('Current price: 12.50')).toBeTruthy()
+
+    await user.selectOptions(picker, '')
+    await user.selectOptions(picker, 'product-a')
+    expect(await screen.findByText('Loading current price…')).toBeTruthy()
+    expect(addButton.hasAttribute('disabled')).toBe(true)
+    await waitFor(() => expect(resolveSecondPrice).toBeTypeOf('function'))
+    resolveSecondPrice(json({ price: { price_inclusive: '14.00' } }))
+    expect(await screen.findByText('Current price: 14.00')).toBeTruthy()
+    await user.click(addButton)
+    await user.click(screen.getByRole('button', { name: 'Cancel preview' }))
+
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Product' }), 'product-a')
+    expect(await screen.findByText('Fresh price unavailable')).toBeTruthy()
+    expect(screen.queryByText('Current price: 14.00')).toBeNull()
+    expect(addButton.hasAttribute('disabled')).toBe(true)
+    expect(priceAttempts).toBe(3)
   })
 
   it('renders loading and empty states accessibly', async () => {
