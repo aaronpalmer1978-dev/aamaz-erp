@@ -183,3 +183,26 @@ Owner update incorporated without altering prior QA history:
 - **C3-SUPPORT-02 / PR #44:** scoped PASS at `026256d56c2853140839eac7cbe5353376b8ec68` included one Low for article/announcement empty messages during loading/failure. Codex 3 published the correction at `0c2974867b63f3a25cbf520744e4632213e94d87`, with a synthetic regression and passing local checks; Codex 6 exact-head retest is pending.
 
 These are scoped dispositions only. They do not establish full integration, hosted acceptance or production readiness. QA-06 remains blocked pending compatible combined source and real PostgreSQL concurrency evidence. Codex 6 retains independent QA ownership.
+
+
+## Development Planner handoff — 18 November 2026
+
+This update refreshes the forward pipeline in draft PR #67. The task board separates Ready, Blocked and Proposed work, carries two or three candidates per applicable workstream, groups new scope into four Owner-review packets, and names the technical gates that must clear first. Codex 1 remains responsible for integration and shared contracts; Codex 6 remains the sole independent QA owner. No feature scope or business policy was approved by this planning update.
+
+### Exact-head QA refresh
+
+- **PR #55:** Codex 6 scoped PASS at `13b3b4a87bbca3a53bebe4bedb0dea01a6143700` for Customer/Supplier trimmed nonblank validation and accessibility only. This does not pass parent #51 or hosted authorization/isolation.
+- **PR #49:** Corrections Required — Low at `fc1466ec26fa64c1b1f0e5472d2351780081aa0f`; correct proposal framing and permission/effective-date direction; policy details stay unresolved.
+- **PR #57:** Corrections Required — Low at `e7c59711103c6dc5b394e98d31cd216f92b4ff91`; stale current price must be invalidated before C4-POS-03 can proceed.
+- **PR #48:** Corrections Required — Medium plus Low findings at `0e6ec6f35f13baa6d00c08cc398bb0beb8b7b0a5`.
+- **PR #59:** Corrections Required — Medium plus a Low responsive-layout finding at `51afacb3e7108064157976c544064235165b33b9`. Its nested tenant/item/location validation depends on fixing #48 first. C5 work must not build on these unresolved tenant-isolation defects.
+- **PR #66:** Codex 6 scoped PASS at `3a0da9a76ce009f6e70329636943766db81f0f22` for a synthetic UI tenant-switch regression only; not server-side or hosted isolation.
+- **PR #51, #64 and #65:** independent exact-head QA remains pending; #65 follows #64.
+
+### Pipeline and owner review
+
+Ready work is limited to authorized corrections, exact-head QA, and contract/source review already within the roadmap. Blocked tasks name the specific PR or dependency; Proposed items are held for grouped Owner decisions. The Task Board records the candidate sequence for Codex 1–6 and the grouped OA-01 through OA-04 packets covering export/restore and data portability, commerce/tender/refund scope, stock/production effects, and Founding Partner/hosted Support authorization. These are requests for future Owner decisions, not grants of scope.
+
+The current shared decision request remains CDR-20261117-001, Awaiting Owner, for emergency offline extension caps. Existing approved policies are not reopened, and implementation gaps are not recast as Owner questions. The documented emergency-extension policy is distinct from implementation blockers. The Phase 0 audit path named in AGENTS.md was absent from both this checkout and the PR #39 library source branch; available Phase 0 final approval/Milestone 1 handover and approved Master Requirements/Milestone 2 amendment were used. No visual specification was invented.
+
+This is a documentation-only update. No application code, migrations, tests, CI, other worktrees, business data or production systems were changed. No test suite was run. Git whitespace validation and exact publication evidence are reported with the PR #67 update. PR #67 remains a draft; no merge or deployment is requested.

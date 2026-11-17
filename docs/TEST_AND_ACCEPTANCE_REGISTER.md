@@ -620,3 +620,23 @@ Owner-provided subsequent activity is recorded here as the newest snapshot. Earl
 **C5-INV-02:** Owner-authorised only for synthetic local Opening Stock draft/validation/review UI and automated tests. PR #48 exact head `548fe8a1677c5e5ef4f36f638c9baa2295f06327`; independent Codex 6 QA is pending. Developer-reported results are recorded in the Task Board; this register does not treat them as independent QA. Posting, valuation, accounting and integration remain out of scope.
 
 **QA-07:** The prior scoped PASS is at PR #35 `a86542d0adf1cb24d8dc07eff66af7f73c3fc236` only. The pre-refresh published head was `9e4d674b2a77c3a54f3acd75924b4a3a6cc02e94`; exact-head applicability review is requested for this publication, with its resulting SHA recorded on Issue #34. No full integration, hosted acceptance or production readiness is claimed.
+
+
+## Forward pipeline QA refresh — 18 November 2026
+
+The following status refresh is based on the exact GitHub PR heads and Codex 6 findings reviewed for the Development Planner update. A scoped PASS applies only to the named commit and test scope. Corrections Required findings remain open until Codex 6 independently reviews a corrected exact head.
+
+| PR / work item | Exact reviewed head | QA disposition | Scope, required correction, or next dependency |
+|---|---|---|---|
+| PR #55 — C2 customer/supplier validation | `13b3b4a87bbca3a53bebe4bedb0dea01a6143700` | **Scoped PASS** | Trimmed/nonblank Customer and Supplier validation plus accessibility only. Developer evidence: frontend 17/17, backend 26/26, lint exit 0 with 9 unrelated warnings, build passed, CI 6/6. Does not pass parent PR #51 or prove hosted auth/RLS. |
+| PR #49 — C2 Services proposal | `fc1466ec26fa64c1b1f0e5472d2351780081aa0f` | **Corrections Required — Low** | Proposal must label positive amount as a candidate subject to Owner policy, not settled zero-price eligibility. C1 review asks for registered generic module/action permissions, deterministic effective-date conflict handling, and unresolved zero/quote/missing price/currency/UOM/tax details to remain explicit. Correct Mod7 wording; C5 inventory-boundary review remains. No runtime/schema/permission/tax/posting approval. |
+| PR #57 — C4 product preview | `e7c59711103c6dc5b394e98d31cd216f92b4ff91` | **Corrections Required — Low** | Reset cached current-price state when product selection changes or the preview is cancelled while a fresh GET is pending/fails; add regression coverage proving stale price cannot be added. C4-POS-03 remains blocked behind this correction and retest. No sale, stock, payment or accounting effect was observed. |
+| PR #48 — C5 Opening Stock draft | `0e6ec6f35f13baa6d00c08cc398bb0beb8b7b0a5` | **Corrections Required — Medium, with Low findings** | Draft sidebar must follow selected tenant. Also remove unauthorized Staff Cancel/Return controls, reject malformed/incomplete persisted JSON, reconcile stated 11 tests vs 13 present, and fix whitespace. No stock posting observed. |
+| PR #59 — C5 stocktake draft | `51afacb3e7108064157976c544064235165b33b9` | **Corrections Required — Medium, with Low finding** | After PR #48 is corrected, validate nested persisted lines and each item/location against the active tenant; reject malformed shapes including `lines: null`; address horizontal overflow at 923px. PR #59 is stacked on #48 and cannot be treated as tenant-safe until both corrections are independently rechecked. |
+| PR #66 — C3 Support tenant-switch regression | `3a0da9a76ce009f6e70329636943766db81f0f22` | **Scoped PASS** | Test-only synthetic UI regression; no application/API/auth/schema changes. Evidence: backend/security 53, Support npm 9, browser 15, CI 6/6. Does not prove server-side or hosted tenant isolation. |
+| PR #51 — C2 parent validation | `e28dd626aaf4e7581d8242998d68a90f95c48ecf` | **Independent QA pending** | PR #55's scoped PASS does not extend to the parent PR. |
+| PR #64 / #65 — C3 Support refresh recovery | `014cc937ec2052e9528586ce19b1cfd4f273ac88` / `75285a4cd527efdb559cb45c5edb4db38ad70284` | **Independent QA pending** | Review #64 first, then stacked #65 at its exact head. Preserve the chain when routing any finding. |
+
+### Tenant-isolation dependency gate
+
+No new work may assume the unresolved tenant-isolation findings in PRs #48 and #59 are fixed. C5 repair order is #48, independent exact-head retest, then #59 correction/retest. Only after those checks may C5-INV-04 proceed, and then only within its existing authorization. The PR #66 synthetic test PASS is a separate, limited UI finding and does not clear server/API/database isolation prerequisites for any workstream. Codex 1 coordinates shared integration contracts; Codex 6 alone records independent QA dispositions and closure.
