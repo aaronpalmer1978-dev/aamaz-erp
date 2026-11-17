@@ -14,6 +14,7 @@ import BusinessAuditLog from './components/BusinessAuditLog'
 import UsersPermissions from './components/UsersPermissions'
 import StockControl from './components/StockControl'
 import OpeningStockDrafts from './components/OpeningStockDrafts'
+import SyntheticStocktakes from './components/SyntheticStocktakes'
 import SalesOrders from './components/SalesOrders'
 import ProductRecipes from './components/ProductRecipes'
 import AccountingDrafts from './components/AccountingDrafts'
@@ -33,7 +34,7 @@ const sections = [
   { name: 'Dashboard', icon: LayoutDashboard, items: ['Business Overview', 'Operations Overview'] },
   { name: 'Sales & Markets', icon: ShoppingCart, items: ['Customers', 'Customer Orders', 'Market POS', 'Invoices & Payments', 'Market Reconciliation'] },
   { name: 'Production', icon: Factory, items: ['Production Schedule', 'Print Queue', 'Printer Management', 'Maintenance'] },
-  { name: 'Inventory & Products', icon: Package, items: ['Products & SKUs', 'Print Stock Barcodes', 'Components & BOMs', 'Stock Control', ...(demoMode ? ['Opening Stock Drafts'] : []), 'Procurement Planning', 'Product Costing'] },
+  { name: 'Inventory & Products', icon: Package, items: ['Products & SKUs', 'Print Stock Barcodes', 'Components & BOMs', 'Stock Control', ...(demoMode ? ['Opening Stock Drafts', 'Stocktake Templates & Drafts'] : []), 'Procurement Planning', 'Product Costing'] },
   { name: 'Finance & Accounting', icon: CircleDollarSign, items: ['Suppliers', 'Supplier Product Catalog', 'Expenses & Purchases', 'Bank Reconciliation', 'General Ledger', 'GST & BAS', 'Financial Reports'] },
   { name: 'Business Intelligence', icon: BarChart3, items: ['Sales Trending', 'Demand Forecasting', 'Social Intelligence'] },
   { name: 'Administration', icon: Settings, items: ['Users & Permissions', 'Business Settings', 'Rates & Assumptions', 'Audit Logs', 'Data Import & Export'] },
@@ -43,7 +44,7 @@ type Health = { status: string; application: string; version: string }
 type DashboardProps = { business: BusinessContext; logout: () => Promise<void> }
 function Dashboard({ business, logout }: DashboardProps) {
   const [expanded, setExpanded] = useState(demoMode ? 'Inventory & Products' : 'Dashboard')
-  const [page, setPage] = useState(demoMode ? 'Opening Stock Drafts' : 'Business Overview')
+  const [page, setPage] = useState(demoMode ? 'Stocktake Templates & Drafts' : 'Business Overview')
   const [mobileOpen, setMobileOpen] = useState(false)
   const [health, setHealth] = useState<Health | null>(demoMode
     ? { status: 'demo', application: 'AAMAZ ERP', version: 'demo' }
@@ -155,6 +156,8 @@ function Dashboard({ business, logout }: DashboardProps) {
             <StockControl key={business.id} business={business} />
           ) : page === 'Opening Stock Drafts' && demoMode ? (
             <OpeningStockDrafts key={business.id} business={business} />
+          ) : page === 'Stocktake Templates & Drafts' && demoMode ? (
+            <SyntheticStocktakes key={business.id} business={business} />
           ) : page === 'Procurement Planning' ? (
             <ProcurementPlanDrafts key={business.id} business={business} />
           ) : page === 'Product Costing' ? (

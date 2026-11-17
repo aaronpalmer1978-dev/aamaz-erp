@@ -1,0 +1,132 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import { emptyStocktakeState, loadStocktakeState, saveStocktakeState, createTemplate, updateTemplate, removeTemplate, createCountDraft, editCount, addCountLine, removeCountLine, reviewCountDraft, returnCountDraftToEditing, cancelCountDraft, resetCountDraft } from '../src/lib/stocktakeDrafts.js'
+import { openingStockFixtures } from '../src/lib/openingStockDraft.js'
+
+const [tenantA, tenantB] = openingStockFixtures.tenants
+const itemA = openingStockFixtures.items[0]
+const itemB = openingStockFixtures.items[1]
+const [locA, locB, locA2] = openingStockFixtures.locations
+const now = '2026-11-17T12:00:00.000Z'
+const templateInput = (name = 'Cycle Count', item = itemA, location = locA) => ({ name, lines: [{ itemId: item.id, locationId: location.id, unit: item.unit }] })
+function template(state, input = templateInput()) { return createTemplate(state, 'owner', input, now) }
+function draftWithOneLine() {
+  const created = template(emptyStocktakeState(tenantA.id))
+  const drafted = createCountDraft(created.state, 'staff', created.state.templates[0].id, now)
+  return { state: drafted.state, draft: drafted.state.drafts[0], line: drafted.state.drafts[0].lines[0] }
+}
+
+test('templates and drafts stay tenant-isolated when switching context', () => {
+  const a = template(emptyStocktakeState(tenantA.id))
+  assert.equal(a.state.templates.length, 1)
+  assert.equal(createCountDraft(emptyStocktakeState(tenantB.id), 'owner', a.state.templates[0].id, now).error, 'Template not found in this tenant.')
+  assert.equal(addCountLine(a.state, 'staff', a.state.selectedDraftId, itemB.id, locB.id, now).error, 'This stocktake draft is locked or unavailable.')
+})
+
+test('template creation validates role, name, tenant ownership and duplicate item-location scope', () => {
+  const empty = emptyStocktakeState(tenantA.id)
+  assert.match(createTemplate(empty, 'read_only', templateInput(), now).error, /cannot prepare/)
+  assert.match(template(empty, templateInput('   ')).error, /template name/)
+  assert.match(template(empty, { name: 'Bad tenant', lines: [{ itemId: itemB.id, locationId: locA.id, unit: itemB.unit }] }).error, /belong/)
+  assert.match(template(empty, { name: 'Duplicate', lines: [templateInput().lines[0], templateInput().lines[0]] }).error, /twice/)
+  assert.match(template(empty, { name: 'Wrong unit', lines: [{ itemId: itemA.id, locationId: locA.id, unit: 'box' }] }).error, /supported unit/)
+  const created = template(empty)
+  assert.match(template(created.state).error, /already exists/)
+})
+
+test('templates can be edited and only Owner/Admin can remove reusable templates', () => {
+  const created = template(emptyStocktakeState(tenantA.id))
+  const templateId = created.state.templates[0].id
+  const edited = updateTemplate(created.state, 'staff', templateId, templateInput('Edited Scope', itemA, locA2), now)
+  assert.equal(edited.state.templates[0].name, 'Edited Scope')
+  assert.equal(edited.state.templates[0].lines[0].locationId, locA2.id)
+  assert.match(removeTemplate(edited.state, 'staff', templateId, now).error, /Owner or Admin/)
+  assert.equal(removeTemplate(edited.state, 'admin', templateId, now).state.templates.length, 0)
+})
+
+test('template reuse creates independent count drafts and does not mutate the reusable scope', () => {
+  const created = template(emptyStocktakeState(tenantA.id))
+  const id = created.state.templates[0].id
+  const first = createCountDraft(created.state, 'staff', id, now)
+  const counted = editCount(first.state, 'staff', first.state.selectedDraftId, first.state.drafts[0].lines[0].id, '3', now)
+  const second = createCountDraft(counted.state, 'staff', id, now)
+  assert.equal(second.state.drafts.length, 2)
+  assert.equal(second.state.drafts[0].lines[0].countedQuantity, '3')
+  assert.equal(second.state.drafts[1].lines[0].countedQuantity, '')
+  assert.equal(second.state.templates[0].lines.length, 1)
+})
+
+test('count entry accepts blank or nonnegative supported precision and rejects malformed quantities', () => {
+  const { state, draft, line } = draftWithOneLine()
+  for (const bad of ['-1', '1.2345', '1e2', 'NaN', 'Infinity', '.5', '01']) assert.match(editCount(state, 'staff', draft.id, line.id, bad, now).error, /nonnegative count/)
+  assert.equal(editCount(state, 'staff', draft.id, line.id, '', now).state.drafts[0].lines[0].countedQuantity, '')
+  assert.equal(editCount(state, 'staff', draft.id, line.id, '0.125', now).state.drafts[0].lines[0].countedQuantity, '0.125')
+})
+
+test('draft lines can be added and removed with ownership and duplicate checks', () => {
+  const { state, draft } = draftWithOneLine()
+  assert.match(addCountLine(state, 'staff', draft.id, itemA.id, locA.id, now).error, /already in the draft/)
+  assert.match(addCountLine(state, 'staff', draft.id, itemB.id, locB.id, now).error, /belonging to this tenant/)
+  const added = addCountLine(state, 'staff', draft.id, itemA.id, locA2.id, now)
+  assert.equal(added.state.drafts[0].lines.length, 2)
+  assert.equal(removeCountLine(added.state, 'staff', draft.id, added.state.drafts[0].lines[1].id, now).state.drafts[0].lines.length, 1)
+})
+
+test('review requires complete counts and locks contents until Owner/Admin returns to editing', () => {
+  const { state, draft, line } = draftWithOneLine()
+  assert.match(reviewCountDraft(state, 'staff', draft.id, now).error, /every draft line/)
+  const counted = editCount(state, 'staff', draft.id, line.id, '0', now)
+  const reviewed = reviewCountDraft(counted.state, 'staff', draft.id, now)
+  assert.equal(reviewed.state.drafts[0].status, 'reviewed')
+  assert.match(editCount(reviewed.state, 'staff', draft.id, line.id, '4', now).error, /locked/)
+  assert.match(returnCountDraftToEditing(reviewed.state, 'staff', draft.id, now).error, /Owner or Admin/)
+  assert.equal(returnCountDraftToEditing(reviewed.state, 'admin', draft.id, now).state.drafts[0].status, 'editing')
+})
+
+test('Owner/Admin may reset or cancel unfinished drafts; recovery preserves cancelled history', () => {
+  const { state, draft, line } = draftWithOneLine()
+  const counted = editCount(state, 'staff', draft.id, line.id, '8', now)
+  assert.match(resetCountDraft(counted.state, 'staff', draft.id, now).error, /Owner or Admin/)
+  const reset = resetCountDraft(counted.state, 'owner', draft.id, now)
+  assert.equal(reset.state.drafts[0].lines[0].countedQuantity, '')
+  const cancelled = cancelCountDraft(counted.state, 'admin', draft.id, now)
+  assert.equal(cancelled.state.drafts[0].status, 'cancelled')
+  assert.match(cancelCountDraft(cancelled.state, 'admin', draft.id, now).error, /editable draft/)
+  assert.deepEqual(cancelled.state.audit.map(row => row.action), ['template-created', 'draft-created-from-template', 'count-entered', 'draft-cancelled'])
+})
+
+test('local storage isolates tenants, recovers drafts, and fails closed on corrupt/spoofed data', () => {
+  const values = new Map()
+  const storage = { getItem: key => values.get(key) ?? null, setItem: (key, value) => values.set(key, value) }
+  const created = template(emptyStocktakeState(tenantA.id))
+  const withDraft = createCountDraft(created.state, 'staff', created.state.templates[0].id, now)
+  assert.equal(saveStocktakeState(storage, withDraft.state, tenantA.id), true)
+  assert.equal(loadStocktakeState(storage, tenantA.id).drafts.length, 1)
+  assert.equal(loadStocktakeState(storage, tenantB.id).drafts.length, 0)
+  assert.equal(saveStocktakeState(storage, withDraft.state, tenantB.id), false)
+  values.set(`marketnexa.synthetic.stocktakes.v1:${tenantB.id}`, JSON.stringify({ ...withDraft.state, tenantId: tenantB.id }))
+  assert.equal(loadStocktakeState(storage, tenantB.id).drafts.length, 0)
+  assert.equal(loadStocktakeState({ getItem: () => '{bad' }, tenantA.id).drafts.length, 0)
+  assert.equal(saveStocktakeState({ setItem: () => { throw Error('quota') } }, emptyStocktakeState(tenantA.id), tenantA.id), false)
+})
+
+test('all draft/template actions produce no movement, balance, reservation, payment or journal surfaces', () => {
+  const { state, draft, line } = draftWithOneLine()
+  const counted = editCount(state, 'staff', draft.id, line.id, '2', now)
+  const reviewed = reviewCountDraft(counted.state, 'staff', draft.id, now)
+  for (const field of ['movements', 'stockBalances', 'reservations', 'payments', 'journals', 'submissions', 'postedAt']) assert.equal(reviewed.state[field], undefined)
+})
+
+test('synthetic stocktake UI has no network write or live API path and exposes keyboard labels', async () => {
+  const fs = await import('node:fs/promises')
+  const component = await fs.readFile(new URL('../src/components/SyntheticStocktakes.tsx', import.meta.url), 'utf8')
+  const app = await fs.readFile(new URL('../src/App.tsx', import.meta.url), 'utf8')
+  const css = await fs.readFile(new URL('../src/components/SyntheticStocktakes.css', import.meta.url), 'utf8')
+  assert.doesNotMatch(component, /fetch\(|supabase|request\(|submitStocktake|postStocktake/i)
+  assert.match(app, /page === 'Stocktake Templates & Drafts' && demoMode/)
+  assert.match(component, /<form onSubmit=/)
+  assert.match(component, /<legend>/)
+  assert.match(component, /aria-label=/)
+  assert.match(component, /scope="col"/)
+  assert.match(css, /focus-visible/)
+})
