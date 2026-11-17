@@ -42,11 +42,43 @@ test('announces initial loading and recovers clearly from a synthetic load failu
  await expect(page.getByRole('alert')).toHaveText('Unable to load support. Check local identity and API.')
  await expect(page.getByRole('status')).toHaveText('Support could not be loaded. Use Refresh to try again.')
  await expect(page.getByText('No visible tickets.',{exact:true})).toHaveCount(0)
+ await expect(page.getByText('Help articles could not be loaded. Use Refresh to try again.')).toBeVisible()
  failLoad=false
  await page.getByRole('button',{name:'Refresh',exact:true}).click()
  await expect(page.getByRole('status')).toHaveText('Support updated.')
  await expect(page.getByText('No visible tickets.',{exact:true})).toBeVisible()
+ await expect(page.getByRole('heading',{name:'Getting started with support'})).toBeVisible()
  await page.unroute(ticketsPath)
+ await page.getByRole('button',{name:'End local session'}).click()
+})
+
+test('searches published knowledge-base content accessibly and clears back to all articles',async({page})=>{
+ page.setDefaultTimeout(5000)
+ await connect(page,'tenant',staff)
+ await expect(page.getByRole('status')).toHaveText('Support loaded.')
+ const articles=page.locator('section[aria-labelledby="support-articles-heading"] article.support-content-item')
+ const search=page.getByRole('searchbox',{name:'Search help articles'})
+ await expect(articles).toHaveCount(2)
+ await expect(page.locator('#support-article-search-status')).toHaveText('2 help articles available.')
+
+ await search.fill('INVENTORY')
+ await expect(articles).toHaveCount(1)
+ await expect(articles.getByRole('heading',{name:'Refreshing inventory views'})).toBeVisible()
+ await expect(page.locator('#support-article-search-status')).toHaveText('1 of 2 help articles match.')
+
+ await search.fill('expected and actual')
+ await expect(articles).toHaveCount(1)
+ await expect(articles.getByRole('heading',{name:'Getting started with support'})).toBeVisible()
+ await search.fill('unmatched synthetic keyword')
+ await expect(articles).toHaveCount(0)
+ await expect(page.locator('#support-article-search-status')).toHaveText('0 of 2 help articles match.')
+ await expect(page.getByText('No help articles match this search. Try another term or clear the search.')).toBeVisible()
+
+ await page.getByRole('button',{name:'Clear search'}).click()
+ await expect(search).toHaveValue('')
+ await expect(search).toBeFocused()
+ await expect(articles).toHaveCount(2)
+ await expect(page.locator('#support-article-search-status')).toHaveText('2 help articles available.')
  await page.getByRole('button',{name:'End local session'}).click()
 })
 

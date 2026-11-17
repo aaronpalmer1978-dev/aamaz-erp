@@ -30,6 +30,8 @@ export default function SupportPanel({ token, businessId, operator = false }: Pr
   const [loading, setLoading] = useState(true)
   const [initialLoadFailed, setInitialLoadFailed] = useState(false)
   const [statusMessage, setStatusMessage] = useState('Loading support…')
+  const [articleQuery, setArticleQuery] = useState('')
+  const articleSearchRef = useRef<HTMLInputElement>(null)
   const alive = useRef(true)
   const requestSequence = useRef(0)
   // Keep the exact key/payload across uncertain network failures. Editing the payload starts a new command.
@@ -39,6 +41,10 @@ export default function SupportPanel({ token, businessId, operator = false }: Pr
   const ticketPath = (item: Summary) => operator
     ? `/api/operator/support/business/${item.business_id}/tickets/${item.id}`
     : `/api/business/${businessId}/support/tickets/${item.id}`
+  const normalizedArticleQuery = articleQuery.trim().toLowerCase()
+  const visibleArticles = articles.filter(article => !normalizedArticleQuery ||
+    [article.title, article.category, article.summary, article.body]
+      .some(value => value.toLowerCase().includes(normalizedArticleQuery)))
 
   async function request(path: string, payload?: object) {
     const signature = JSON.stringify([path, payload])
@@ -146,8 +152,18 @@ export default function SupportPanel({ token, businessId, operator = false }: Pr
       <div>
         {!operator && <>
           <section className="support-card" aria-labelledby="support-articles-heading"><h2 id="support-articles-heading">Knowledge base</h2>
-            {articles.map(article => <article key={article.slug} className="support-content-item"><small>{article.category}</small><h3>{article.title}</h3><p>{article.summary}</p><p>{article.body}</p></article>)}
-            {!articles.length && <p>No help articles are currently available.</p>}
+            {loading && <p>Loading help articles…</p>}
+            {initialLoadFailed && <p>Help articles could not be loaded. Use Refresh to try again.</p>}
+            {!loading && !initialLoadFailed && <>
+              <label htmlFor="support-article-search">Search help articles<input ref={articleSearchRef} id="support-article-search" type="search" value={articleQuery} onChange={e => setArticleQuery(e.target.value)} placeholder="Title, topic or keyword" autoComplete="off" aria-describedby="support-article-search-status" /></label>
+              <p id="support-article-search-status" aria-live="polite" aria-atomic="true">
+                {normalizedArticleQuery ? `${visibleArticles.length} of ${articles.length} help articles match.` : `${articles.length} help articles available.`}
+              </p>
+              {articleQuery && <button type="button" onClick={() => { setArticleQuery(''); articleSearchRef.current?.focus() }}>Clear search</button>}
+              {visibleArticles.map(article => <article key={article.slug} className="support-content-item"><small>{article.category}</small><h3>{article.title}</h3><p>{article.summary}</p><p>{article.body}</p></article>)}
+              {!articles.length && <p>No help articles are currently available.</p>}
+              {!!articles.length && !visibleArticles.length && <p>No help articles match this search. Try another term or clear the search.</p>}
+            </>}
           </section>
           <section className="support-card" aria-labelledby="support-notices-heading"><h2 id="support-notices-heading">Support announcements</h2>
             {notices.map(notice => <article key={notice.id} className="support-content-item"><h3>{notice.title}</h3><p>{notice.body}</p></article>)}
