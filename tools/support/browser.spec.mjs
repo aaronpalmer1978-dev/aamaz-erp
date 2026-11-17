@@ -800,3 +800,49 @@ test('denies an unassigned operator reassignment access without changing the ass
  await op.getByRole('button',{name:'End local session'}).click()
  await op.close()
 })
+
+test('shows assignment audit metadata to operators but hides it from tenant history',async({page,browser})=>{
+ page.setDefaultTimeout(5000)
+ await connect(page,'tenant',staff)
+ await expect(page.getByRole('status')).toHaveText('Support loaded.',{timeout:45000})
+ await page.getByLabel('Subject',{exact:true}).fill('Synthetic assignment audit privacy')
+ await page.getByRole('combobox',{name:'Category'}).selectOption('access')
+ await page.getByLabel('Description',{exact:true}).fill('Assignment audit metadata stays operator-only.')
+ const createdResponse=page.waitForResponse(response=>response.request().method()==='POST'&&response.url().includes(`/api/business/${A}/support/tickets`))
+ await page.getByRole('button',{name:'Submit ticket',exact:true}).click()
+ const created=await (await createdResponse).json()
+ await expect(page.getByRole('heading',{name:'Synthetic assignment audit privacy',exact:true})).toBeVisible({timeout:45000})
+
+ const op=await browser.newPage()
+ await connect(op,'operator',lead)
+ const ticketRow=op.getByRole('button',{name:/Synthetic assignment audit privacy/})
+ await expect(ticketRow).toBeVisible({timeout:45000})
+ await ticketRow.click()
+ await op.getByLabel('Assign operator UUID (lead only)',{exact:true}).fill(agent)
+ await op.getByRole('button',{name:'Assign ticket',exact:true}).click()
+ await idle(op)
+
+ const detailUrl=`http://127.0.0.1:8013/api/operator/support/business/${A}/tickets/${created.id}`
+ const operatorDetail=await (await op.request.get(detailUrl,{headers:{Authorization:`Bearer ${token('operator',lead)}`}})).json()
+ const assignmentEvents=operatorDetail.events.filter(event=>event.action==='assigned')
+ expect(assignmentEvents).toHaveLength(1)
+ expect(assignmentEvents[0]).toMatchObject({actor_id:lead,actor_kind:'operator',visibility:'internal',details:{assigned_id:agent}})
+
+ const tenantResponse=await page.request.get(`http://127.0.0.1:8013/api/business/${A}/support/tickets/${created.id}`,{
+  headers:{Authorization:`Bearer ${token('tenant',staff)}`},
+ })
+ expect(tenantResponse.status()).toBe(200)
+ const tenantDetail=await tenantResponse.json()
+ expect(tenantDetail).not.toHaveProperty('assigned_id')
+ expect(tenantDetail.events.some(event=>event.action==='assigned')).toBe(false)
+ expect(JSON.stringify(tenantDetail)).not.toContain(agent)
+
+ await page.getByRole('button',{name:'Refresh ticket',exact:true}).click()
+ await expect(page.getByRole('status')).toHaveText('Support updated.')
+ await expect(page.getByRole('heading',{name:'Synthetic assignment audit privacy',exact:true})).toBeVisible()
+ await expect(page.getByText(agent,{exact:true})).toHaveCount(0)
+ await expect(page.getByText('assigned · internal',{exact:true})).toHaveCount(0)
+ await page.getByRole('button',{name:'End local session'}).click()
+ await op.getByRole('button',{name:'End local session'}).click()
+ await op.close()
+})
