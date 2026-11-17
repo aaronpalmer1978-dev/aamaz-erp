@@ -67,6 +67,17 @@ This is an **operating/process rule**, not additional feature, integration, post
 - GitHub comments and Task Board updates do not automatically run or restart local Codex sessions. Never claim background execution.
 - Summarise routine progress concisely as features shipped to draft PRs, exact-head QA, blockers, and genuine Owner actions.
 
+## Browser tab housekeeping — Owner approved 17 Nov 2026
+
+For all Codex 1–6 sessions, minimise browser tab clutter without disrupting the Owner or other workstreams:
+
+- Track the browser tabs and windows **your own session opens** for documentation, GitHub, testing, preview and development. Reuse an already-open relevant tab rather than creating duplicates where practical.
+- Once the associated task or browser check is finished, close **only** temporary tabs that your own session created and can safely control. Clean up any remaining session-owned, unused tabs before reporting task completion.
+- Preserve browser tabs needed by active tests, dev servers, debugging, authentication or ongoing work. Never close a tab to the detriment of an active task or test.
+- **Never close** the Owner's personal tabs, ChatGPT conversations, tabs belonging to another Codex session, or an entire shared browser window. A window created exclusively for the session may be closed only when safe and no longer needed.
+- If the session lacks control over the browser or cannot reliably establish tab ownership, **leave the tab open** and report the limitation if it matters. Do not use unapproved automation, privileges or browser access to force closure.
+- This is a process-only housekeeping rule; it grants no new browser permissions, production access, development scope, merge or deployment rights.
+
 ## MarketNexa owner-approved architecture decisions — 10 Nov 2026
 
 - Services and consumables are universal tenant-configurable capabilities. GBM is an AAMAZ service configuration example, never a required MarketNexa subsystem.
