@@ -132,6 +132,8 @@ test('persisted stocktake state rejects malformed nested lines and cross-tenant 
   for (const corrupted of corruptions) {
     assert.deepEqual(loadStocktakeState({ getItem: () => JSON.stringify(corrupted) }, tenantA.id), emptyStocktakeState(tenantA.id))
   }
+  const emptyDraft = { ...state, drafts: [{ ...state.drafts[0], lines: [] }] }
+  assert.equal(loadStocktakeState({ getItem: () => JSON.stringify(emptyDraft) }, tenantA.id).drafts[0].lines.length, 0)
   assert.equal(saveStocktakeState({ setItem: () => assert.fail('invalid state must not persist') }, corruptions[5], tenantA.id), false)
 })
 

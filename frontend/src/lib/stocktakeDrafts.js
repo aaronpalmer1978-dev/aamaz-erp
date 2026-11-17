@@ -46,7 +46,7 @@ function isValidStocktakeState(state, tenantId) {
   for (const draft of state.drafts) {
     if (!draft || typeof draft !== 'object' || typeof draft.id !== 'string' || !draft.id || draftIds.has(draft.id) ||
       draft.tenantId !== tenantId || typeof draft.templateId !== 'string' || typeof draft.templateName !== 'string' ||
-      !['editing', 'reviewed', 'cancelled'].includes(draft.status) || !Array.isArray(draft.lines) || draft.lines.length === 0 ||
+      !['editing', 'reviewed', 'cancelled'].includes(draft.status) || !Array.isArray(draft.lines) ||
       !validTimestamp(draft.updatedAt)) return false
     draftIds.add(draft.id)
     const lineIds = new Set()

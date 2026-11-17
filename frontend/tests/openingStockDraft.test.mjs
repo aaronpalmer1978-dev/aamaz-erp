@@ -11,7 +11,7 @@ const locationA = openingStockFixtures.locations[0]
 const locationA2 = openingStockFixtures.locations[2]
 const now = '2026-11-17T12:00:00.000Z'
 
-function started(tenant = a, role = 'owner') { return createDraft(createOpeningStockState(), tenant, role, now) }
+function started(tenant = a, role = 'owner') { return createDraft(createOpeningStockState(tenant), tenant, role, now) }
 function line(id, item = itemA, location = locationA, quantity = '2') { return { id, itemId: item.id, locationId: location.id, quantity, unit: item.unit } }
 function save(state, draftId, value) { return saveLine(state, draftId, value, now) }
 
@@ -47,6 +47,35 @@ test('corrupted or unavailable browser storage fails closed to an empty tenant-s
   assert.deepEqual(loadTenantState(corrupt, a), { tenantId: a, drafts: [], selectedDraftId: null, sequence: 0, audit: [] })
   const blocked = { setItem: () => { throw new Error('quota') } }
   assert.equal(saveTenantState(blocked, createOpeningStockState(a), a), false)
+})
+
+test('persisted Opening Stock state rejects malformed draft and nested line data', () => {
+  const state = started().state
+  const draft = state.drafts[0]
+  const validLine = line('line-a')
+  const corruptions = [
+    { ...state, drafts: [null] },
+    { ...state, drafts: [{ ...draft, lines: {} }] },
+    { ...state, drafts: [{ ...draft, lines: [null] }] },
+    { ...state, drafts: [{ ...draft, lines: [{ ...validLine, itemId: openingStockFixtures.items[1].id }] }] },
+    { ...state, drafts: [{ ...draft, lines: [{ ...validLine, locationId: openingStockFixtures.locations[1].id }] }] },
+    { ...state, drafts: [{ ...draft, lines: [{ ...validLine, quantity: 'NaN' }] }] },
+    { ...state, drafts: [{ ...draft, lines: [validLine, { ...validLine, id: 'line-b' }] }] },
+    { ...state, selectedDraftId: 'missing-draft' },
+    { ...state, audit: [{}] },
+  ]
+  for (const corrupted of corruptions) {
+    const storage = { getItem: () => JSON.stringify(corrupted) }
+    assert.deepEqual(loadTenantState(storage, a), createOpeningStockState(a))
+  }
+})
+
+test('Opening Stock sidebar is selected-tenant scoped and staff do not see Owner/Admin actions', async () => {
+  const text = await fs.readFile(new URL('../src/components/OpeningStockDrafts.tsx', import.meta.url), 'utf8')
+  assert.match(text, /state\.drafts\.filter\(row => row\.tenantId === tenant\.id\)/)
+  assert.match(text, /const canManageDraft = \['owner', 'admin'\]\.includes\(role\)/)
+  assert.match(text, /draft\.status !== 'cancelled' && canManageDraft/)
+  assert.match(text, /draft\.status === 'reviewed'.*canManageDraft/)
 })
 
 test('staff may prepare draft counts; only owner and admin may return review or cancel', () => {
@@ -118,11 +147,11 @@ test('empty review fails; reviewed contents are immutable until explicitly retur
 test('cancellation is auditable and terminal; cancelling another draft does not change other tenant data', () => {
   const aDraft = started()
   const aSaved = save(aDraft.state, aDraft.state.selectedDraftId, line('one'))
-  const bDraft = createDraft(aSaved.state, b, 'admin', now)
-  const aCancelled = cancelDraft(bDraft.state, aDraft.state.selectedDraftId, 'owner', now)
+  const bDraft = createDraft(createOpeningStockState(b), b, 'admin', now)
+  const aCancelled = cancelDraft(aSaved.state, aDraft.state.selectedDraftId, 'owner', now)
   assert.equal(aCancelled.state.drafts.find(row => row.tenantId === a).status, 'cancelled')
-  assert.equal(aCancelled.state.drafts.find(row => row.tenantId === b).status, 'editing')
-  assert.deepEqual(aCancelled.state.audit.map(row => row.action), ['created', 'line-added', 'created', 'cancelled'])
+  assert.equal(bDraft.state.drafts.find(row => row.tenantId === b).status, 'editing')
+  assert.deepEqual(aCancelled.state.audit.map(row => row.action), ['created', 'line-added', 'cancelled'])
   assert.match(cancelDraft(aCancelled.state, aDraft.state.selectedDraftId, 'owner', now).error, /cannot be cancelled/)
 })
 

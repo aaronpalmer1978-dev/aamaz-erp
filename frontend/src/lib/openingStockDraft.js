@@ -29,7 +29,7 @@ export function createDraft(state, tenantId, actorRole, now) {
   if (!['owner', 'admin', 'staff'].includes(actorRole)) return { state, error: 'This role cannot prepare an opening stock draft.' }
   const id = `draft-${state.sequence + 1}`
   const draft = { id, tenantId, tenantName: tenant.name, status: 'editing', lines: [], updatedAt: now }
-  return { state: audit({ ...state, drafts: [...state.drafts, draft], selectedDraftId: id, sequence: state.sequence + 1 }, id, 'created', now) }
+  return { state: audit({ ...state, tenantId, drafts: [...state.drafts, draft], selectedDraftId: id, sequence: state.sequence + 1 }, id, 'created', now) }
 }
 
 export function saveLine(state, draftId, line, now) {
@@ -81,13 +81,47 @@ export function loadTenantState(storage, tenantId) {
   if (!openingStockFixtures.tenants.some(tenant => tenant.id === tenantId)) return createOpeningStockState()
   try {
     const parsed = JSON.parse(storage.getItem(`marketnexa.synthetic.opening-stock.v1:${tenantId}`) ?? 'null')
-    if (parsed && parsed.tenantId === tenantId && Array.isArray(parsed.drafts) && parsed.drafts.every(draft => draft.tenantId === tenantId)) return parsed
+    if (isValidOpeningStockState(parsed, tenantId)) return parsed
   } catch { /* corrupt or unavailable synthetic storage starts empty */ }
   return createOpeningStockState(tenantId)
 }
 
+function isValidOpeningStockState(state, tenantId) {
+  if (!state || typeof state !== 'object' || state.tenantId !== tenantId || !Array.isArray(state.drafts) ||
+      !Number.isSafeInteger(state.sequence) || state.sequence < 0 || !Array.isArray(state.audit) ||
+      !(state.selectedDraftId === null || typeof state.selectedDraftId === 'string')) return false
+  const tenant = openingStockFixtures.tenants.find(row => row.id === tenantId)
+  const draftIds = new Set()
+  for (const draft of state.drafts) {
+    if (!draft || typeof draft !== 'object' || typeof draft.id !== 'string' || !draft.id || draftIds.has(draft.id) ||
+        draft.tenantId !== tenantId || draft.tenantName !== tenant.name ||
+        !['editing', 'reviewed', 'cancelled'].includes(draft.status) || !Array.isArray(draft.lines) ||
+        typeof draft.updatedAt !== 'string' || !Number.isFinite(Date.parse(draft.updatedAt))) return false
+    draftIds.add(draft.id)
+    const lineIds = new Set()
+    const scopes = new Set()
+    for (const line of draft.lines) {
+      if (!line || typeof line !== 'object' || typeof line.id !== 'string' || !line.id || lineIds.has(line.id) ||
+          typeof line.itemId !== 'string' || typeof line.locationId !== 'string' ||
+          typeof line.quantity !== 'string' || typeof line.unit !== 'string') return false
+      const item = openingStockFixtures.items.find(row => row.id === line.itemId && row.tenantId === tenantId)
+      const location = openingStockFixtures.locations.find(row => row.id === line.locationId && row.tenantId === tenantId)
+      const scope = `${line.itemId}:${line.locationId}`
+      if (!item || !location || line.unit !== item.unit || scopes.has(scope) ||
+          !/^(?:0|[1-9]\d*)(?:\.\d{1,3})?$/.test(line.quantity) || Number(line.quantity) <= 0 || !Number.isFinite(Number(line.quantity))) return false
+      lineIds.add(line.id)
+      scopes.add(scope)
+    }
+  }
+  if (state.selectedDraftId !== null && !state.drafts.some(draft => draft.id === state.selectedDraftId && draft.status !== 'cancelled')) return false
+  const actions = new Set(['created', 'line-added', 'line-updated', 'line-removed', 'reviewed', 'returned-to-editing', 'cancelled'])
+  if (!state.audit.every(entry => entry && typeof entry === 'object' && typeof entry.draftId === 'string' && draftIds.has(entry.draftId) &&
+      actions.has(entry.action) && typeof entry.at === 'string' && Number.isFinite(Date.parse(entry.at)))) return false
+  return true
+}
+
 export function saveTenantState(storage, state, tenantId) {
-  if (!openingStockFixtures.tenants.some(tenant => tenant.id === tenantId) || state.tenantId !== tenantId || !state.drafts.every(draft => draft.tenantId === tenantId)) return false
+  if (!openingStockFixtures.tenants.some(tenant => tenant.id === tenantId) || !isValidOpeningStockState(state, tenantId)) return false
   try { storage.setItem(`marketnexa.synthetic.opening-stock.v1:${tenantId}`, JSON.stringify(state)); return true }
   catch { return false }
 }
