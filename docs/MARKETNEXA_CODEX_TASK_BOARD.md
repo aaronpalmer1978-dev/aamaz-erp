@@ -5,6 +5,29 @@
 **Board source:** [`codex/marketnexa-coordination-baseline`](https://github.com/aaronpalmer1978-dev/aamaz-erp/tree/codex/marketnexa-coordination-baseline), draft PR [#35](https://github.com/aaronpalmer1978-dev/aamaz-erp/pull/35)
 **Use:** Coordination snapshot for the separate authoritative GitHub issues and PRs. This board does not authorize work, change business rules, or make unpublished local changes available to other sessions.
 
+## Active-session self-service execution and dependency loop — Owner approved 18 November 2026
+
+**Standing command to every Codex:** **Check task board.** The following loop applies to Codex 1–7 while their local sessions are active. It **does not** start Codex automatically, authorise Proposed work, or grant merge, hosted/production, posting, shared schema, risk-acceptance or deployment access. The latest task issue/PR, current exact SHA, Codex 6 verdict and Owner-approved scope override stale historical rows.
+
+| Step | Action | Required evidence / state |
+|---|---|---|
+| 1. Check | Read own workstream tasks plus latest PR/QA, blocked dependency and Owner gates. | Current board and exact source heads |
+| 2. Claim | Highest-priority **Ready**, unclaimed, already-approved, unblocked, non-overlapping task in your lane. Post claim to the linked issue/PR. | Codex #, task ID, exact base SHA, worktree, scope, planned tests |
+| 3. Execute | Complete only approved bounded work in own isolated worktree; preserve existing changes. | Draft PR with exact head, reproducible tests and Codex 6 review request |
+| 4. Record | Update authoritative issue/PR and (if safely editable) the central board. Codex 7 reconciles concurrent owner reports rather than overwriting active branches. | **Development Complete — Awaiting QA**, not QA Passed |
+| 5. Block | If another task/stream is required, keep original owner; record blocker and link the dependency owner/task, then choose another Ready task. | **Blocked — Waiting on Codex N / Task or PR** with exact SHA, evidence, effect, unblock gate |
+| 6. Resolve | Dependency owner fixes/publishes exact SHA and validation; Codex 6 independently retests if required. | **Fix Published — QA Pending** until review/contract or Owner gate passes |
+| 7. Return | Codex 7 or owner verifies the explicit unblock condition, then restores original task **Ready — Resumable**. | Return to the **same** task ID; resume before unrelated work where safe |
+| 8. Repeat | After every completion, QA result or unblocked dependency, check the board again. | Continue only while active and eligible; otherwise report and stop |
+
+**Blocked task record template:** `Task ID | Original owner | Blocked — Waiting on C# | dependency task/PR | exact affected SHA | blocker/severity/evidence | unblock acceptance (including independent QA if required) | date checked | next eligible task claimed`.
+
+**Dependency example (not an actual new claim):** C5 encounters a missing C1-approved inventory API contract. C5 records the specific blocker in the Inventory task/PR and links the matching C1 contract task and Issue #34; C5 leaves the work **Blocked**, then claims another C5 **Ready** task. When C1 publishes the contract at an exact head and Codex 6/contract approval gates pass, the C5 entry becomes **Ready — Resumable**. C5 resumes the original task; it was never marked complete and must not be duplicated.
+
+**Ownership and sign-off:** C1 shared contracts/core; C2 Master Data; C3 Support; C4 POS; C5 Inventory; C6 independent QA; C7 task pipeline and status reconciliation. Individual Codex owners may mark only their implementation deliverable complete **awaiting QA**, never self-certify independent QA. Codex 6 owns scoped QA verdicts. Codex 7 may reflect those exact verdicts in the board but may not invent them. Material security decisions, new feature scopes and release steps remain Owner-gated.
+
+**Concurrent board edits:** Owners should immediately publish claims/blockers/results on their linked GitHub tasks and PRs. If Codex 7 is actively editing this Task Board branch, owners must not overwrite its work: Codex 7 reconciles linked records and commits the board. An out-of-date board row is not permission to override a current authoritative PR/issue.
+
 ## Forward development task pipeline — 18 November 2026
 
 This pipeline turns the reconciled roadmap into the next reviewable tasks. Exact PR and QA status remains authoritative on GitHub. Pipeline IDs are planning references only; they do not create claims, restart sessions or grant scope.
