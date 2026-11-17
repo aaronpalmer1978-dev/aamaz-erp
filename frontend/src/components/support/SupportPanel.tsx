@@ -147,9 +147,9 @@ export default function SupportPanel({ token, businessId, operator = false }: Pr
     }
     finally { if (alive.current) setBusy(false) }
   }
-  async function open(item: Summary) {
+  async function open(item: Summary, preserveCurrent = false) {
     const sequence = ++requestSequence.current
-    setTicket(null); setReply(''); setNote(''); setReason(''); setAssignee(''); retry.current = null
+    if (!preserveCurrent) { setTicket(null); setReply(''); setNote(''); setReason(''); setAssignee(''); retry.current = null }
     const data = await request(ticketPath(item))
     if (alive.current && sequence === requestSequence.current) setTicket(data)
   }
@@ -224,7 +224,7 @@ export default function SupportPanel({ token, businessId, operator = false }: Pr
           <label>Description<textarea required maxLength={20000} value={body} onChange={e => setBody(e.target.value)} /></label><button disabled={busy}>Submit ticket</button>
         </form>}
         {ticket && <article className="support-card"><h2>{ticket.subject}</h2><p className="support-badge">{ticket.status} · {ticket.category} · {ticket.priority}</p>
-          <button disabled={busy} onClick={() => void run(() => open(ticket))}>Refresh ticket</button>
+          <button disabled={busy} onClick={() => void run(() => open(ticket, true))}>Refresh ticket</button>
           <h3>Conversation</h3>{ticket.messages.map(m => <div key={m.id} className={m.visibility === 'internal' ? 'support-note' : 'support-message'}><small>{m.visibility === 'internal' ? 'PRIVATE OPERATOR NOTE' : m.author_kind}</small><p>{m.body}</p></div>)}
           {!['closed','resolved'].includes(ticket.status) && <form onSubmit={e => { e.preventDefault(); void run(() => mutate('/messages', { body: reply })) }}>
             <label>Customer-visible reply<textarea required maxLength={20000} value={reply} onChange={e => setReply(e.target.value)} /></label><button disabled={busy}>Send customer-visible reply</button></form>}
