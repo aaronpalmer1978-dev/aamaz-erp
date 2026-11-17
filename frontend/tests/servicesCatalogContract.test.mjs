@@ -51,6 +51,15 @@ test('proposal uses existing generic permissions and leaves price selection/conf
   assert.equal(contract.metadata.new_permission_keys_proposed, false)
   assert.equal(contract.metadata.effective_price_selection, 'proposal_pending_codex1_review')
   assert.equal(contract.metadata.price_conflict_handling, 'proposal_pending_codex1_review')
+  assert.equal(contract.metadata.tax_owner, 'Mod 7 (Tax)')
+  assert.equal(contract.metadata.codex_7_role, 'Development Planner')
+  const selection = contract.effectivePriceSelectionProposal
+  assert.equal(selection.eligible_effective_on_rule, 'less_than_or_equal_to_as_of')
+  assert.equal(selection.primary_order, 'effective_on_descending')
+  assert.equal(selection.revision_selection, 'terminal_revision_for_selected_date')
+  assert.equal(selection.duplicate_root_status, 409)
+  assert.equal(selection.ambiguous_revision_status, 409)
+  assert.equal(selection.codex1_approval, 'pending')
 })
 
 test('cross-tenant reference example uses a distinct tenant and remains a denial case', () => {

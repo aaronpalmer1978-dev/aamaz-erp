@@ -10,7 +10,9 @@
     "new_permission_keys_proposed": false,
     "zero_price_eligibility": "unresolved",
     "effective_price_selection": "proposal_pending_codex1_review",
-    "price_conflict_handling": "proposal_pending_codex1_review"
+    "price_conflict_handling": "proposal_pending_codex1_review",
+    "tax_owner": "Mod 7 (Tax)",
+    "codex_7_role": "Development Planner"
   },
   "tenantA": {
     "id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
@@ -72,6 +74,15 @@
     "amount": "0.00",
     "purpose": "shape_only_policy_unresolved",
     "eligible_for_sale": null
+  },
+  "effectivePriceSelectionProposal": {
+    "as_of": "2026-11-20",
+    "eligible_effective_on_rule": "less_than_or_equal_to_as_of",
+    "primary_order": "effective_on_descending",
+    "revision_selection": "terminal_revision_for_selected_date",
+    "duplicate_root_status": 409,
+    "ambiguous_revision_status": 409,
+    "codex1_approval": "pending"
   },
   "price": {
     "id": "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
