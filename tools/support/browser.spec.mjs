@@ -52,6 +52,31 @@ test('announces initial loading and recovers clearly from a synthetic load failu
  await page.getByRole('button',{name:'End local session'}).click()
 })
 
+test('hides the empty-ticket state after a failed refresh and restores it after recovery',async({page})=>{
+ page.setDefaultTimeout(5000)
+ const ticketsPath=new RegExp(`/api/business/${A}/support/tickets$`)
+ let failNextList=false
+ await page.route(ticketsPath,async route=>{
+  if(route.request().method()==='GET'&&failNextList){failNextList=false;return route.abort()}
+  await route.continue()
+ })
+ await connect(page,'tenant',staff)
+ await expect(page.getByRole('status')).toHaveText('Support loaded.',{timeout:45000})
+ await expect(page.getByText('No visible tickets.',{exact:true})).toBeVisible()
+
+ failNextList=true
+ await page.getByRole('button',{name:'Refresh',exact:true}).click()
+ await expect(page.getByRole('alert')).toHaveText(/fetch/i)
+ await expect(page.getByRole('status')).toHaveText('Update failed. Review the alert above.')
+ await expect(page.getByText('No visible tickets.',{exact:true})).toHaveCount(0)
+
+ await page.getByRole('button',{name:'Refresh',exact:true}).click()
+ await expect(page.getByRole('status')).toHaveText('Support updated.')
+ await expect(page.getByText('No visible tickets.',{exact:true})).toBeVisible()
+ await page.getByRole('button',{name:'End local session'}).click()
+ await page.unroute(ticketsPath)
+})
+
 test('searches published knowledge-base content accessibly and clears back to all articles',async({page})=>{
  page.setDefaultTimeout(5000)
  await connect(page,'tenant',staff)

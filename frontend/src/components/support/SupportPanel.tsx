@@ -69,8 +69,13 @@ export default function SupportPanel({ token, businessId, operator = false }: Pr
     return response.json()
   }
   async function refresh() {
-    const data = await request(listPath)
-    if (alive.current) setTickets(data.tickets)
+    try {
+      const data = await request(listPath)
+      if (alive.current) { setTickets(data.tickets); setInitialLoadFailed(false) }
+    } catch (e) {
+      if (alive.current) setInitialLoadFailed(true)
+      throw e
+    }
   }
   async function refreshContent() {
     if (operator) {
