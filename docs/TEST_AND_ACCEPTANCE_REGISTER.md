@@ -594,3 +594,18 @@ Codex 3 was asked to refresh PR #37 metadata from the old f41ce4a/40-path snapsh
 **Checks performed in this coordination task:** `rg -n` read-only source search and line-level inspection of product, pricing, sales, market-event and inventory APIs plus `MarketPOS.tsx`; searched migrations/backend for service and opening-stock schema/routes. Result: source facts above confirmed. No automated test command was run and no behavior is claimed tested by this documentation update. Codex 6 QA-07 exact-head retest is requested on the resulting PR #35 head; QA-06 remains BLOCKED.
 
 **Related active master-data work (Issue #34 refresh):** C2-MASTER-03 is published at PR #43 exact head `99ad2b22649af4f7fe4dc0c6966572d965cddda5`; Issue #34 reports backend 41 passed, 8 focused frontend tests, lint/build with 9 pre-existing unrelated warnings and 6/6 GitHub checks. Independent Codex 6 QA is pending; this coordination update did not rerun those tests. C2-MASTER-04 is a separate active claim on branch `codex/master-data-search-debounce`, based on PR #43; no result commit/PR was visible at this source refresh. The Services contract proposal follows those existing claims, avoiding an idle/available status misstatement.
+
+
+## Coordination snapshot update — 17 November 2026
+
+Owner-provided subsequent activity is recorded here as the newest snapshot. Earlier exact-head QA findings and correction history above remain historical evidence and are not overwritten.
+
+| Work item | Exact head / source | Current status | Qualification |
+|---|---|---|---|
+| PR #43 — C2-MASTER-03 | `99ad2b22649af4f7fe4dc0c6966572d965cddda5` | Independent QA pending; PR requests Codex 6 review at exact SHA. | 8 focused frontend tests, backend 41, lint/build with 9 pre-existing unrelated warnings, 6/6 checks; not a QA or integration pass. |
+| PR #47 — C2-MASTER-04 | `8e9e6c17b2eb6487f0d6405c4d61663d4b08b34e`, based on PR #43 `99ad2b22649af4f7fe4dc0c6966572d965cddda5` | Development complete; independent QA pending; PR requests Codex 6 review at exact SHA. | 250 ms trailing-edge debounce, stale request invalidation, page reset and timer cancellation; 10 focused frontend tests, backend 41, lint/build with 9 pre-existing unrelated warnings, 6/6 checks. No API/schema/permission/posting change. |
+| PR #44 — C3-SUPPORT-02 | `026256d56c2853140839eac7cbe5353376b8ec68`, based on PR #37 `59a279c9dd78df5648d1caec2ff98132e83621c0` | Independent scoped PASS: 53 backend/security tests, 9 Support PGlite tests, 2 browser tests, frontend build/lint pass (9 pre-existing non-Support warnings), 6/6 CI. | One Low: help-article/announcement empty messages may appear during their content loading/failure; new browser test covers ticket endpoint only. Correct and request exact-head retest. No full integration or hosted acceptance. |
+| PR #37 — QA-05 | `59a279c9dd78df5648d1caec2ff98132e83621c0` (latest SHA not supplied in this update) | Scoped CI-correction PASS retained; its separate Low metadata finding is independently closed per Owner update. | Closure does not expand QA-05 scope or prove a new PR #37 source head. |
+| PR #35 — QA-07 | `a86542d0adf1cb24d8dc07eff66af7f73c3fc236` | PASS confirmed by Owner at this exact head. | Preserve the earlier Medium finding and subsequent correction/retest lineage. The new documentation commit requires an exact-head review. |
+
+**Next verification:** after this documentation commit is published, request Codex 6 to review the exact resulting PR #35 head. PR #43 and PR #47 already request Codex 6 review at the exact SHAs above; PR #44 requires a correction before its scoped Low finding is retested. QA-06 remains blocked; no scoped pass in this snapshot is integrated or hosted acceptance.

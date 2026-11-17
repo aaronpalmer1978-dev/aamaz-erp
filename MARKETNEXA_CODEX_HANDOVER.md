@@ -1,6 +1,6 @@
 # MarketNexa Codex Handover
 
-**Updated:** 17 November 2026
+**Updated:** 17 November 2026 (C2/C3 exact-head snapshot refresh)
 **Purpose:** Single shareable handover for the six-workstream coordination and current source-integration assignment.
 
 ## Executive summary
@@ -35,14 +35,16 @@ Live GitHub refs were refreshed for this handover. All listed PRs remain drafts;
 | #32 | `d63fff023518d22fc915bd96974d6c54f7ae76e8` | QA-03 scoped PASS for migration 037 populated-history correction only. Migrations 033–036/038–048 are outside the PR. |
 | #33 | `fee5811446b4d89b4b1a8b205eb02c10399d0233` | QA-01/02 scoped PASS for declared migration-through-032 base and deterministic pagination; combined integration remains pending. |
 | #42 | `ee75d3f418e6e0f605cf2ecd96f0d3c6b621e89d` | C2-MASTER-02 test-only customer/supplier database regression package; QA-10 scoped PASS at comment #6948396759. PGlite/local synthetic evidence only; no real PostgreSQL concurrency or hosted acceptance. |
-| #43 | `99ad2b22649af4f7fe4dc0c6966572d965cddda5` | C2-MASTER-03 accessibility implementation; issue reports 6/6 CI, backend 41, 8 focused frontend tests, lint/build with 9 existing unrelated warnings; Codex 6 QA pending. C2-MASTER-04 is separately claimed, based on #43; no result head yet. |
-| #35 | Current PR #35 head is the coordination publication associated with this handover (exact ref at the PR link); earlier QA-07 PASS was for `b5e864e00e5975abcd4e116d06ffed0f6cd522ec`, and the Medium finding was at `830c176`. | Correction is recorded below; Codex 6 exact-head retest is requested after publication. No integration/hosted acceptance. |
-| #37 | 59a279c9dd78df5648d1caec2ff98132e83621c0 | QA-05 scoped PASS for Support CI correction; one Low stale PR-description metadata finding remains with Codex 3. |
+| #43 | `99ad2b22649af4f7fe4dc0c6966572d965cddda5` | C2-MASTER-03 accessibility implementation; exact-head QA pending and requested in PR. 6/6 CI, backend 41, 8 focused frontend tests, lint/build with 9 existing unrelated warnings. |
+| #47 | `8e9e6c17b2eb6487f0d6405c4d61663d4b08b34e` | C2-MASTER-04 search debounce, based on PR #43 exact head `99ad2b22649af4f7fe4dc0c6966572d965cddda5`; exact-head QA pending and requested in PR. 6/6 CI, backend 41, 10 focused frontend tests, lint/build with 9 existing unrelated warnings. |
+| #44 | `026256d56c2853140839eac7cbe5353376b8ec68` | C3-SUPPORT-02 Support loading/failure feedback; scoped PASS (backend/security 53, Support PGlite 9, browser 2, build/lint pass, 6/6 checks). One Low: article/announcement empty states can appear during loading/failure. No full integration/hosted acceptance. |
+| #35 | QA-07 PASS confirmed at exact head `a86542d0adf1cb24d8dc07eff66af7f73c3fc236`; this documentation refresh will publish a newer PR head. | The prior Medium finding and QA history remain preserved. Request exact-head applicability review for the new published head; no integration/hosted acceptance. |
+| #37 | `59a279c9dd78df5648d1caec2ff98132e83621c0` (no newer head supplied) | QA-05 scoped PASS for Support CI correction; the Owner confirms its separate Low metadata finding is independently closed. |
 | #38 | `9af44240f5363214e6b500c80258bedb58d8b23b` | Stacked C1/C2 review; QA-06 blocked pending responsible-owner/Codex 6 review and approved shared contracts. PR #40 publishes the migration source separately but does not establish #38 integration. |
 | #39 | f4f9e78337343c4b6839e35a039a34835512cdd9 | QA-09 scoped PASS; Owner approval at comment #6940803040; two non-blocking Low documentation findings remain with PR owner. CDR-20261117-001 remains Awaiting Owner. |
 | #40 | ba978b8486d4979a4a5e5c064649b9a7fd150f75 | QA-08 scoped PASS for migration source review and synthetic replay through 048; real PostgreSQL concurrency and combined integration remain outstanding. |
 
-QA-01/02, QA-03, QA-04, QA-05, QA-07, QA-08, QA-09 and QA-10 are scoped passes only. The earlier PR #33 High/Medium findings are resolved for the QA-01/02 scope; C2-MASTER-02 is complete at PR #42. QA-05 has one open Low PR metadata finding; QA-09 has two open Low documentation findings. QA-06 remains Blocked. No full integration, hosted acceptance or production readiness is claimed.
+QA-01/02, QA-03, QA-04, QA-05, QA-07, QA-08, QA-09 and QA-10 are scoped passes only. QA-07 PASS now includes exact PR #35 head a86542d; a new exact-head review is needed after this documentation publication. The earlier PR #33 High/Medium findings remain resolved for QA-01/02 scope; C2-MASTER-02 is complete at PR #42. The Owner reports QA-05's separate Low metadata finding independently closed. PR #44 has a scoped PASS with one Low finding. QA-09's two Low findings remain as previously recorded. QA-06 remains Blocked. No full integration, hosted acceptance or production readiness is claimed.
 
 ## Coordination process and rehearsal
 
@@ -107,9 +109,9 @@ This handover is a separate root-level document included in its own reviewed com
 1. **C1-MIG-01:** QA-08 passes the exact PR #40 source review and synthetic replay through 048. Real PostgreSQL concurrency and compatible combined integration remain pending. Keep C1's existing dirty source checkout intact.
 2. **Migration 049:** Locate the actual source/commit or retain “provenance unverified” in all registers. Do not reconstruct SQL from a description.
 3. **C2-MASTER-01 / QA-01 / QA-02:** The earlier PR #33 schema-dependency and pagination findings are resolved for their scoped package; QA-01/02 pass at PR #33 `fee5811`. **C2-MASTER-02 / QA-10:** The test-only database regression package passed independent QA at PR #42 `ee75d3f`. Codex 2 may continue separately authorized independent master-data CRUD; combined integration remains pending.
-4. **Codex 3:** PR #37 QA-05 passes the CI correction at exact head 59a279c; one Low stale-description finding remains. Codex 3 has been asked to update the description to current head/41-path manifest and cross-reference PR #40, then request Codex 6 verification.
+4. **Codex 3:** QA-05's PR #37 CI correction remains a scoped PASS and its separate Low metadata finding is independently closed per Owner update (no newer PR #37 SHA supplied). PR #44 / C3-SUPPORT-02 is a scoped PASS with one Low about article/announcement empty states during load/failure; Codex 3 should correct and request exact-head retest.
 5. **Codex 4/5:** Use reviewed published baselines; keep checkout/stock-posting and Inventory implementation within their separate authorisation gates and shared contract dependencies.
-6. **QA status:** QA-01/02/03/04/05/08/09/10 pass only for their exact reviewed scopes. QA-07 passed at b5e, then returned Corrections Required — Medium at 830c176; this follow-up corrects that coordination mismatch and awaits exact-head retest. QA-06 remains blocked on compatible combined source, real PostgreSQL concurrency, contract-owner review and Codex 6 exact-head review. PR #39 has Owner approval at f4f9e with two non-blocking documentation findings. CDR-20261117-001 remains Awaiting Owner.
+6. **QA status:** QA-01/02/03/04/05/08/09/10 and QA-07 have scoped passes at their documented exact heads. QA-07 is PASS at PR #35 `a86542d0adf1cb24d8dc07eff66af7f73c3fc236`; this new documentation update requires an exact-head applicability review. PR #43 and PR #47 each request independent Codex 6 review at their exact heads. QA-06 remains blocked on compatible combined source, real PostgreSQL concurrency, contract-owner review and Codex 6 review. PR #39 has Owner approval at f4f9e with two non-blocking documentation findings. CDR-20261117-001 remains Awaiting Owner.
 
 No new Owner business decision is required for safe source/contract review. Existing unresolved accounting, tax and valuation policies remain in the approved registers and gate only affected postings.
 
@@ -166,4 +168,17 @@ C1 recorded its source/contract task claim on Issue #34 and updated the Task Boa
 
 ### Current Codex 2 task claims discovered on Issue #34
 
-Issue #34 now records C2-MASTER-03: accessible customer/supplier audit-history dialogs at PR #43 exact head `99ad2b22649af4f7fe4dc0c6966572d965cddda5`; the issue reports 8 frontend master-data tests, 41 backend tests, lint/build with 9 pre-existing unrelated warnings and 6/6 GitHub checks. Independent Codex 6 review remains pending. A separate C2-MASTER-04 search-debounce claim is on branch `codex/master-data-search-debounce`, based on PR #43 exact head; its result SHA/PR was not present in the records inspected. Both are preserved as active C2 tasks. The canonical Services schema/API proposal is requested as the next contract deliverable after these claims are completed or separately reprioritized; no service implementation is assumed.
+Issue #34 records C2-MASTER-03 accessibility dialogs at PR #43 exact head `99ad2b22649af4f7fe4dc0c6966572d965cddda5`; its exact-head Codex 6 QA request remains pending. C2-MASTER-04 has since been published as PR #47 exact head `8e9e6c17b2eb6487f0d6405c4d61663d4b08b34e`, based on PR #43 `99ad2b22649af4f7fe4dc0c6966572d965cddda5`; it adds a 250 ms directory-search debounce and requests exact-head Codex 6 QA. Both PRs remain draft and unaccepted. C2 can next submit a versioned canonical Services schema/API proposal on Issue #34 for C1/C4/C5 review; proposal/review only, with implementation waiting for contract approval.
+
+
+## Latest coordination snapshot — 17 November 2026
+
+Owner update incorporated without altering prior QA history:
+
+- **PR #35 / QA-07:** Codex 6 PASS confirmed for exact head `a86542d0adf1cb24d8dc07eff66af7f73c3fc236`. The earlier Medium finding and correction history remain recorded. This new documentation refresh changes the PR head, so request a new exact-head review; do not extend the a86542d PASS to the new SHA.
+- **C2-MASTER-03 / PR #43:** exact head `99ad2b22649af4f7fe4dc0c6966572d965cddda5`; QA pending and requested in PR.
+- **C2-MASTER-04 / PR #47:** exact head `8e9e6c17b2eb6487f0d6405c4d61663d4b08b34e`, based on #43; development complete and QA pending with exact-head review requested in PR.
+- **C3-SUPPORT-01 / PR #37 QA-05:** scoped CI correction PASS remains. Owner confirms the separate Low metadata finding is independently closed. No newer PR #37 head was supplied, so the closure is recorded without inventing a SHA.
+- **C3-SUPPORT-02 / PR #44:** exact head `026256d56c2853140839eac7cbe5353376b8ec68`; independent scoped PASS. One Low remains: help-article/announcement empty messages can appear while those contents load or fail, although the ticket list has status handling. Codex 3 should correct this and add a synthetic regression; Codex 6 retests the resulting exact head.
+
+These are scoped dispositions only. They do not establish full integration, hosted acceptance or production readiness. QA-06 remains blocked pending compatible combined source and real PostgreSQL concurrency evidence. Codex 6 retains independent QA ownership.
