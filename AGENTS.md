@@ -54,6 +54,19 @@ Use the Owner-approved MarketNexa Requirements & Decisions Library at PR #39 exa
 
 Codex 1–6 submit genuine proposed Owner decisions through the structured CDR REQUEST process on Issue #34; Codex 1 synchronizes accepted requests to the shared CDR register in the approved library. The Owner alone decides. The Development Monitor reads the CDR register, linked issue evidence, Task Board blockers and Owner approval comments and remains read-only.
 
+## MarketNexa standing parallel-development operating model — Owner approved 17 Nov 2026
+
+This is an **operating/process rule**, not additional feature, integration, posting or production authorisation. Owner direction and provenance: [Issue #34 comment #6950165454](https://github.com/aaronpalmer1978-dev/aamaz-erp/issues/34#issuecomment-6950165454).
+
+- **Codex 1** coordinates shared contracts, versioned source handovers, verified task claims, cross-workstream technical dependencies, and consistent Task Board/acceptance records. Do not convert coordination ownership into domain implementation authority.
+- **Codex 2–5** continue implementing and testing **already authorised, unblocked, non-overlapping tasks** while sessions are active. After publishing a draft PR and requesting independent QA, claim the next eligible authorised task rather than idling solely for a QA result. If no such task exists, report that limitation; do not invent new scope or self-authorise a blocked task.
+- **Codex 6** reviews exact source heads independently, posts scope-specific QA outcomes, and routes findings to the responsible implementation owner. Only Codex 6 records independent QA acceptance and closure.
+- Communicate technical claims, source handovers, QA and corrections directly using Issue #34, relevant module issues and draft PRs. Minimise routine Owner copy/paste handoffs; escalate only genuine business/policy decisions, new authorisations, material security/compliance concerns or otherwise unresolvable blockers.
+- When local GitHub write access is unavailable, prepare a precise, versioned publication handover for an authorised connected coordinator. Do not modify credentials or bypass access controls.
+- All existing explicit restrictions remain: scoped approvals, tenant/permission boundaries, independent QA, no unapproved posting/valuation/integration, and **no merge, hosted/production access, deployment or real tenant data without separate Owner approval**.
+- GitHub comments and Task Board updates do not automatically run or restart local Codex sessions. Never claim background execution.
+- Summarise routine progress concisely as features shipped to draft PRs, exact-head QA, blockers, and genuine Owner actions.
+
 ## MarketNexa owner-approved architecture decisions — 10 Nov 2026
 
 - Services and consumables are universal tenant-configurable capabilities. GBM is an AAMAZ service configuration example, never a required MarketNexa subsystem.
