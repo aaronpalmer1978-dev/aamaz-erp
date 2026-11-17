@@ -58,4 +58,19 @@ test('the contract fixture declares synthetic-only and non-production scope', ()
   assert.equal(contract.metadata.synthetic_only, true)
   assert.equal(contract.metadata.runtime_implementation_present, false)
   assert.equal(contract.metadata.posting_authorized, false)
+  assert.equal(contract.metadata.version, '0.2')
+  assert.deepEqual(contract.metadata.supported_visibility, ['internal', 'point_of_sale'])
+  assert.equal(contract.metadata.supported_visibility.includes('public_catalog'), false)
+})
+
+test('POS discovery projection is read-only catalog data without tax or fulfillment semantics', () => {
+  const { posProjection } = contract
+  assert.equal(posProjection.visibility, 'point_of_sale')
+  assert.equal(posProjection.is_active, true)
+  assert.equal(posProjection.price.amount, '45.00')
+  assert.equal(typeof posProjection.price.amount, 'string')
+  assert.equal('tax_treatment_ref' in posProjection.price, false)
+  for (const forbidden of ['quantity', 'line_total', 'sale_id', 'inventory_item_id', 'consumable_quantity']) {
+    assert.equal(forbidden in posProjection, false)
+  }
 })

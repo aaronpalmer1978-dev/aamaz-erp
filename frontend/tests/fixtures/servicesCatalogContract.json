@@ -1,7 +1,8 @@
 {
   "metadata": {
     "status": "proposal-fixture",
-    "version": "0.1",
+    "version": "0.2",
+    "supported_visibility": ["internal", "point_of_sale"],
     "synthetic_only": true,
     "runtime_implementation_present": false,
     "posting_authorized": false
@@ -36,6 +37,22 @@
     "is_active": true,
     "created_at": "2026-11-17T08:00:00Z",
     "updated_at": "2026-11-17T08:00:00Z"
+  },
+  "posProjection": {
+    "id": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+    "service_code": "REPAIR-01",
+    "service_name": "Small item repair",
+    "description": "Assessment and repair service",
+    "category": "Repair",
+    "is_active": true,
+    "visibility": "point_of_sale",
+    "price": {
+      "id": "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
+      "effective_on": "2026-11-17",
+      "amount": "45.00",
+      "currency_code": "AUD",
+      "price_basis": "fixed"
+    }
   },
   "priceRequest": {
     "effective_on": "2026-11-17",

@@ -1,7 +1,7 @@
-# MarketNexa Services Catalog Contract Proposal v0.1
+# MarketNexa Services Catalog Contract Proposal v0.2
 
-**Status:** Draft for Codex 1 / Codex 4 / Codex 5 review. Nothing here is an approved database or API contract.
-**Owner:** Codex 2. **Prepared:** 17 November 2026.
+**Status:** Draft revision responding to Codex 4's bounded POS review. Codex 1 shared-contract review and Codex 6 independent QA remain pending. Nothing here is an approved database or API contract.
+**Owner:** Codex 2. **Prepared:** 17 November 2026. **Supersedes:** proposal v0.1 at PR #49's initial head.
 **Scope:** Tenant-owned service definitions, catalog visibility, references to service price records, and read/write API shape. This is a proposal only: no migration, runtime endpoint, service transaction, posting, or shared policy is introduced.
 
 ## 1. Requirements and source alignment
@@ -19,7 +19,7 @@ Read-only source inspection included the latest available Codex 1 worktree at co
 - Service revenue, service fulfilment, optional physical consumable use, tax treatment and accounting are separate typed records owned by their respective approved contracts. This proposal creates none of those records.
 - GBM, prizes, machines, tokens, 3D printing and manufacturing equipment are not required fields or global enumerations.
 - A price response is catalog information only. It is not a tax determination, checkout snapshot, receivable, tender, revenue event, or accounting instruction.
-- Public visibility is a publication preference only. It must never bypass authentication, tenant membership, RLS, or a separately approved public-catalog security design.
+- Anonymous/public catalog exposure is outside v1 and requires a separate approved security and publication contract. No visibility value bypasses authentication, tenant membership or RLS.
 
 ## 3. Proposed data model (subject to C1/C4/C5 review)
 
@@ -33,13 +33,13 @@ Read-only source inspection included the latest available Codex 1 worktree at co
 | `service_name` | text, required, trimmed, 1–160 chars | Universal display name. |
 | `description` | nullable text, max 2,000 chars | Optional tenant-authored description. |
 | `category`, `sub_category` | nullable trimmed text, max 100 chars each | Tenant-defined classifications; no global industry-specific enum. |
-| `visibility` | proposed enum `internal`, `point_of_sale`, `public_catalog`; default `internal` | Intended discovery surface. External/public exposure requires a separate approved route and controls. |
+| `visibility` | proposed v1 enum `internal`, `point_of_sale`; default `internal` | Intended authenticated discovery surface only. Anonymous/public-catalog exposure is deferred to a separately approved contract. |
 | `is_active` | boolean, default true | Availability state; set false to archive/deactivate without deleting history. |
 | `created_at`, `updated_at` | timestamptz | Standard record timestamps. |
 
 Suggested database constraints: `UNIQUE (business_id,id)`, a tenant-scoped case-folded unique index on `service_code`, `CHECK` constraints matching the above lengths/trim rules, and immutable `id`, `business_id`, and `created_at` on update. There must be no cascade delete of referenced services. A service that is inactive remains readable in authorized historical contexts, but cannot be selected for a new catalog sale by default; the exact historical/API rule requires C1/C4 agreement.
 
-`visibility` is a proposed presentation field, not authorization. Codex 4 should review whether these values fit POS discovery, and Codex 1 should review whether `public_catalog` belongs in this first contract or should remain a future extension.
+`visibility` is a proposed presentation field, not authorization. `point_of_sale` is the POS discovery value; `internal` is excluded from new-sale discovery. Public/anonymous catalog visibility is not part of v1. It cannot be added later as a presentation-only change because external exposure needs a separate authorization and security review.
 
 ### 3.2 Service price reference
 
@@ -68,7 +68,7 @@ All paths are tenant-scoped and authenticated: `/api/business/{business_id}/serv
 
 | Method / path | Purpose | Proposed permission |
 |---|---|---|
-| `GET /services` | Filter/search and page tenant services. Stable order `(service_name ASC, id ASC)`; support `q`, `include_inactive`, `visibility`, `limit` (1–200), `offset` (>=0). | `services_catalog.view` |
+| `GET /services` | Filter/search and page tenant services. Stable order `(service_name ASC, id ASC)`; support `q`, `include_inactive` (default false), `visibility`, `limit` (1–200), `offset` (>=0). New-sale discovery explicitly uses `visibility=point_of_sale` and active services only; inactive/historical reads are a separate authorized management/history use. | `services_catalog.view` |
 | `POST /services` | Create a service definition only; no price, inventory or transaction side effect. | `services_catalog.create` |
 | `GET /services/{service_id}` | Read one service. | `services_catalog.view` |
 | `PATCH /services/{service_id}` | Edit supplied descriptive/configuration fields; reject empty patch, null required fields, or tenant/identity changes. | `services_catalog.edit` |
@@ -121,7 +121,32 @@ Content-Type: application/json
 
 The server supplies UUID, tenant, and timestamps. The client may not supply or change `id`, `business_id`, `created_at`, `updated_at`, price IDs, inventory IDs, tax rules, or accounting fields. Unknown properties are rejected.
 
-### 4.2 List / price examples
+### 4.2 POS discovery projection (proposal only)
+
+For new-sale discovery the caller requests active services with `visibility=point_of_sale`. The candidate read projection is:
+
+```json
+{
+  "id": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+  "service_code": "REPAIR-01",
+  "service_name": "Small item repair",
+  "description": "Assessment and repair service",
+  "category": "Repair",
+  "is_active": true,
+  "visibility": "point_of_sale",
+  "price": {
+    "id": "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
+    "effective_on": "2026-11-17",
+    "amount": "45.00",
+    "currency_code": "AUD",
+    "price_basis": "fixed"
+  }
+}
+```
+
+The POS projection omits `tax_treatment_ref`; tax ownership and any sale-time tax snapshot belong to the separate Mod 7 / Mod 2 contracts. POS may display the exact catalog amount, currency and basis but this contract defines no quantity interpretation, line total, conversion, tax calculation, fulfilment, or transaction write. Missing-price behavior and whether zero/quote services can be selected remain unresolved. `fixed`, `per_unit`, `per_time`, and `quote` remain candidate price-basis labels only until C1/C5 and UOM review approve their semantics.
+
+### 4.3 Management list / price examples
 
 ```json
 {
@@ -210,10 +235,10 @@ Any future service-consumable relation must point to the canonical tenant-owned 
 
 | Reviewer | Questions / required confirmation |
 |---|---|
-| Codex 1 (contract owner) | Confirm table naming, UUID/tenant/audit/RLS conventions, composite uniqueness, permission module key/defaults, REST vs RPC write pattern, soft-archive rules, price history/idempotency reuse, and whether visibility belongs in v1. Publish a reviewed contract/source baseline before implementation. |
-| Codex 4 (POS) | Confirm catalog discovery needs and the minimal fields needed for read-only product/service browsing. Confirm that price basis is sufficient and no fulfillment, sale, tender or tax fields leak into catalog writes. |
+| Codex 1 (contract owner) | Confirm table naming, UUID/tenant/audit/RLS conventions, composite uniqueness, permission module key/defaults, REST vs RPC write pattern, soft-archive rules, and price-history/idempotency reuse. Publish a reviewed contract/source baseline before implementation. |
+| Codex 4 (POS) | The v0.2 revision incorporates the bounded review: active POS visibility filtering, a minimal read projection, opaque price-version reference, exact amount/currency/basis, no POS arithmetic, and no tax reference in the POS projection. POS implementation review remains separate. |
 | Codex 5 (Inventory) | Confirm the explicit separation and the future service-to-canonical-inventory reference boundary. No consumable table or posting is requested in this proposal. |
 | Codex 1 / Codex 7 tax owner | Define tax reference shape and how service prices become tax snapshots. No tax class, rate, inclusive/exclusive choice, or calculation is selected here. |
-| Owner, only if needed | Resolve business policies if reviewers identify them: allowed visibility choices; quote/zero-price treatment; service pricing basis; service edit/archive behavior when referenced; default staff/Admin price rights; and sale-time tax presentation. |
+| Owner, only if a genuine business choice remains | Confirm whether zero-priced or quote-only services may be offered or selected for sale, and any business-specific restrictions on service price bases. Permission defaults and API mechanics belong to C1; tax treatment requires the Mod 7 contract and applicable professional review. |
 
 **Implementation gate:** C1/C4/C5 review and an explicit versioned shared contract are required before Codex 2 creates tables, production APIs, permission keys or runtime behavior. Separate Owner approval remains required for unresolved business policy. Hosted or live-system validation is not covered.
