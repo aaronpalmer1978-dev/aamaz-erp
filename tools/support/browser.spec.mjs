@@ -893,3 +893,43 @@ test('retries lead assignment idempotently without duplicating audit events',asy
  expect(finalTicket.events.filter(event=>event.action==='assigned')).toHaveLength(1)
  await page.getByRole('button',{name:'End local session'}).click()
 })
+
+test('rejects tenant-audience credentials on operator assignment mutations',async({page})=>{
+ page.setDefaultTimeout(5000)
+ await connect(page,'tenant',staff)
+ await expect(page.getByRole('status')).toHaveText('Support loaded.',{timeout:45000})
+ await page.getByLabel('Subject',{exact:true}).fill('Synthetic tenant-audience assignment denial')
+ await page.getByRole('combobox',{name:'Category'}).selectOption('access')
+ await page.getByLabel('Description',{exact:true}).fill('A tenant identity cannot use operator assignment endpoints.')
+ const createdResponse=page.waitForResponse(response=>response.request().method()==='POST'&&response.url().includes(`/api/business/${A}/support/tickets`))
+ await page.getByRole('button',{name:'Submit ticket',exact:true}).click()
+ const created=await (await createdResponse).json()
+ await expect(page.getByRole('heading',{name:'Synthetic tenant-audience assignment denial',exact:true})).toBeVisible({timeout:45000})
+
+ const endpoint=`http://127.0.0.1:8013/api/operator/support/business/${A}/tickets/${created.id}`
+ const operatorAuth=`Bearer ${token('operator',lead)}`
+ const beforeResponse=await page.request.get(endpoint,{headers:{Authorization:operatorAuth}})
+ expect(beforeResponse.status()).toBe(200)
+ const before=await beforeResponse.json()
+ const assignment=await page.request.post(`${endpoint}/assignments`,{
+  data:{operator_id:agent,version:before.version},
+  headers:{Authorization:operatorAuth,'Idempotency-Key':'synthetic-lead-assignment-before-audience-denial'},
+ })
+ expect(assignment.status()).toBe(200)
+ const assigned=await assignment.json()
+ expect(assigned.assigned_id).toBe(agent)
+
+ const denied=await page.request.post(`${endpoint}/assignments`,{
+  data:{operator_id:agent2,version:assigned.version},
+  headers:{Authorization:`Bearer ${token('tenant',staff)}`,'Idempotency-Key':'synthetic-tenant-audience-assignment-denial'},
+ })
+ expect(denied.status()).toBe(401)
+
+ const afterResponse=await page.request.get(endpoint,{headers:{Authorization:operatorAuth}})
+ expect(afterResponse.status()).toBe(200)
+ const after=await afterResponse.json()
+ expect(after.assigned_id).toBe(agent)
+ expect(after.version).toBe(assigned.version)
+ expect(after.events.filter(event=>event.action==='assigned')).toHaveLength(1)
+ await page.getByRole('button',{name:'End local session'}).click()
+})
