@@ -526,3 +526,15 @@ Previous local Stage 2 evidence in this register records migration validation th
 **Result:** the exact committed migration applies to the empty test DB and the test's first 28 assertions pass, including fail-closed unit preflights. When the fixture inserts an existing movement and replays 037, the migration fails with `Stock movements are immutable; record a linked correction` during the `inventory_item_id` backfill. The process exited 1 at that assertion. The current dirty C1 candidate contains a transactional trigger drop/recreate around that metadata-only backfill; the earlier full local PGlite suite passed 701 assertions across 21 scripts against that candidate.
 
 **Assessment:** migration 037 as published in PR #32 is not compatible with this synthetic populated-history upgrade case. The local candidate is not published, and the repository instruction forbids editing a migration already in history. No real PostgreSQL migration/concurrency claim is made from this PGlite reproduction. Do not approve PR #32 for populated-history migration until the Owner resolves the source constraint, the corrected exact package passes disposable upgrade tests, and Codex 6 independently reviews it.
+
+## Migration 037 populated legacy movement correction — 17 November 2026
+
+**Exact published source:** PR #32, branch `codex/shared-physical-inventory-baseline`, commit `d63fff023518d22fc915bd96974d6c54f7ae76e8` (new commit; no amend/rebase/history rewrite; PR remains draft).
+
+**Changed files:** `supabase/migrations/202611090037_shared_physical_inventory_identity.sql`; `tests/database/physical-inventory-identity.test.mjs`.
+
+**Focused validation:** `node physical-inventory-identity.test.mjs` — **PASS, 34 assertions**. Synthetic cases cover missing-unit fail-closed rollback, forced movement-backfill failure, schema and historical movement/audit preservation, trigger restoration/enforcement after failure, successful metadata-only backfill, and repeatability in a second fresh PGlite database.
+
+**Ordered-chain regression:** an isolated temporary overlay used current regression scripts and 44 ordered migrations through 048; `npm test` — **PASS, 706 assertions across 21 scripts**. A first attempt with the older PR #32-only test suite failed at an outdated assertion after later migrations changed the expected product behavior; rerunning with the matching current 048 suite passed. The PR #32 branch's own `npm test` (001–037) also passed. The overlay was local and synthetic only.
+
+**Limitations / disposition:** PGlite sequential tests do not prove real PostgreSQL concurrent-session behavior, hosted Auth/PostgREST/RLS behavior or production readiness. Codex 6 independent review was requested on PR #32 and remains pending; do not mark QA accepted, merge or deploy. No shared/hosted/production database or live AAMAZ data was accessed. Migration 049 source provenance remains unverified.

@@ -182,3 +182,7 @@ The GitHub coordination PRs are source-code review packages, not imports or chan
 ## Migration 037 legacy-history verification — 17 November 2026
 
 This is a new-application migration compatibility finding, not a claim about legacy Apps Script behavior. The exact committed PR #32 migration 037 was replayed in isolated PGlite after creating a synthetic pre-existing stock movement. Its `inventory_item_id` backfill is rejected by the append-only movement trigger (`Stock movements are immutable; record a linked correction`). C1's unpublished candidate temporarily drops and recreates the trigger within the migration transaction for a metadata-only update; that candidate passed the current PGlite chain. Because 037 is already in Git history, the published package is blocked until the Owner resolves the migration-source constraint. No workbook rows or live movements were inspected or changed.
+
+## New-application schema compatibility correction — 17 November 2026
+
+This is not a change to legacy Apps Script behavior. Migration 037's populated-history upgrade is corrected in draft PR #32 commit `d63fff023518d22fc915bd96974d6c54f7ae76e8`; local synthetic tests pass through 048. No legacy workbook or Apps Script source was edited or executed. The local record referring to migration 049 still lacks a replayable SQL source in the reviewed repository, so provenance and inclusion in any reproducible chain remain unverified.

@@ -40,9 +40,9 @@ The C1 source worktree is `codex/complete-inventory-source-handover` at `03c4fad
 
 The current source audit shows filename ordering 033–036, 037, then 038–048. This is not yet an integration approval: the full unpublished package needs a path-limited review, compatibility/legacy upgrade checks and independent QA. PR #33's high `inventory_item_id` dependency on migration 037 and medium customer/supplier pagination finding remain open; do not integrate it until Codex 2 corrects it and actual schema/API regression passes.
 
-### Newly reproduced package blocker: migration 037 with legacy movement history
+### Original QA finding: migration 037 with legacy movement history (superseded by latest correction)
 
-An isolated PGlite copy using exact committed PR #32 migration 037, migrations 001–036 and a synthetic pre-existing stock movement passes the test's first 28 checks, then fails the 037 metadata backfill with `Stock movements are immutable; record a linked correction`. The dirty C1 candidate has a 10-line transactional trigger drop/recreate around the locked metadata-only backfill and the full 001–048 synthetic PGlite suite passes against it. That correction remains uncommitted, and repository instructions say not to edit migrations already in Git history. Thus migration-source publication is blocked pending Owner resolution of whether the already-unmerged PR #32 migration may be corrected in a new commit (without rewriting Git history), or whether populated legacy movement histories must remain unsupported. The latter would prevent the intended safe upgrade for existing businesses. No PostgreSQL server, production data or live business history was used.
+An isolated PGlite copy using the original PR #32 migration 037, migrations 001–036 and a synthetic pre-existing stock movement passed the first 28 checks, then failed the `inventory_item_id` metadata backfill because the immutable trigger rejected the update. This was the finding that led to the Owner-approved correction now published as PR #32 commit `d63fff023518d22fc915bd96974d6c54f7ae76e8`. The corrective migration and focused rollback/success tests are documented in the latest section below. No PostgreSQL production service, live business data or Sheets were used.
 
 ### Test evidence recorded for the current C1 source snapshot
 
@@ -83,7 +83,7 @@ This handover is a separate root-level document included in its own reviewed com
 
 ## Current blockers and next work
 
-1. **C1-MIG-01:** Resolve the 037 migration-source constraint first. Then complete path-limited review of unpublished migrations 033–036 and 038–048, validate dependencies/legacy history, package the exact ordered source and request Codex 6 review. Keep C1's existing dirty files intact.
+1. **C1-MIG-01:** The 037 correction is published; await independent Codex 6 retest, then complete path-limited review of unpublished migrations 033–036 and 038–048, validate dependencies/legacy history and package the exact ordered source. Keep C1's existing dirty files intact.
 2. **Migration 049:** Locate the actual source/commit or retain “provenance unverified” in all registers. Do not reconstruct SQL from a description.
 3. **C2-MASTER-01 / QA-01 / QA-02:** Codex 2 to resolve PR #33's migration-037 dependency and deterministic pagination, then test against a compatible actual schema/API before independent Codex 6 review.
 4. **Codex 3:** Publish a path-limited Support package excluding Inventory-owned documentation; coordinate through issue #36.
@@ -97,3 +97,13 @@ No new Owner business decision is required to continue the migration-source audi
 - No merge to `main`, deployment, hosted database/schema change, production action, original AAMAZ/Smiddy's data access, live Sheets access, destructive Git/database operation, or new POS/Inventory posting implementation.
 - No claim that all six Codex sessions ran, that the Live Development Monitor read the board, that migration 049 is reproducible, or that current PGlite/backend/UI checks establish hosted or real-PostgreSQL acceptance.
 - Existing source-integration worktree and all uncommitted files remain preserved. Next source handover should be a reviewed exact-path commit/PR only after migration dependency review and secret/sensitive-data scan.
+
+## Latest migration 037 correction and validation — 17 November 2026
+
+The Owner-approved migration-source exception was applied as a new commit, without rewriting Git history: `d63fff023518d22fc915bd96974d6c54f7ae76e8` on `codex/shared-physical-inventory-baseline`, published to the existing draft PR #32. It changes exactly two files: migration 037 and `tests/database/physical-inventory-identity.test.mjs`. The migration drops only `trg_business_stock_movements_immutable` around the metadata-only movement identity update, then recreates the same trigger/function within the existing migration transaction. A failure rolls back the schema and trigger DDL.
+
+The focused test passed **34 assertions**. Current tests in an isolated temporary overlay applied **44 ordered migration files through 048** and `npm test` passed **706 assertions across 21 scripts**. PR branch `npm test` through migration 037 also passed. Tests cover fail-closed unit preflight, forced failure after trigger drop, schema/trigger rollback restoration, all historical movement fields and prior audit records preserved, successful backfill, immutability afterward, and a second fresh synthetic database. PGlite is sequential; these results do not establish real-PostgreSQL concurrency or hosted Auth/PostgREST behavior.
+
+Codex 6 was asked on PR #32 to independently retest the exact commit; no QA disposition has been received, so QA is pending. The PR remains draft and unmerged. Migration 049 still has no replayable SQL in the inspected source; its local history record is not sufficient provenance. The dirty source-integration worktree remains untouched (31 modified tracked paths and 66 untracked paths); migrations 033–036 and 038–048 still need path-limited packaging/review. No shared/hosted/production database, original AAMAZ/Smiddy's data or live Sheets were accessed.
+
+This latest result supersedes the earlier handover paragraph that described the 037 migration-source exception as awaiting Owner direction. Remaining source-integration work is independent Codex 6 retest, review/package of 033–048, and locating (or continuing to mark unavailable) the exact migration 049 source.

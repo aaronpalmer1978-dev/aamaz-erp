@@ -280,3 +280,7 @@ Migration 049 and connected Owner API checks succeeded against the preserved loc
 ## Migration-package compatibility correction — 17 November 2026
 
 The shared physical inventory behavior is locally verified only against C1's dirty candidate migration 037. A separate synthetic replay using the committed PR #32 version and an existing legacy movement fails at the metadata backfill because the append-only movement trigger rejects updates. The candidate adds a trigger-aware metadata-only backfill, but it is an unpublished edit to a migration already in Git history. Therefore the implementation remains locally evidenced while the published source package is **blocked for upgrade compatibility and independent QA**. No downstream module may treat PR #32 as migration-ready for populated legacy history.
+
+## Shared physical inventory migration status — 17 November 2026
+
+The shared physical inventory feature remains **implemented locally; published migration compatibility correction awaiting independent QA**. PR #32 now contains correction commit `d63fff023518d22fc915bd96974d6c54f7ae76e8`; synthetic checks verify historical row preservation, audit preservation, trigger rollback/restoration and successful backfill. This does not make unpublished location/stocktake migrations 038–048 part of the published baseline, and it does not authorize stock posting, merge or deployment. Migration 049 remains source-unverified.
