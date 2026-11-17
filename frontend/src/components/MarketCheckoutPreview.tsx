@@ -41,6 +41,9 @@ function MarketCheckoutPreviewSession({ business }: { business: BusinessContext 
   const [phase, setPhase] = useState<'edit' | 'review'>('edit')
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
+  const [reloadProducts, setReloadProducts] = useState(0)
+  const [reloadPrice, setReloadPrice] = useState(0)
+  const [announcement, setAnnouncement] = useState('')
 
   useEffect(() => {
     let active = true
@@ -60,13 +63,18 @@ function MarketCheckoutPreviewSession({ business }: { business: BusinessContext 
     }
     void load()
     return () => { active = false }
-  }, [business.id])
+  }, [business.id, reloadProducts])
 
   const selected = products.find(product => product.id === selectedId)
   const selectedPriceState = selected && priceState?.productId === selected.id ? priceState : null
   const selectedPrice = selectedPriceState?.status === 'ready' ? selectedPriceState.price : null
   const priceLoading = Boolean(selected && selectedPriceState?.status !== 'ready' && selectedPriceState?.status !== 'error')
   const priceError = selectedPriceState?.status === 'error' ? selectedPriceState.error : ''
+
+  const invalidQuantities = basket.filter(line => {
+    const quantity = Number(line.quantity)
+    return !Number.isFinite(quantity) || quantity <= 0
+  })
 
   useEffect(() => {
     if (!selectedId) return
@@ -87,7 +95,7 @@ function MarketCheckoutPreviewSession({ business }: { business: BusinessContext 
     }
     void loadPrice()
     return () => { active = false }
-  }, [business.id, selectedId])
+  }, [business.id, selectedId, reloadPrice])
 
   function addProduct() {
     if (!selected || !selectedPrice) return
@@ -111,29 +119,37 @@ function MarketCheckoutPreviewSession({ business }: { business: BusinessContext 
     setBasket([])
     setSelectedId('')
     setPhase('edit')
+    setAnnouncement('Preview cancelled. The basket has been cleared.')
   }
 
-  return <section className="market-checkout" aria-labelledby="market-checkout-title">
+  return <section className="market-checkout" aria-labelledby="market-checkout-title" aria-busy={loading}>
     <div className="market-checkout-heading">
       <div><span className="market-checkout-eyebrow">Product preview</span><h3 id="market-checkout-title">Checkout preview</h3>
         <p>Preview current product prices and quantities. This checkout is not saved.</p></div>
       <span className="market-checkout-unsaved" role="status">Not saved</span>
     </div>
     {error && <div className="market-checkout-error" role="alert">{error}</div>}
-    {loading ? <p role="status" aria-live="polite">Loading products and current prices…</p> : error ? null : products.length === 0 ?
+    {announcement && <p role="status" aria-live="polite">{announcement}</p>}
+    {loading ? <p role="status" aria-live="polite">Loading products and current prices…</p> : error ? <button type="button" onClick={() => {
+      setError('')
+      setLoading(true)
+      setReloadProducts(value => value + 1)
+    }}>Retry product loading</button> : products.length === 0 ?
       <p className="market-checkout-empty">No active products are available for preview.</p> : <>
         <div className="market-checkout-controls">
           <label htmlFor="market-checkout-product">Product</label>
           <select id="market-checkout-product" value={selectedId} onChange={event => {
-            const productId = event.target.value
-            setSelectedId(productId)
-            setPriceState(productId ? { productId, status: 'loading', price: null } : null)
+            setSelectedId(event.target.value)
           }} disabled={phase === 'review'}>
             <option value="">Choose a product</option>{products.map(product => <option key={product.id} value={product.id}>{product.sku} · {product.product_name}</option>)}
           </select>
           {selected && <span className="market-checkout-price" aria-live="polite" role={priceError ? 'alert' : undefined}>
             {priceError ? priceError : priceLoading ? 'Loading current price…' : selectedPrice ? `Current price: ${selectedPrice.price_inclusive}` : 'No current price is available for this product.'}
           </span>}
+          {selected && priceError && <button type="button" onClick={() => {
+            setPriceState({ productId: selected.id, status: 'loading', price: null })
+            setReloadPrice(value => value + 1)
+          }}>Retry current price</button>}
           <button type="button" onClick={addProduct} disabled={!selected || !selectedPrice || phase === 'review'}>Add product</button>
         </div>
         {basket.length === 0 ? <p className="market-checkout-empty">Your preview basket is empty.</p> : <div className="market-checkout-basket">
@@ -144,14 +160,17 @@ function MarketCheckoutPreviewSession({ business }: { business: BusinessContext 
               <span>Current price: {line.price?.price_inclusive ?? 'Unavailable'}</span></div>
             {phase === 'edit' ? <>
               <label htmlFor={`quantity-${line.product.id}`}>Quantity</label>
-              <input id={`quantity-${line.product.id}`} type="number" min="0.001" step="any" value={line.quantity}
+              <input id={`quantity-${line.product.id}`} type="number" min="0" step="any" value={line.quantity}
+                aria-invalid={!Number.isFinite(Number(line.quantity)) || Number(line.quantity) <= 0}
+                aria-describedby={!Number.isFinite(Number(line.quantity)) || Number(line.quantity) <= 0 ? `quantity-help-${line.product.id}` : undefined}
                 onChange={event => updateQuantity(line.product.id, event.target.value)} />
+              {(!Number.isFinite(Number(line.quantity)) || Number(line.quantity) <= 0) && <span id={`quantity-help-${line.product.id}`} className="market-checkout-error" role="alert">Enter a quantity greater than zero.</span>}
               <button type="button" className="market-checkout-remove" onClick={() => removeProduct(line.product.id)} aria-label={`Remove ${line.product.product_name}`}>Remove</button>
             </> : <span>Quantity: {line.quantity}</span>}
           </li>)}</ul>
         </div>}
         <div className="market-checkout-actions">
-          {phase === 'edit' ? <button type="button" disabled={basket.length === 0} onClick={() => setPhase('review')}>Review preview</button>
+          {phase === 'edit' ? <button type="button" disabled={basket.length === 0 || invalidQuantities.length > 0} onClick={() => setPhase('review')}>Review preview</button>
             : <button type="button" className="market-checkout-secondary" onClick={() => setPhase('edit')}>Back to editing</button>}
           <button type="button" className="market-checkout-secondary" disabled={basket.length === 0} onClick={cancelPreview}>Cancel preview</button>
         </div>
