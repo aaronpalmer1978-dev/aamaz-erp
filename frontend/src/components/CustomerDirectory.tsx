@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { Archive, ClipboardList, Edit3, RotateCcw, Users, X } from 'lucide-react'
 import type { BusinessContext } from './AuthGate'
 import { supabase } from '../lib/supabase'
+import { MASTER_DATA_PAGE_SIZE, buildMasterDataPageParams, nextPageOffset, pageNumber, previousPageOffset } from '../lib/masterDataPaging'
 import './CustomerDirectory.css'
 
 const CUSTOMER_TYPES = ['Individual', 'Business', 'Internal', 'Personal'] as const
@@ -34,7 +35,7 @@ type CustomerEvent = {
   details: { changed_fields?: string[] }
   created_at: string
 }
-type CustomerResponse = { customers: Customer[]; limit: number }
+type CustomerResponse = { customers: Customer[]; limit: number; offset: number; has_more: boolean }
 type AuditResponse = { events: CustomerEvent[]; limit: number }
 type FormValues = {
   source_customer_id: string
@@ -79,6 +80,8 @@ export default function CustomerDirectory({ business }: { business: BusinessCont
   const [customers, setCustomers] = useState<Customer[]>([])
   const [query, setQuery] = useState('')
   const [includeInactive, setIncludeInactive] = useState(false)
+  const [pageOffset, setPageOffset] = useState(0)
+  const [hasMore, setHasMore] = useState(false)
   const [loading, setLoading] = useState(true)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -99,39 +102,47 @@ export default function CustomerDirectory({ business }: { business: BusinessCont
       return
     }
     try {
-      const params = new URLSearchParams()
-      if (query.trim()) params.set('q', query.trim())
-      if (includeInactive) params.set('include_inactive', 'true')
+      const params = buildMasterDataPageParams(query, includeInactive, pageOffset)
       const suffix = params.size ? '?' + params.toString() : ''
       const result = await api<CustomerResponse>(root + '/customers' + suffix)
       setCustomers(result.customers)
+      setHasMore(result.has_more)
       setError('')
     } catch (caught) {
       setCustomers([])
+      setHasMore(false)
       setError(caught instanceof Error ? caught.message : 'Unable to load customers')
     } finally {
       setLoading(false)
     }
-  }, [canManage, includeInactive, query, root])
+  }, [canManage, includeInactive, pageOffset, query, root])
 
   useEffect(() => {
     let current = true
     if (!canManage) return () => { current = false }
-    const params = new URLSearchParams()
-    if (query.trim()) params.set('q', query.trim())
-    if (includeInactive) params.set('include_inactive', 'true')
+    const params = buildMasterDataPageParams(query, includeInactive, pageOffset)
     const suffix = params.size ? '?' + params.toString() : ''
     void api<CustomerResponse>(root + '/customers' + suffix)
-      .then(result => { if (current) { setCustomers(result.customers); setError('') } })
+      .then(result => { if (current) { setCustomers(result.customers); setHasMore(result.has_more); setError('') } })
       .catch(caught => {
         if (current) {
           setCustomers([])
+          setHasMore(false)
           setError(caught instanceof Error ? caught.message : 'Unable to load customers')
         }
       })
       .finally(() => { if (current) setLoading(false) })
     return () => { current = false }
-  }, [canManage, includeInactive, query, root])
+  }, [canManage, includeInactive, pageOffset, query, root])
+
+  async function refreshFromFirstPage() {
+    setLoading(true)
+    if (pageOffset !== 0) {
+      setPageOffset(0)
+      return
+    }
+    await reload()
+  }
 
   function beginEdit(customer: Customer) {
     setEditingId(customer.id)
@@ -190,8 +201,7 @@ export default function CustomerDirectory({ business }: { business: BusinessCont
         setNotice('Customer created.')
       }
       cancelEdit()
-      setLoading(true)
-      await reload()
+      await refreshFromFirstPage()
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : 'Unable to save customer')
     } finally {
@@ -207,8 +217,7 @@ export default function CustomerDirectory({ business }: { business: BusinessCont
     try {
       await api(root + '/customers/' + customer.id, 'PATCH', { is_active: isActive })
       setNotice(isActive ? 'Customer reactivated.' : 'Customer deactivated.')
-      setLoading(true)
-      await reload()
+      await refreshFromFirstPage()
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : 'Unable to update customer')
     } finally {
@@ -276,8 +285,8 @@ export default function CustomerDirectory({ business }: { business: BusinessCont
 
       <section className="cd-panel" aria-label="Customer list">
         <div className="cd-toolbar">
-          <label className="cd-search">Search name or customer ID<input value={query} onChange={event => { setLoading(true); setError(''); setQuery(event.target.value) }} maxLength={80} /></label>
-          <label className="cd-toggle"><input type="checkbox" checked={includeInactive} onChange={event => { setLoading(true); setError(''); setIncludeInactive(event.target.checked) }} /> Include inactive</label>
+          <label className="cd-search">Search name or customer ID<input value={query} onChange={event => { setLoading(true); setError(''); setPageOffset(0); setQuery(event.target.value) }} maxLength={80} /></label>
+          <label className="cd-toggle"><input type="checkbox" checked={includeInactive} onChange={event => { setLoading(true); setError(''); setPageOffset(0); setIncludeInactive(event.target.checked) }} /> Include inactive</label>
         </div>
         <div className="cd-table-wrap">
           <table className="cd-table">
@@ -301,7 +310,12 @@ export default function CustomerDirectory({ business }: { business: BusinessCont
             </tbody>
           </table>
         </div>
-        <p className="cd-muted cd-footnote">Showing up to 100 matching customers. Customer names, contact and address values are omitted from audit history.</p>
+        <div className="cd-actions" aria-label="Customer list pages">
+          <button className="cd-button cd-secondary" type="button" onClick={() => setPageOffset(offset => previousPageOffset(offset))} disabled={loading || pageOffset === 0}>Previous</button>
+          <span className="cd-muted">Page {pageNumber(pageOffset)} · showing up to {MASTER_DATA_PAGE_SIZE}</span>
+          <button className="cd-button cd-secondary" type="button" onClick={() => setPageOffset(offset => nextPageOffset(offset, hasMore))} disabled={loading || !hasMore}>Next</button>
+        </div>
+        <p className="cd-muted cd-footnote">Customer names, contact and address values are omitted from audit history.</p>
       </section>
 
       {auditCustomer && (

@@ -30,7 +30,8 @@ def test_owner_creates_supplier_from_synthetic_source_headers(monkeypatch):
                 'supplier_name': '  ' + source['Supplier Name'] + '  ',
                 'website': source['Website'],
                 'contact_name': source['Contact Name'],
-                'email': source['Email'],
+                # The fixture stays on the reserved .invalid domain; EmailStr rejects reserved domains, so the API-format test uses documentation-only example.com.
+                'email': source['Email'].replace('@example.invalid', '@example.com'),
                 'phone': source['Phone'],
             },
         )
@@ -40,6 +41,7 @@ def test_owner_creates_supplier_from_synthetic_source_headers(monkeypatch):
     assert captured['business_id'] == BUSINESS
     assert captured['token'] == 'test-token'
     expected = dict(fixture['expected_api_payload'], business_id=BUSINESS)
+    expected['email'] = expected['email'].replace('@example.invalid', '@example.com')
     assert captured['payload'] == expected
 
 
@@ -68,7 +70,7 @@ def test_owner_supplier_search_is_business_scoped_and_hides_inactive_by_default(
     with TestClient(main.app) as client:
         response = client.get(f'/api/business/{BUSINESS}/suppliers?q=SYN-00')
     assert response.status_code == 200
-    assert response.json() == {'suppliers': [], 'limit': 100}
+    assert response.json() == {'suppliers': [], 'limit': 100, 'offset': 0, 'has_more': False}
     assert captured['business_id'] == BUSINESS
     assert captured['params']['is_active'] == 'eq.true'
     assert captured['params']['or'] == (
@@ -76,6 +78,45 @@ def test_owner_supplier_search_is_business_scoped_and_hides_inactive_by_default(
         'legacy_supplier_id.ilike.*SYN-00*)'
     )
     assert captured['params']['order'] == 'supplier_name.asc'
+    assert captured['params']['limit'] == '101'
+    assert captured['params']['offset'] == '0'
+
+
+def test_supplier_list_paginates_with_lookahead(monkeypatch):
+    set_context('owner')
+    captured = {}
+
+    async def request(method, business_id, token, **kwargs):
+        captured.update(kwargs)
+        return [{'id': str(index)} for index in range(3)]
+
+    monkeypatch.setattr(suppliers, 'supplier_request', request)
+    with TestClient(main.app) as client:
+        response = client.get(f'/api/business/{BUSINESS}/suppliers?limit=2&offset=5')
+
+    assert response.status_code == 200
+    assert response.json() == {
+        'suppliers': [{'id': '0'}, {'id': '1'}], 'limit': 2, 'offset': 5, 'has_more': True,
+    }
+    assert captured['params']['limit'] == '3'
+    assert captured['params']['offset'] == '5'
+
+
+def test_supplier_list_rejects_invalid_pagination(monkeypatch):
+    set_context('owner')
+
+    async def unexpected(*args, **kwargs):
+        raise AssertionError('Invalid pagination must not reach the database')
+
+    monkeypatch.setattr(suppliers, 'supplier_request', unexpected)
+    with TestClient(main.app) as client:
+        zero_limit = client.get(f'/api/business/{BUSINESS}/suppliers?limit=0')
+        large_limit = client.get(f'/api/business/{BUSINESS}/suppliers?limit=501')
+        negative_offset = client.get(f'/api/business/{BUSINESS}/suppliers?offset=-1')
+
+    assert zero_limit.status_code == 422
+    assert large_limit.status_code == 422
+    assert negative_offset.status_code == 422
 
 
 def test_inactive_suppliers_can_be_included_and_detail_is_scoped(monkeypatch):
@@ -108,11 +149,11 @@ def test_owner_updates_and_deactivates_without_delete(monkeypatch):
     with TestClient(main.app) as client:
         updated = client.patch(
             f'/api/business/{BUSINESS}/suppliers/{OTHER}',
-            json={'supplier_name': '  Synthetic Supplier  ', 'email': '  dev@example.invalid  '},
+            json={'supplier_name': '  Synthetic Supplier  ', 'email': '  dev@example.com  '},
         )
         inactive = client.patch(f'/api/business/{BUSINESS}/suppliers/{OTHER}', json={'is_active': False})
     assert updated.status_code == 200
-    assert requests[0][1] == {'supplier_name': 'Synthetic Supplier', 'email': 'dev@example.invalid'}
+    assert requests[0][1] == {'supplier_name': 'Synthetic Supplier', 'email': 'dev@example.com'}
     assert inactive.status_code == 200
     assert requests[1] == ('PATCH', {'is_active': False})
 
@@ -134,6 +175,23 @@ def test_supplier_rejects_empty_patch_null_name_and_financial_fields(monkeypatch
     assert empty.status_code == 400
     assert null_name.status_code == 422
     assert account_number.status_code == 422
+
+
+def test_supplier_email_must_be_valid_before_database_request(monkeypatch):
+    set_context('owner')
+
+    async def unexpected(*args, **kwargs):
+        raise AssertionError('Invalid supplier email must not reach the database')
+
+    monkeypatch.setattr(suppliers, 'supplier_request', unexpected)
+    with TestClient(main.app) as client:
+        created = client.request('POST', f'/api/business/{BUSINESS}/suppliers', json={
+            'supplier_name': 'Synthetic Supplier', 'email': 'not-an-email',
+        })
+        updated = client.patch(f'/api/business/{BUSINESS}/suppliers/{OTHER}', json={'email': 'not-an-email'})
+
+    assert created.status_code == 422
+    assert updated.status_code == 422
 
 
 def test_supplier_duplicate_response_is_sanitized(monkeypatch):

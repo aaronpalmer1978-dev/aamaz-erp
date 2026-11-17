@@ -5,7 +5,7 @@ from uuid import UUID
 
 import httpx
 from fastapi import APIRouter, Depends, HTTPException, Query
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
 
 from auth import get_current_business, get_current_user, get_settings, require_business_role
 from users import query_rows
@@ -37,7 +37,7 @@ class CustomerCreate(BaseModel):
     customer_type: CustomerType
     customer_name: str = Field(min_length=1, max_length=160)
     business_name: str | None = Field(default=None, max_length=160)
-    email: str | None = Field(default=None, max_length=254)
+    email: EmailStr | None = Field(default=None, max_length=254)
     phone: str | None = Field(default=None, max_length=40)
     address_line_1: str | None = Field(default=None, max_length=200)
     address_line_2: str | None = Field(default=None, max_length=200)
@@ -60,7 +60,7 @@ class CustomerUpdate(BaseModel):
     customer_type: CustomerType | None = None
     customer_name: str | None = Field(default=None, min_length=1, max_length=160)
     business_name: str | None = Field(default=None, max_length=160)
-    email: str | None = Field(default=None, max_length=254)
+    email: EmailStr | None = Field(default=None, max_length=254)
     phone: str | None = Field(default=None, max_length=40)
     address_line_1: str | None = Field(default=None, max_length=200)
     address_line_2: str | None = Field(default=None, max_length=200)
@@ -148,9 +148,11 @@ async def list_customers(
     business: Annotated[dict, Depends(get_current_business)],
     q: Annotated[str | None, Query(max_length=80)] = None,
     include_inactive: bool = False,
+    limit: Annotated[int, Query(ge=1, le=500)] = 100,
+    offset: Annotated[int, Query(ge=0)] = 0,
 ):
     require_customer_owner(business_id, business)
-    params = {'order': 'customer_name.asc', 'limit': '100'}
+    params = {'order': 'customer_name.asc', 'limit': str(limit + 1), 'offset': str(offset)}
     if not include_inactive:
         params['is_active'] = 'eq.true'
     if q and q.strip():
@@ -161,7 +163,12 @@ async def list_customers(
                 f'source_customer_id.ilike.*{term}*,legacy_customer_id.ilike.*{term}*)'
             )
     rows = await customer_request('GET', business_id, user['access_token'], params=params)
-    return {'customers': rows, 'limit': 100}
+    return {
+        'customers': rows[:limit],
+        'limit': limit,
+        'offset': offset,
+        'has_more': len(rows) > limit,
+    }
 
 
 @router.post('/customers', status_code=201)

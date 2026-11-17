@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { Archive, ClipboardList, Edit3, RotateCcw, Truck, X } from 'lucide-react'
 import type { BusinessContext } from './AuthGate'
 import { supabase } from '../lib/supabase'
+import { MASTER_DATA_PAGE_SIZE, buildMasterDataPageParams, nextPageOffset, pageNumber, previousPageOffset } from '../lib/masterDataPaging'
 import './SupplierDirectory.css'
 
 type Supplier = {
@@ -28,7 +29,7 @@ type SupplierEvent = {
   created_at: string
 }
 
-type SupplierResponse = { suppliers: Supplier[]; limit: number }
+type SupplierResponse = { suppliers: Supplier[]; limit: number; offset: number; has_more: boolean }
 type AuditResponse = { events: SupplierEvent[]; limit: number }
 type FormValues = {
   source_supplier_id: string
@@ -66,6 +67,8 @@ export default function SupplierDirectory({ business }: { business: BusinessCont
   const [suppliers, setSuppliers] = useState<Supplier[]>([])
   const [query, setQuery] = useState('')
   const [includeInactive, setIncludeInactive] = useState(false)
+  const [pageOffset, setPageOffset] = useState(0)
+  const [hasMore, setHasMore] = useState(false)
   const [loading, setLoading] = useState(true)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -86,41 +89,49 @@ export default function SupplierDirectory({ business }: { business: BusinessCont
       return
     }
     try {
-      const params = new URLSearchParams()
-      if (query.trim()) params.set('q', query.trim())
-      if (includeInactive) params.set('include_inactive', 'true')
+      const params = buildMasterDataPageParams(query, includeInactive, pageOffset)
       const suffix = params.size ? '?' + params.toString() : ''
       const result = await api<SupplierResponse>(root + '/suppliers' + suffix)
       setSuppliers(result.suppliers)
+      setHasMore(result.has_more)
       setError('')
     } catch (caught) {
       setSuppliers([])
+      setHasMore(false)
       setError(caught instanceof Error ? caught.message : 'Unable to load suppliers')
     } finally {
       setLoading(false)
     }
-  }, [canManage, includeInactive, query, root])
+  }, [canManage, includeInactive, pageOffset, query, root])
 
   useEffect(() => {
     let current = true
     if (!canManage) return () => { current = false }
-    const params = new URLSearchParams()
-    if (query.trim()) params.set('q', query.trim())
-    if (includeInactive) params.set('include_inactive', 'true')
+    const params = buildMasterDataPageParams(query, includeInactive, pageOffset)
     const suffix = params.size ? '?' + params.toString() : ''
     void api<SupplierResponse>(root + '/suppliers' + suffix)
       .then(result => {
-        if (current) { setSuppliers(result.suppliers); setError('') }
+        if (current) { setSuppliers(result.suppliers); setHasMore(result.has_more); setError('') }
       })
       .catch(caught => {
         if (current) {
           setSuppliers([])
+          setHasMore(false)
           setError(caught instanceof Error ? caught.message : 'Unable to load suppliers')
         }
       })
       .finally(() => { if (current) setLoading(false) })
     return () => { current = false }
-  }, [canManage, includeInactive, query, root])
+  }, [canManage, includeInactive, pageOffset, query, root])
+
+  async function refreshFromFirstPage() {
+    setLoading(true)
+    if (pageOffset !== 0) {
+      setPageOffset(0)
+      return
+    }
+    await reload()
+  }
 
   function beginEdit(supplier: Supplier) {
     setEditingId(supplier.id)
@@ -167,8 +178,7 @@ export default function SupplierDirectory({ business }: { business: BusinessCont
         setNotice('Supplier created.')
       }
       cancelEdit()
-      setLoading(true)
-      await reload()
+      await refreshFromFirstPage()
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : 'Unable to save supplier')
     } finally {
@@ -184,8 +194,7 @@ export default function SupplierDirectory({ business }: { business: BusinessCont
     try {
       await api(root + '/suppliers/' + supplier.id, 'PATCH', { is_active: isActive })
       setNotice(isActive ? 'Supplier reactivated.' : 'Supplier deactivated.')
-      setLoading(true)
-      await reload()
+      await refreshFromFirstPage()
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : 'Unable to update supplier')
     } finally {
@@ -247,8 +256,8 @@ export default function SupplierDirectory({ business }: { business: BusinessCont
 
       <section className="sd-panel" aria-label="Supplier list">
         <div className="sd-toolbar">
-          <label className="sd-search">Search name or supplier ID<input value={query} onChange={event => { setLoading(true); setError(''); setQuery(event.target.value) }} maxLength={80} /></label>
-          <label className="sd-toggle"><input type="checkbox" checked={includeInactive} onChange={event => { setLoading(true); setError(''); setIncludeInactive(event.target.checked) }} /> Include inactive</label>
+          <label className="sd-search">Search name or supplier ID<input value={query} onChange={event => { setLoading(true); setError(''); setPageOffset(0); setQuery(event.target.value) }} maxLength={80} /></label>
+          <label className="sd-toggle"><input type="checkbox" checked={includeInactive} onChange={event => { setLoading(true); setError(''); setPageOffset(0); setIncludeInactive(event.target.checked) }} /> Include inactive</label>
         </div>
         <div className="sd-table-wrap">
           <table className="sd-table">
@@ -273,7 +282,12 @@ export default function SupplierDirectory({ business }: { business: BusinessCont
             </tbody>
           </table>
         </div>
-        <p className="sd-muted sd-footnote">Showing up to 100 matching suppliers. Contact field values are omitted from audit history.</p>
+        <div className="sd-actions" aria-label="Supplier list pages">
+          <button className="sd-button sd-secondary" type="button" onClick={() => setPageOffset(offset => previousPageOffset(offset))} disabled={loading || pageOffset === 0}>Previous</button>
+          <span className="sd-muted">Page {pageNumber(pageOffset)} · showing up to {MASTER_DATA_PAGE_SIZE}</span>
+          <button className="sd-button sd-secondary" type="button" onClick={() => setPageOffset(offset => nextPageOffset(offset, hasMore))} disabled={loading || !hasMore}>Next</button>
+        </div>
+        <p className="sd-muted sd-footnote">Contact field values are omitted from audit history.</p>
       </section>
 
       {auditSupplier && (
