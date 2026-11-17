@@ -3,6 +3,7 @@ import type { BusinessContext } from './AuthGate'
 import { supabase } from '../lib/supabase'
 import { listDemoProducts, readDemoMarketState, saveDemoMarketState } from '../lib/demoStore'
 import './MarketPOS.css'
+import MarketCheckoutPreview from './MarketCheckoutPreview'
 
 type Product = { id: string; sku: string; product_name: string; base_unit: string | null; inventory_item_id?: string | null; is_active: boolean; track_stock?: boolean }
 type MarketLine = { id: string; product_id: string; inventory_item_id?: string; stock_unit: string; quantity: string; product: Product | null }
@@ -315,6 +316,7 @@ export default function MarketPOS({ business }: { business: BusinessContext }) {
 
   return (
     <section className="market-pos" aria-label="Market POS">
+      <MarketCheckoutPreview business={business} />
       <div className="market-pos-summary">
         <div>
           <span className="market-pos-eyebrow">Mod 2 · POS & Business Transactions</span>
