@@ -501,3 +501,19 @@ The private repository Task Board is `docs/MARKETNEXA_CODEX_TASK_BOARD.md` on th
 | QA-07 — Task Board process | Task Board and claim/update protocol added to PR #35. | **Awaiting independent review.** Single-session rehearsal does not prove simultaneous six-Codex behavior, automation or idle-session wake-up. |
 
 GitHub evidence was read from the private repo on 17 November 2026. No issue was duplicated. The separate Live Development Monitor conversation was not invoked; its ability to read/render the new board remains unverified.
+
+## C1 migration source recheck — 17 November 2026
+
+This recheck used the existing dirty source worktree `codex/complete-inventory-source-handover` at HEAD `03c4fadd27ad686b7fac9cdb3674d4bb8c5d973e`. It did not edit or stage files in that worktree. Its current uncommitted migration filenames are ordered 033–036, 038–048 around published migration 037. No migration-049 SQL source was found.
+
+| Layer | Command / result | Scope and limit |
+|---|---|---|
+| Database regression | `npm test` from `tests/database` — **PASS, exit 0; 701 PASS assertions across 21 scripts.** The suite replays migration files through 048 in disposable PGlite. | Synthetic sequential PostgreSQL WASM; not concurrency evidence. Migration 049 is absent. |
+| Backend | `py -3.14 -m pytest -q` — **PASS: 345 tests.** | Current dirty source snapshot. The earlier 397-test register entry refers to a different snapshot and is not represented as this run. |
+| Frontend lint | `npm run lint` — **PASS: exit 0; 13 non-fatal React warnings.** | Warnings remain in Tax Compliance, Users & Permissions, Auth, Business Settings, Locations/Transfers, Market Reconciliation, POS and Stocktakes. |
+| Frontend demo | `npm run test:demo` — **PASS: 16/16.** | Synthetic demo state; no backend/database connection. |
+| Barcode | `npm run test:barcode` — **PASS: 7/7.** | Synthetic SKU/label tests. |
+| Frontend build | `npm run build -- --outDir $env:TEMP\marketnexa-frontend-build-c1-20261117` — **PASS; 2,206 modules.** | Used a newly absent temporary output folder to avoid overwriting the existing untracked `frontend/dist`. |
+| PostgreSQL target check | Read-only `psql -X -w -h 127.0.0.1 -p 5432 -U postgres -d marketnexa_stage2_test` confirmed PostgreSQL 17.12 and the exact target. | The target already contains application schema objects and was not modified. A read-only connection to the `postgres` maintenance database failed because no password was available, so no fresh disposable PostgreSQL database was created. |
+
+Previous local Stage 2 evidence in this register records migration validation through 048 and 43 independent-connection PostgreSQL concurrency passes. That historical run was not repeated here; the current C1 source snapshot has no checked-in PostgreSQL concurrency harness. PGlite results above do not replace that evidence or an independent Codex 6 review of a published, ordered package. The unpublished C1 worktree and existing `marketnexa_stage2_test` remain preserved.
