@@ -1,6 +1,6 @@
 # MarketNexa Codex Handover
 
-**Updated:** 17 November 2026 (C2/C3 exact-head snapshot refresh)
+**Updated:** 17 November 2026 (Owner-approved operating model and C1/C4/C5 coordination refresh)
 **Purpose:** Single shareable handover for the six-workstream coordination and current source-integration assignment.
 
 ## Executive summary
@@ -38,11 +38,12 @@ Live GitHub refs were refreshed for this handover. All listed PRs remain drafts;
 | #43 | `99ad2b22649af4f7fe4dc0c6966572d965cddda5` | C2-MASTER-03 accessibility implementation; exact-head QA pending and requested in PR. 6/6 CI, backend 41, 8 focused frontend tests, lint/build with 9 existing unrelated warnings. |
 | #47 | `8e9e6c17b2eb6487f0d6405c4d61663d4b08b34e` | C2-MASTER-04 search debounce, based on PR #43 exact head `99ad2b22649af4f7fe4dc0c6966572d965cddda5`; exact-head QA pending and requested in PR. 6/6 CI, backend 41, 10 focused frontend tests, lint/build with 9 existing unrelated warnings. |
 | #44 | Current head `0c2974867b63f3a25cbf520744e4632213e94d87`; initial scoped PASS was at `026256d56c2853140839eac7cbe5353376b8ec68` | C3-SUPPORT-02 initial PASS had one Low; Codex 3 published a correction covering per-content empty-state gating. Exact-head Codex 6 retest pending. Correction evidence: backend/security 53, PGlite 9, browser 3 (complete rerun passed after one transient timeout), build/lint pass, 6/6 CI. |
-| #35 | QA-07 PASS confirmed at exact head `a86542d0adf1cb24d8dc07eff66af7f73c3fc236`; this documentation refresh will publish a newer PR head. | The prior Medium finding and QA history remain preserved. Request exact-head applicability review for the new published head; no integration/hosted acceptance. |
+| #35 | Last verified pre-refresh head `9e4d674b2a77c3a54f3acd75924b4a3a6cc02e94`; this docs-only publication creates a new head, recorded on Issue #34. | QA-07 PASS remains scoped to `a86542d0adf1cb24d8dc07eff66af7f73c3fc236`; Codex 6 exact-head applicability review is requested for the resulting PR head. Draft/unmerged; no integration or hosted acceptance. |
 | #37 | `59a279c9dd78df5648d1caec2ff98132e83621c0` (no newer head supplied) | QA-05 scoped PASS for Support CI correction; the Owner confirms its separate Low metadata finding is independently closed. |
 | #38 | `9af44240f5363214e6b500c80258bedb58d8b23b` | Stacked C1/C2 review; QA-06 blocked pending responsible-owner/Codex 6 review and approved shared contracts. PR #40 publishes the migration source separately but does not establish #38 integration. |
 | #39 | f4f9e78337343c4b6839e35a039a34835512cdd9 | QA-09 scoped PASS; Owner approval at comment #6940803040; two non-blocking Low documentation findings remain with PR owner. CDR-20261117-001 remains Awaiting Owner. |
-| #40 | ba978b8486d4979a4a5e5c064649b9a7fd150f75 | QA-08 scoped PASS for migration source review and synthetic replay through 048; real PostgreSQL concurrency and combined integration remain outstanding. |
+| #40 | ba978b8486d4979a4a5e5c064649b9a7fd150f75 | QA-08 scoped PASS for migration source review and synthetic replay through 048; source package only, migration 049 excluded; real PostgreSQL concurrency and combined integration remain outstanding. |
+| #48 | `548fe8a1677c5e5ef4f36f638c9baa2295f06327` | Owner-authorised C5-INV-02 synthetic local draft/validation/review UI and tests only; exact-head Codex 6 QA pending; no stock posting, valuation, accounting or integration authority. |
 
 QA-01/02, QA-03, QA-04, QA-05, QA-07, QA-08, QA-09 and QA-10 are scoped passes only. QA-07 PASS now includes exact PR #35 head a86542d; a new exact-head review is needed after this documentation publication. The earlier PR #33 High/Medium findings remain resolved for QA-01/02 scope; C2-MASTER-02 is complete at PR #42. The Owner reports QA-05's separate Low metadata finding independently closed. PR #44's scoped PASS at 026256d included one Low; Codex 3 published correction 0c29748 and Codex 6 retest is pending. QA-09's two Low findings remain as previously recorded. QA-06 remains Blocked. No full integration, hosted acceptance or production readiness is claimed.
 
@@ -154,9 +155,9 @@ The reviewed product read API is `GET /api/business/{business_id}/products`; it 
 
 The existing order write (`POST /api/business/{business_id}/sales/orders`) creates a durable sales order via RPC, and the market event write (`POST /api/business/{business_id}/market/events/{event_id}/sales`) records a durable pending market sale. Existing connected MarketPOS invokes the latter. Neither endpoint is suitable for an unsaved cart. Codex 4's authorized slice is product browsing plus an in-memory preview only, with no browser storage or API writes; it excludes Services pending a canonical API, customer order persistence, market-sale persistence, tenders, receipts, returns, tax, inventory changes and accounting events. It must communicate “unsaved preview”. Preserve Codex 4's detached worktree and untracked plan; use a new isolated worktree from PR #38 head for implementation.
 
-### Codex 5: Opening Stock readiness only
+### Codex 5: bounded Opening Stock tasks
 
-Canonical physical inventory UUIDs, product aliases and explicit base units are usable identity prerequisites. No dedicated Opening Stock route/RPC was found; stock, movements, stocktakes and general adjustments do not establish an approved initial-balance workflow. Codex 5 may document acceptance/contracts only. No substitute adjustment/stocktake posting and no Inventory implementation authorization are granted.
+Canonical physical inventory UUIDs, product aliases and explicit base units are usable identity prerequisites. No dedicated Opening Stock route/RPC was found; stock, movements, stocktakes and general adjustments do not establish an approved initial-balance workflow. C5-INV-01 remains read-only readiness review. Separately, C5-INV-02 is Owner-authorised only for the synthetic local draft/validation/review UI and tests at PR #48 exact head `548fe8a1677c5e5ef4f36f638c9baa2295f06327`. This does not authorize posting, valuation, accounting, hosted data, shared integration, merging or deployment.
 
 ### C2 Services and Issue #34
 

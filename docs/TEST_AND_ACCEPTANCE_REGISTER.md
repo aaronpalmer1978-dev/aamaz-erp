@@ -587,7 +587,7 @@ Codex 3 was asked to refresh PR #37 metadata from the old f41ce4a/40-path snapsh
 - **Available price API:** `GET /api/business/{business_id}/products/{product_id}/pricing/current?as_of=YYYY-MM-DD` in `backend/product_costing.py` is read-only and returns an effective price or null. It does not decide tax treatment.
 - **Existing write boundary:** `POST /api/business/{business_id}/sales/orders` persists a sales order; `POST /api/business/{business_id}/market/events/{event_id}/sales` persists a pending event sale. They must not be called by an unsaved draft preview.
 - **Services:** No canonical services table or service-specific API was located in the reviewed migrations/backend. C2 owns a proposal for C1/C4/C5 review before implementation.
-- **Opening Stock:** No dedicated Opening Stock route/RPC was found. Canonical inventory UUID/product mapping/base unit are identity prerequisites only; adjustments and stocktakes are not approved substitutes for an opening-balance lifecycle. C5 remains read-only until separate Owner implementation authorization.
+- **Opening Stock:** No dedicated Opening Stock route/RPC was found. Canonical inventory UUID/product mapping/base unit are identity prerequisites only; adjustments and stocktakes are not approved substitutes for an opening-balance lifecycle. C5-INV-01 remains read-only readiness; a separate Owner authorization permits C5-INV-02 only for synthetic local draft/validation/review UI and tests at PR #48 exact head `548fe8a1677c5e5ef4f36f638c9baa2295f06327`. Posting, valuation, accounting and integration remain unauthorized.
 
 **Allowed C4 acceptance scope:** Authenticated product/price reads; transient in-memory preview; explicit null-price/read-error behavior; tenant/auth boundary behavior; no backend or browser-storage writes. Services, order persistence, market-sale writes, tenders, receipts, tax, stock and accounting effects are excluded.
 
@@ -609,3 +609,14 @@ Owner-provided subsequent activity is recorded here as the newest snapshot. Earl
 | PR #35 — QA-07 | `a86542d0adf1cb24d8dc07eff66af7f73c3fc236` | PASS confirmed by Owner at this exact head. | Preserve the earlier Medium finding and subsequent correction/retest lineage. The new documentation commit requires an exact-head review. |
 
 **Next verification:** after this documentation commit is published, request Codex 6 to review the exact resulting PR #35 head. PR #43 and PR #47 already request Codex 6 review at the exact SHAs above; PR #44 correction `0c2974867b63f3a25cbf520744e4632213e94d87` has an exact-head retest request on the PR. QA-06 remains blocked; no scoped pass in this snapshot is integrated or hosted acceptance.
+
+
+## C1 contract handover and C5-INV-02 coordination — 17 November 2026
+
+**Source reviewed:** PR #38 exact head `9af44240f5363214e6b500c80258bedb58d8b23b`, including `backend/products.py` and `backend/product_costing.py`; PR #40 exact head `ba978b8486d4979a4a5e5c064649b9a7fd150f75` for the separately reviewed migration source baseline. The product-list and effective-price routes are authenticated, tenant-scoped GET surfaces guarded by the existing `inventory_products` view action. Current price may be null and is not a tax determination. Durable order/sale routes are outside the preview contract.
+
+**C4 handover:** C1 issued the exact read contract on Issue #34 for a product-only in-memory unsaved preview, with no browser storage or write request. The preview must handle null price/read errors, remain tenant/auth scoped, and prove no writes. No automated test was run for this documentation/source review.
+
+**C5-INV-02:** Owner-authorised only for synthetic local Opening Stock draft/validation/review UI and automated tests. PR #48 exact head `548fe8a1677c5e5ef4f36f638c9baa2295f06327`; independent Codex 6 QA is pending. Developer-reported results are recorded in the Task Board; this register does not treat them as independent QA. Posting, valuation, accounting and integration remain out of scope.
+
+**QA-07:** The prior scoped PASS is at PR #35 `a86542d0adf1cb24d8dc07eff66af7f73c3fc236` only. The pre-refresh published head was `9e4d674b2a77c3a54f3acd75924b4a3a6cc02e94`; exact-head applicability review is requested for this publication, with its resulting SHA recorded on Issue #34. No full integration, hosted acceptance or production readiness is claimed.
