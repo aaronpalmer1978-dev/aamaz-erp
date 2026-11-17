@@ -2,29 +2,20 @@ import { useMemo, useState } from 'react'
 import { Check, ClipboardCheck, Plus, RotateCcw, Trash2 } from 'lucide-react'
 import type { BusinessContext } from './AuthGate'
 import {
-  cancelDraft, createDraft, createOpeningStockState, openingStockFixtures, removeLine,
-  returnToEditing, reviewDraft, saveLine, switchTenant, type OpeningStockLine, type OpeningStockState,
+  cancelDraft, createDraft, createOpeningStockState, loadTenantState, openingStockFixtures, removeLine,
+  returnToEditing, reviewDraft, saveLine, saveTenantState, switchTenant, type OpeningStockLine, type OpeningStockState,
 } from '../lib/openingStockDraft.js'
 import './OpeningStockDrafts.css'
 
-const STORAGE_KEY = 'marketnexa.synthetic.opening-stock.v1'
 const DEMO_ITEMS = openingStockFixtures.items
 const DEMO_LOCATIONS = openingStockFixtures.locations
-
-function loadState(tenantId: string): OpeningStockState {
-  try {
-    const parsed = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? 'null') as OpeningStockState | null
-    if (parsed && Array.isArray(parsed.drafts) && parsed.drafts.every(draft => draft.tenantId === tenantId)) return parsed
-  } catch { /* invalid or unavailable storage starts with an empty synthetic draft */ }
-  return createOpeningStockState()
-}
 
 export default function OpeningStockDrafts({ business }: { business: BusinessContext }) {
   const [tenantId, setTenantId] = useState(business.id)
   const [role, setRole] = useState(business.role)
   const tenant = openingStockFixtures.tenants.find(row => row.id === tenantId) ?? openingStockFixtures.tenants[0]
   const activeBusiness = { ...business, id: tenant.id, name: tenant.name, role }
-  const [state, setState] = useState(() => loadState(tenant.id))
+  const [state, setState] = useState(() => typeof localStorage === 'undefined' ? createOpeningStockState(tenant.id) : loadTenantState(localStorage, tenant.id))
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
   const [itemId, setItemId] = useState('')
@@ -38,8 +29,7 @@ export default function OpeningStockDrafts({ business }: { business: BusinessCon
 
   function persist(next: OpeningStockState) {
     setState(next)
-    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(next)) }
-    catch { setNotice('Draft is available for this page session but browser storage could not be updated.') }
+    if (typeof localStorage === 'undefined' || !saveTenantState(localStorage, next, tenant.id)) setNotice('Draft is available for this page session but browser storage could not be updated.')
   }
 
   function clearForm() { setItemId(''); setLocationId(''); setQuantity(''); setEditingLineId(null) }
@@ -65,7 +55,8 @@ export default function OpeningStockDrafts({ business }: { business: BusinessCon
   function chooseDraft(id: string) { persist({ ...state, selectedDraftId: id }); clearForm(); setError(''); setNotice('') }
   function switchBusiness(nextTenantId: string) {
     const next = switchTenant(state, nextTenantId)
-    setTenantId(nextTenantId); setState(next); clearForm(); setError(''); setNotice('Tenant context changed. Drafts from the other synthetic tenant are not available here.')
+    const isolated = typeof localStorage === 'undefined' ? next : loadTenantState(localStorage, nextTenantId)
+    setTenantId(nextTenantId); setState(isolated); clearForm(); setError(''); setNotice('Tenant context changed. Drafts from the other synthetic tenant are not available here.')
   }
 
   function doReview() {

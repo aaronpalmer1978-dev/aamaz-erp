@@ -14,7 +14,7 @@ export const openingStockFixtures = {
   ],
 }
 
-export function createOpeningStockState() { return { drafts: [], selectedDraftId: null, sequence: 0, audit: [] } }
+export function createOpeningStockState(tenantId = null) { return { tenantId, drafts: [], selectedDraftId: null, sequence: 0, audit: [] } }
 function audit(state, draftId, action, now) { return { ...state, audit: [...state.audit, { draftId, action, at: now }] } }
 function updateDraft(state, draftId, now, action, mutate) {
   const draft = state.drafts.find(row => row.id === draftId)
@@ -25,6 +25,7 @@ function updateDraft(state, draftId, now, action, mutate) {
 export function createDraft(state, tenantId, actorRole, now) {
   const tenant = openingStockFixtures.tenants.find(row => row.id === tenantId)
   if (!tenant) return { state, error: 'Select a valid tenant.' }
+  if (state.tenantId && state.tenantId !== tenantId) return { state, error: 'Switch to this tenant context before creating a draft.' }
   if (!['owner', 'admin', 'staff'].includes(actorRole)) return { state, error: 'This role cannot prepare an opening stock draft.' }
   const id = `draft-${state.sequence + 1}`
   const draft = { id, tenantId, tenantName: tenant.name, status: 'editing', lines: [], updatedAt: now }
@@ -34,6 +35,7 @@ export function createDraft(state, tenantId, actorRole, now) {
 export function saveLine(state, draftId, line, now) {
   const draft = state.drafts.find(row => row.id === draftId)
   if (!draft || draft.status !== 'editing') return { state, error: 'This draft is not editable.' }
+  if (state.tenantId && draft.tenantId !== state.tenantId) return { state, error: 'This draft is outside the active tenant context.' }
   const item = openingStockFixtures.items.find(row => row.id === line.itemId && row.tenantId === draft.tenantId)
   const location = openingStockFixtures.locations.find(row => row.id === line.locationId && row.tenantId === draft.tenantId)
   if (!item || !location) return { state, error: 'Choose an item and location belonging to this tenant.' }
@@ -49,6 +51,7 @@ export function removeLine(state, draftId, lineId, now) { return updateDraft(sta
 export function reviewDraft(state, draftId, now) {
   const draft = state.drafts.find(row => row.id === draftId)
   if (!draft || draft.status !== 'editing') return { state, error: 'This draft is not editable.' }
+  if (state.tenantId && draft.tenantId !== state.tenantId) return { state, error: 'This draft is outside the active tenant context.' }
   if (!draft.lines.length) return { state, error: 'Add at least one valid line before review.' }
   const reviewed = { ...state, drafts: state.drafts.map(row => row.id === draftId ? { ...row, lines: row.lines.map(line => ({ ...line })), status: 'reviewed', updatedAt: now } : row) }
   return { state: audit(reviewed, draftId, 'reviewed', now) }
@@ -56,12 +59,14 @@ export function reviewDraft(state, draftId, now) {
 export function returnToEditing(state, draftId, actorRole, now) {
   const draft = state.drafts.find(row => row.id === draftId)
   if (!draft || draft.status !== 'reviewed') return { state, error: 'Only a reviewed draft can be returned to editing.' }
+  if (state.tenantId && draft.tenantId !== state.tenantId) return { state, error: 'This draft is outside the active tenant context.' }
   if (!['owner', 'admin'].includes(actorRole)) return { state, error: 'Only an Owner or Admin can return a reviewed draft to editing.' }
   return { state: audit({ ...state, drafts: state.drafts.map(row => row.id === draftId ? { ...row, status: 'editing', updatedAt: now } : row) }, draftId, 'returned-to-editing', now) }
 }
 export function cancelDraft(state, draftId, actorRole, now) {
   const draft = state.drafts.find(row => row.id === draftId)
   if (!draft || draft.status === 'cancelled') return { state, error: 'This draft cannot be cancelled.' }
+  if (state.tenantId && draft.tenantId !== state.tenantId) return { state, error: 'This draft is outside the active tenant context.' }
   if (!['owner', 'admin'].includes(actorRole)) return { state, error: 'Only an Owner or Admin can cancel a draft.' }
   return { state: audit({ ...state, drafts: state.drafts.map(row => row.id === draftId ? { ...row, status: 'cancelled', updatedAt: now } : row), selectedDraftId: null }, draftId, 'cancelled', now) }
 }
@@ -69,5 +74,20 @@ export function cancelDraft(state, draftId, actorRole, now) {
 export function switchTenant(state, tenantId) {
   if (!openingStockFixtures.tenants.some(tenant => tenant.id === tenantId)) return { ...state, selectedDraftId: null }
   const drafts = state.drafts.filter(draft => draft.tenantId === tenantId)
-  return { ...state, drafts, selectedDraftId: drafts.some(draft => draft.id === state.selectedDraftId) ? state.selectedDraftId : null }
+  return { ...state, tenantId, drafts, selectedDraftId: drafts.some(draft => draft.id === state.selectedDraftId) ? state.selectedDraftId : null }
+}
+
+export function loadTenantState(storage, tenantId) {
+  if (!openingStockFixtures.tenants.some(tenant => tenant.id === tenantId)) return createOpeningStockState()
+  try {
+    const parsed = JSON.parse(storage.getItem(`marketnexa.synthetic.opening-stock.v1:${tenantId}`) ?? 'null')
+    if (parsed && parsed.tenantId === tenantId && Array.isArray(parsed.drafts) && parsed.drafts.every(draft => draft.tenantId === tenantId)) return parsed
+  } catch { /* corrupt or unavailable synthetic storage starts empty */ }
+  return createOpeningStockState(tenantId)
+}
+
+export function saveTenantState(storage, state, tenantId) {
+  if (!openingStockFixtures.tenants.some(tenant => tenant.id === tenantId) || state.tenantId !== tenantId || !state.drafts.every(draft => draft.tenantId === tenantId)) return false
+  try { storage.setItem(`marketnexa.synthetic.opening-stock.v1:${tenantId}`, JSON.stringify(state)); return true }
+  catch { return false }
 }

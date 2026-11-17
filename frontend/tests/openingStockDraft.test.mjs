@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 const fs = await import('node:fs/promises')
 const api = await import('../src/lib/openingStockDraft.js')
-const { cancelDraft, createDraft, createOpeningStockState, openingStockFixtures, removeLine, returnToEditing, reviewDraft, saveLine, switchTenant } = api
+const { cancelDraft, createDraft, createOpeningStockState, loadTenantState, openingStockFixtures, removeLine, returnToEditing, reviewDraft, saveLine, saveTenantState, switchTenant } = api
 
 const a = openingStockFixtures.tenants[0].id
 const b = openingStockFixtures.tenants[1].id
@@ -28,9 +28,33 @@ test('tenant context filters fixtures and a context switch cannot load another t
   assert.equal(openingStockFixtures.items.filter(row => row.tenantId === b).length, 1)
 })
 
-test('only owner and admin can create, return and cancel; staff cannot mutate drafts', () => {
+test('browser storage uses tenant-specific keys, rejects mismatched payloads and recovers each tenant independently', () => {
+  const data = new Map()
+  const storage = { getItem: key => data.get(key) ?? null, setItem: (key, value) => data.set(key, value) }
+  const aDraft = createDraft(createOpeningStockState(a), a, 'owner', now)
+  assert.equal(saveTenantState(storage, aDraft.state, a), true)
+  const bState = loadTenantState(storage, b)
+  assert.equal(bState.tenantId, b)
+  assert.equal(bState.drafts.length, 0)
+  assert.equal(loadTenantState(storage, a).drafts[0].tenantId, a)
+  assert.equal(saveTenantState(storage, aDraft.state, b), false)
+  data.set(`marketnexa.synthetic.opening-stock.v1:${b}`, JSON.stringify({ ...aDraft.state, tenantId: b }))
+  assert.equal(loadTenantState(storage, b).drafts.length, 0)
+})
+
+test('corrupted or unavailable browser storage fails closed to an empty tenant-scoped draft state', () => {
+  const corrupt = { getItem: () => '{invalid' }
+  assert.deepEqual(loadTenantState(corrupt, a), { tenantId: a, drafts: [], selectedDraftId: null, sequence: 0, audit: [] })
+  const blocked = { setItem: () => { throw new Error('quota') } }
+  assert.equal(saveTenantState(blocked, createOpeningStockState(a), a), false)
+})
+
+test('staff may prepare draft counts; only owner and admin may return review or cancel', () => {
   const staffDraft = started(a, 'staff')
   assert.ok(staffDraft.state.selectedDraftId)
+  const staffLine = save(staffDraft.state, staffDraft.state.selectedDraftId, line('staff-line'))
+  assert.equal(staffLine.state.drafts[0].lines.length, 1)
+  assert.equal(reviewDraft(staffLine.state, staffDraft.state.selectedDraftId, now).state.drafts[0].status, 'reviewed')
   const result = started()
   const saved = save(result.state, result.state.selectedDraftId, line('a-line'))
   const reviewed = reviewDraft(saved.state, saved.state.selectedDraftId, now)
@@ -106,6 +130,7 @@ test('draft persistence model contains no stock or financial write surface', asy
   const text = await fs.readFile(new URL('../src/components/OpeningStockDrafts.tsx', import.meta.url), 'utf8')
   assert.doesNotMatch(text, /fetch\(|supabase|postApi|aamaz_record_inventory|stocktake_rpc/i)
   assert.match(text, /localStorage/)
+  assert.match(text, /loadTenantState/)
   assert.match(text, /Local synthetic draft/)
 })
 
