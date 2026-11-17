@@ -9,6 +9,7 @@ type ProductResponse = { products: Product[] }
 type PriceResponse = { price: CurrentPrice; as_of: string }
 type BasketLine = { product: Product; quantity: string; price: CurrentPrice }
 type PriceState = { productId: string; status: 'loading' | 'ready' | 'error'; price: CurrentPrice; error?: string } | null
+type DecimalValue = { units: bigint; scale: number }
 
 const API_BASE = 'http://127.0.0.1:8000'
 
@@ -29,6 +30,47 @@ function today() {
   return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`
 }
 
+function parseDecimal(value: string): DecimalValue | null {
+  const normalized = value.trim()
+  if (normalized.length > 36) return null
+  const match = normalized.match(/^(\d+)(?:\.(\d*))?$|^\.(\d+)$/)
+  if (!match) return null
+  const fraction = match[2] ?? match[3] ?? ''
+  const whole = match[1] ?? '0'
+  return { units: BigInt(`${whole}${fraction}`), scale: fraction.length }
+}
+
+function formatDecimal(value: DecimalValue): string {
+  let scale = value.scale
+  let units = value.units
+  while (scale > 0 && units % 10n === 0n) {
+    units /= 10n
+    scale -= 1
+  }
+  const digits = units.toString().padStart(scale + 1, '0')
+  if (scale === 0) return digits
+  const split = digits.length - scale
+  return `${digits.slice(0, split)}.${digits.slice(split)}`
+}
+
+function multiplyDecimals(left: DecimalValue, right: DecimalValue): DecimalValue {
+  return { units: left.units * right.units, scale: left.scale + right.scale }
+}
+
+function addDecimals(values: DecimalValue[]): DecimalValue | null {
+  if (values.length === 0) return null
+  const scale = Math.max(...values.map(value => value.scale))
+  const units = values.reduce((sum, value) => sum + value.units * (10n ** BigInt(scale - value.scale)), 0n)
+  return { units, scale }
+}
+
+function lineSubtotal(line: BasketLine): DecimalValue | null {
+  if (!line.price) return null
+  const price = parseDecimal(line.price.price_inclusive)
+  const quantity = parseDecimal(line.quantity)
+  return price && quantity ? multiplyDecimals(price, quantity) : null
+}
+
 export default function MarketCheckoutPreview({ business }: { business: BusinessContext }) {
   return <MarketCheckoutPreviewSession key={business.id} business={business} />
 }
@@ -44,6 +86,7 @@ function MarketCheckoutPreviewSession({ business }: { business: BusinessContext 
   const [reloadProducts, setReloadProducts] = useState(0)
   const [reloadPrice, setReloadPrice] = useState(0)
   const [announcement, setAnnouncement] = useState('')
+  const [productSearch, setProductSearch] = useState('')
 
   useEffect(() => {
     let active = true
@@ -75,6 +118,10 @@ function MarketCheckoutPreviewSession({ business }: { business: BusinessContext 
     const quantity = Number(line.quantity)
     return !Number.isFinite(quantity) || quantity <= 0
   })
+  const visibleProducts = products.filter(product => `${product.sku} ${product.product_name}`.toLowerCase().includes(productSearch.trim().toLowerCase()))
+  const lineSubtotals = basket.map(lineSubtotal)
+  const previewTotal = addDecimals(lineSubtotals.filter((value): value is DecimalValue => value !== null))
+  const hasUnavailableSubtotal = lineSubtotals.some(value => value === null)
 
   useEffect(() => {
     if (!selectedId) return
@@ -119,6 +166,7 @@ function MarketCheckoutPreviewSession({ business }: { business: BusinessContext 
     setBasket([])
     setSelectedId('')
     setPriceState(null)
+    setProductSearch('')
     setPhase('edit')
     setAnnouncement('Preview cancelled. The basket has been cleared.')
   }
@@ -138,18 +186,25 @@ function MarketCheckoutPreviewSession({ business }: { business: BusinessContext 
     }}>Retry product loading</button> : products.length === 0 ?
       <p className="market-checkout-empty">No active products are available for preview.</p> : <>
         <div className="market-checkout-controls">
-          <label htmlFor="market-checkout-product">Product</label>
-          <select id="market-checkout-product" value={selectedId} onChange={event => {
+          <div className="market-checkout-field"><label htmlFor="market-checkout-search">Find a product</label>
+            <input id="market-checkout-search" type="search" value={productSearch} onChange={event => setProductSearch(event.target.value)} placeholder="Search name or SKU" disabled={phase === 'review'} />
+          </div>
+          <div className="market-checkout-field"><label htmlFor="market-checkout-product">Product</label>
+            <select id="market-checkout-product" value={selectedId} onChange={event => {
             const nextSelectedId = event.target.value
             if (nextSelectedId === selectedId) return
             setPriceState(nextSelectedId ? { productId: nextSelectedId, status: 'loading', price: null } : null)
             setSelectedId(nextSelectedId)
           }} disabled={phase === 'review'}>
-            <option value="">Choose a product</option>{products.map(product => <option key={product.id} value={product.id}>{product.sku} · {product.product_name}</option>)}
-          </select>
+              <option value="">Choose a product</option>
+              {selected && !visibleProducts.some(product => product.id === selected.id) && <option value={selected.id}>{selected.sku} · {selected.product_name} (selected)</option>}
+              {visibleProducts.map(product => <option key={product.id} value={product.id}>{product.sku} · {product.product_name}</option>)}
+            </select>
+          </div>
           {selected && <span className="market-checkout-price" aria-live="polite" role={priceError ? 'alert' : undefined}>
             {priceError ? priceError : priceLoading ? 'Loading current price…' : selectedPrice ? `Current price: ${selectedPrice.price_inclusive}` : 'No current price is available for this product.'}
           </span>}
+          {productSearch && visibleProducts.length === 0 && <span className="market-checkout-empty" role="status">No products match that search.</span>}
           {selected && priceError && <button type="button" onClick={() => {
             setPriceState({ productId: selected.id, status: 'loading', price: null })
             setReloadPrice(value => value + 1)
@@ -158,10 +213,11 @@ function MarketCheckoutPreviewSession({ business }: { business: BusinessContext 
         </div>
         {basket.length === 0 ? <p className="market-checkout-empty">Your preview basket is empty.</p> : <div className="market-checkout-basket">
           <h4>{phase === 'review' ? 'Review preview' : 'Preview basket'}</h4>
-          <p className="market-checkout-disclaimer">Prices are displayed as returned by the current-price API. No tax or total is calculated.</p>
-          <ul>{basket.map(line => <li key={line.product.id}>
+          <p className="market-checkout-disclaimer">Amounts use the API-returned price values. No currency conversion, tax or rounding is applied.</p>
+          <ul>{basket.map((line, index) => <li key={line.product.id}>
             <div className="market-checkout-item"><strong>{line.product.sku} · {line.product.product_name}</strong>
-              <span>Current price: {line.price?.price_inclusive ?? 'Unavailable'}</span></div>
+              <span>Current price: {line.price?.price_inclusive ?? 'Unavailable'}</span>
+              <span>Line subtotal preview: {lineSubtotals[index] ? formatDecimal(lineSubtotals[index]!) : 'Unavailable for these values'}</span></div>
             {phase === 'edit' ? <>
               <label htmlFor={`quantity-${line.product.id}`}>Quantity</label>
               <input id={`quantity-${line.product.id}`} type="number" min="0" step="any" value={line.quantity}
@@ -172,6 +228,9 @@ function MarketCheckoutPreviewSession({ business }: { business: BusinessContext 
               <button type="button" className="market-checkout-remove" onClick={() => removeProduct(line.product.id)} aria-label={`Remove ${line.product.product_name}`}>Remove</button>
             </> : <span>Quantity: {line.quantity}</span>}
           </li>)}</ul>
+          {phase === 'review' && <p className="market-checkout-total" role="status">
+            Non-binding preview total: {hasUnavailableSubtotal ? 'Unavailable for these values' : previewTotal ? formatDecimal(previewTotal) : 'Unavailable'}
+          </p>}
         </div>}
         <div className="market-checkout-actions">
           {phase === 'edit' ? <button type="button" disabled={basket.length === 0 || invalidQuantities.length > 0} onClick={() => setPhase('review')}>Review preview</button>

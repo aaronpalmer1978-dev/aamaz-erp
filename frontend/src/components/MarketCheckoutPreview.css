@@ -4,7 +4,8 @@
 .market-checkout-heading h3 { margin: 4px 0; font-size: 19px; }
 .market-checkout-heading p, .market-checkout-disclaimer, .market-checkout-footnote { margin: 4px 0; color: #60778b; font-size: 13px; line-height: 1.5; }
 .market-checkout-unsaved { border-radius: 999px; padding: 6px 10px; background: #fff3d6; color: #805b0a; font-size: 11px; font-weight: 800; }
-.market-checkout-controls { display: grid; grid-template-columns: minmax(180px, .7fr) minmax(220px, 1.4fr) minmax(150px, 1fr) auto; align-items: end; gap: 10px; }
+.market-checkout-controls { display: grid; grid-template-columns: minmax(150px, .8fr) minmax(220px, 1.3fr) minmax(160px, 1fr) auto auto; align-items: end; gap: 10px; }
+.market-checkout-field { display: grid; gap: 5px; min-width: 0; }
 .market-checkout-controls label, .market-checkout-basket label { color: #425b72; font-size: 12px; font-weight: 700; }
 .market-checkout select, .market-checkout input { min-height: 40px; box-sizing: border-box; width: 100%; padding: 8px 10px; border: 1px solid #bdcfdb; border-radius: 7px; background: white; color: #17344e; font: inherit; }
 .market-checkout button { min-height: 40px; padding: 8px 13px; border: 0; border-radius: 7px; background: #176da1; color: white; font: inherit; font-weight: 750; cursor: pointer; }
@@ -15,6 +16,7 @@
 .market-checkout-empty { padding: 15px; border: 1px dashed #cbd8e3; border-radius: 8px; color: #687f92; }
 .market-checkout-error { padding: 12px; border: 1px solid #efc4c4; border-radius: 8px; background: #fff0f0; color: #963737; }
 .market-checkout-basket { margin-top: 18px; }
+.market-checkout-total { padding: 12px; border-radius: 8px; background: #eaf4fa; color: #17344e; font-weight: 800; }
 .market-checkout-basket h4 { margin: 0; }
 .market-checkout-basket ul { display: grid; gap: 10px; padding: 0; list-style: none; }
 .market-checkout-basket li { display: grid; grid-template-columns: minmax(180px, 1fr) minmax(110px, .45fr) minmax(110px, .4fr) auto; align-items: center; gap: 10px; padding: 12px; border: 1px solid #dbe6ed; border-radius: 8px; background: white; }
