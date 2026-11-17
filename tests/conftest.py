@@ -1,6 +1,8 @@
 """Offline application tests: no inherited credentials, .env or remote sockets."""
 import socket
 import sys
+import threading
+import inspect
 from pathlib import Path
 
 import pytest
@@ -10,26 +12,40 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'backend'))
 
 @pytest.fixture(autouse=True)
 def offline(monkeypatch):
-    # asyncio on Windows creates its event-loop self-pipe over loopback. Allow
-    # only that local transport; all non-loopback network access stays blocked.
-    socket_connect = socket.socket.connect
-    socket_connect_ex = socket.socket.connect_ex
+    original_connect = socket.socket.connect
+    original_connect_ex = socket.socket.connect_ex
+    original_pair = socket.socketpair
+    # Windows implements socketpair in Python and calls connect; on Unix it is
+    # commonly native and makes no connect call.
+    pair_code = getattr(original_pair, '__code__', None)
+    pair_state = threading.local()
 
-    def require_loopback(address):
-        host = address[0] if isinstance(address, tuple) and address else None
-        if host not in {'127.0.0.1', '::1'}:
-            raise AssertionError('Non-loopback network access is forbidden in unit tests')
+    def pair(*args, **kwargs):
+        # Permit the loopback TCP construction only while the original
+        # socketpair implementation is synchronously creating its endpoints.
+        pair_state.constructing = True
+        try:
+            return original_pair(*args, **kwargs)
+        finally:
+            pair_state.constructing = False
 
-    def deny_remote(self, address):
-        require_loopback(address)
-        return socket_connect(self, address)
+    def guarded_connect(sock, address, *args, **kwargs):
+        caller = inspect.currentframe().f_back
+        if (getattr(pair_state, 'constructing', False) and caller is not None and
+            caller.f_code is pair_code and isinstance(address, tuple) and address[0] in {'127.0.0.1', '::1'}):
+            return original_connect(sock, address, *args, **kwargs)
+        raise AssertionError('Network access is forbidden in unit tests')
 
-    def deny_remote_ex(self, address):
-        require_loopback(address)
-        return socket_connect_ex(self, address)
+    def guarded_connect_ex(sock, address, *args, **kwargs):
+        caller = inspect.currentframe().f_back
+        if (getattr(pair_state, 'constructing', False) and caller is not None and
+            caller.f_code is pair_code and isinstance(address, tuple) and address[0] in {'127.0.0.1', '::1'}):
+            return original_connect_ex(sock, address, *args, **kwargs)
+        raise AssertionError('Network access is forbidden in unit tests')
 
-    monkeypatch.setattr(socket.socket, 'connect', deny_remote)
-    monkeypatch.setattr(socket.socket, 'connect_ex', deny_remote_ex)
+    monkeypatch.setattr(socket, 'socketpair', pair)
+    monkeypatch.setattr(socket.socket, 'connect', guarded_connect)
+    monkeypatch.setattr(socket.socket, 'connect_ex', guarded_connect_ex)
     import auth
     settings = auth.Settings(
         _env_file=None,
