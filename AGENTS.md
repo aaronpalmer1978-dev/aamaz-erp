@@ -67,6 +67,17 @@ This is an **operating/process rule**, not additional feature, integration, post
 - GitHub comments and Task Board updates do not automatically run or restart local Codex sessions. Never claim background execution.
 - Summarise routine progress concisely as features shipped to draft PRs, exact-head QA, blockers, and genuine Owner actions.
 
+## Independent QA correction and continuation loop — Owner approved 17 Nov 2026
+
+This is a standing **coordination/process rule** for Codex 1–6, not permission for new feature scope, schema changes, integration, deployment, posting or access.
+
+- Once an implementation owner publishes a draft PR with exact commit and test evidence, **Codex 6** independently reviews that exact head and records a scoped PASS, CORRECTIONS REQUIRED or BLOCKED with reproducible evidence in the relevant PR/issue. A CI green status or developer's self-test never counts as independent QA.
+- When QA finds a defect, **Codex 6 routes the actionable finding to the original owning Codex** (C1 for Core, C2 for Master Data, C3 for Support, C4 for POS, C5 for Inventory). The owner fixes it in its own isolated branch/worktree, adds regression tests and publishes a new exact commit. Codex 6 then independently checks the changed head and closes or retains each finding. Codex 6 does not modify another owner's files, self-assign feature scope or silently lower a finding's severity.
+- A **scoped QA PASS** is recorded against the reviewed exact SHA; the owner and Codex 1 update the claim/status and continue to the **next already-authorised, unblocked, non-overlapping task** if their local session is active. The owner **need not idle solely for QA** on an earlier PR if a separate eligible task exists; overlapping corrective edits must be coordinated to avoid stale stacked heads.
+- If no eligible next task exists, record that honestly and request Owner approval for genuinely new scope; never manufacture a new task or treat a QA PASS as permission to integrate, merge, deploy or post stock/financial transactions.
+- Publish handoffs and corrections through the authenticated GitHub PR/issue and Task Board records. If a local session cannot read/write GitHub, give an exact versioned publication packet to an authorised connected coordinator. **GitHub notifications do not wake stopped Codex sessions or grant browser/computer control.**
+- If implementation is tested but **uncommitted or unpublished**, it is **not QA-ready**: the owning Codex must preserve its dirty worktree, resolve its local Git publication blocker, and publish a reviewable commit/draft PR before requesting independent exact-head QA. The coordinator must not infer or reconstruct missing local changes.
+
 ## Browser tab housekeeping — Owner approved 17 Nov 2026
 
 For all Codex 1–6 sessions, minimise browser tab clutter without disrupting the Owner or other workstreams:
