@@ -3,7 +3,7 @@ import { createHmac } from 'node:crypto'
 
 const A='10000000-0000-4000-8000-000000000001', B='10000000-0000-4000-8000-000000000002'
 const owner='20000000-0000-4000-8000-000000000001', staff='20000000-0000-4000-8000-000000000002', other='20000000-0000-4000-8000-000000000004'
-const lead='30000000-0000-4000-8000-000000000001', agent='30000000-0000-4000-8000-000000000002'
+const lead='30000000-0000-4000-8000-000000000001', agent='30000000-0000-4000-8000-000000000002', agent2='30000000-0000-4000-8000-000000000003'
 function token(kind,sub) {
  const part=x=>Buffer.from(JSON.stringify(x)).toString('base64url')
  const now=Math.floor(Date.now()/1000)
@@ -655,6 +655,50 @@ test('shows operator status changes and customer-facing reasons to the requester
  await expect(page.getByText('triaged · bug · p3',{exact:true})).toBeVisible()
  await expect(page.getByText('Synthetic triage update for requester.',{exact:true})).toBeVisible()
  await expect(page.getByText('PRIVATE LIFECYCLE CONTEXT',{exact:true})).toHaveCount(0)
+ await page.getByRole('button',{name:'End local session'}).click()
+ await op.getByRole('button',{name:'End local session'}).click()
+ await op.close()
+})
+
+test('limits the operator queue and ticket detail to the assigned active operator',async({page,browser})=>{
+ page.setDefaultTimeout(5000)
+ await connect(page,'tenant',staff)
+ await expect(page.getByRole('status')).toHaveText('Support loaded.',{timeout:45000})
+ await page.getByLabel('Subject',{exact:true}).fill('Synthetic assigned-operator access')
+ await page.getByRole('combobox',{name:'Category'}).selectOption('access')
+ await page.getByLabel('Description',{exact:true}).fill('Synthetic assigned-only operator visibility ticket.')
+ const createdResponse=page.waitForResponse(response=>response.request().method()==='POST'&&response.url().includes(`/api/business/${A}/support/tickets`))
+ await page.getByRole('button',{name:'Submit ticket',exact:true}).click()
+ const created=await (await createdResponse).json()
+ await expect(page.getByRole('heading',{name:'Synthetic assigned-operator access',exact:true})).toBeVisible({timeout:45000})
+
+ const op=await browser.newPage()
+ await connect(op,'operator',lead)
+ const leadRow=op.getByRole('button',{name:/Synthetic assigned-operator access/})
+ await expect(leadRow).toBeVisible({timeout:45000})
+ await leadRow.click()
+ await op.getByLabel('Assign operator UUID (lead only)',{exact:true}).fill(agent)
+ await op.getByRole('button',{name:'Assign ticket',exact:true}).click()
+ await idle(op)
+ await expect(op.getByRole('heading',{name:'Synthetic assigned-operator access',exact:true})).toBeVisible()
+ await op.getByRole('button',{name:'End local session'}).click()
+
+ await connect(op,'operator',agent)
+ const assignedRow=op.getByRole('button',{name:/Synthetic assigned-operator access/})
+ await expect(assignedRow).toBeVisible({timeout:45000})
+ await assignedRow.click()
+ await idle(op)
+ await expect(op.getByRole('heading',{name:'Synthetic assigned-operator access',exact:true})).toBeVisible()
+ await op.getByRole('button',{name:'End local session'}).click()
+
+ await connect(op,'operator',agent2)
+ await expect(op.getByRole('status')).toHaveText('Support loaded.',{timeout:45000})
+ await expect(op.getByText('No visible tickets.',{exact:true})).toBeVisible()
+ await expect(op.getByRole('button',{name:/Synthetic assigned-operator access/})).toHaveCount(0)
+ const denied=await op.request.get(`http://127.0.0.1:8013/api/operator/support/business/${A}/tickets/${created.id}`,{
+  headers:{Authorization:`Bearer ${token('operator',agent2)}`},
+ })
+ expect(denied.status()).toBe(404)
  await page.getByRole('button',{name:'End local session'}).click()
  await op.getByRole('button',{name:'End local session'}).click()
  await op.close()
