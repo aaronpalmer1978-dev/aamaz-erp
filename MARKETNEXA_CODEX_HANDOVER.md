@@ -31,4 +31,3 @@ Environment: Windows isolated worktree, Node `v24.22.0`, npm `11.19.1`; no live 
 ## Next queue state
 
 The refreshed PR #67 board lists PR #57 stale-price correction at `a7503c96cb768771b8a198f04c0c930e3da216d3` for exact-head C6 retest, and PR #76 fixture correction at `710e6982164e7304dcbb34ec6c07a6faba65269f` pending QA. PR #48 retest passed locally at `74b700e4c85a8c8af62a94840cab957dfdb1f528` in a separate handover, but the board is stale. PR #59 remains blocked: it is based on old #48 `b0e2d0e` and has three outstanding Low findings; Codex 5 must restack and correct it before C6 retests #59. Recheck PR #67 before taking the next task.
-
