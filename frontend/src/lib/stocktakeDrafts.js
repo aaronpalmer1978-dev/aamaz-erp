@@ -52,6 +52,7 @@ function isValidStocktakeState(state, tenantId) {
     const lineIds = new Set()
     const scopes = new Set()
     for (const line of draft.lines) if (!validScopeLine(line, tenantId, lineIds, scopes, true)) return false
+    if (draft.status === 'reviewed' && (!draft.lines.length || draft.lines.some(line => line.countedQuantity === ''))) return false
   }
   if (state.selectedDraftId !== null && !state.drafts.some(draft => draft.id === state.selectedDraftId && draft.status !== 'cancelled')) return false
   const actions = new Set(['template-created', 'template-edited', 'template-removed', 'draft-created-from-template', 'count-entered', 'count-line-added', 'count-line-removed', 'draft-reviewed-no-post', 'draft-returned-to-editing', 'draft-cancelled', 'draft-reset'])
@@ -116,9 +117,15 @@ export function createCountDraft(state, actorRole, templateId, now) {
   if (!['owner', 'admin', 'staff'].includes(actorRole)) return result(state, 'This role cannot prepare a stocktake draft.')
   const template = state.templates.find(row => row.id === templateId && row.tenantId === state.tenantId)
   if (!template) return result(state, 'Template not found in this tenant.')
-  const id = `stocktake-${state.sequence + 1}`
+  let sequence = state.sequence
+  let id
+  do {
+    if (sequence >= Number.MAX_SAFE_INTEGER) return result(state, 'No unique stocktake draft ID is available.')
+    sequence += 1
+    id = `stocktake-${sequence}`
+  } while (state.drafts.some(row => row.id === id))
   const draft = { id, tenantId: state.tenantId, templateId: template.id, templateName: template.name, status: 'editing', lines: template.lines.map((line, index) => ({ id: `${id}-line-${index + 1}`, ...line, countedQuantity: '' })), updatedAt: now }
-  const next = { ...state, drafts: [...state.drafts, draft], selectedDraftId: id, sequence: state.sequence + 1 }
+  const next = { ...state, drafts: [...state.drafts, draft], selectedDraftId: id, sequence }
   return { state: record(next, id, 'draft-created-from-template', now) }
 }
 
@@ -156,7 +163,7 @@ export function removeCountLine(state, actorRole, draftId, lineId, now) {
 export function reviewCountDraft(state, actorRole, draftId, now) {
   const draft = state.drafts.find(row => row.id === draftId && row.tenantId === state.tenantId)
   if (!draft || draft.status !== 'editing') return result(state, 'This stocktake draft is locked or unavailable.')
-  if (!['owner', 'admin', 'staff'].includes(actorRole)) return result(state, 'This role cannot review a preparation draft.')
+  if (!['owner', 'admin'].includes(actorRole)) return result(state, 'Only an Owner or Admin can review a preparation draft.')
   if (!draft.lines.length || draft.lines.some(line => line.countedQuantity === '')) return result(state, 'Enter a count for every draft line before review.')
   const next = { ...state, drafts: state.drafts.map(row => row.id === draftId ? { ...row, status: 'reviewed', updatedAt: now } : row) }
   return { state: record(next, draftId, 'draft-reviewed-no-post', now) }

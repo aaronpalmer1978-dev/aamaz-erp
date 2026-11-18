@@ -56,6 +56,27 @@ test('template reuse creates independent count drafts and does not mutate the re
   assert.equal(second.state.templates[0].lines.length, 1)
 })
 
+test('draft allocation skips IDs already present in restored local state', () => {
+  const created = template(emptyStocktakeState(tenantA.id))
+  const first = createCountDraft(created.state, 'staff', created.state.templates[0].id, now)
+  const restoredWithStaleSequence = {
+    ...first.state,
+    drafts: first.state.drafts.map(draft => ({
+      ...draft,
+      id: 'stocktake-1',
+      lines: draft.lines.map(line => ({ ...line, id: 'stocktake-1-line-1' })),
+    })),
+    selectedDraftId: 'stocktake-1',
+    sequence: 0,
+  }
+  const next = createCountDraft(restoredWithStaleSequence, 'staff', created.state.templates[0].id, now)
+  assert.equal(next.state.drafts[0].id, 'stocktake-1')
+  assert.equal(next.state.drafts[1].id, 'stocktake-2')
+  assert.equal(new Set(next.state.drafts.map(row => row.id)).size, 2)
+  const storage = { setItem: () => {} }
+  assert.equal(saveStocktakeState(storage, next.state, tenantA.id), true)
+})
+
 test('count entry accepts blank or nonnegative supported precision and rejects malformed quantities', () => {
   const { state, draft, line } = draftWithOneLine()
   for (const bad of ['-1', '1.2345', '1e2', 'NaN', 'Infinity', '.5', '01']) assert.match(editCount(state, 'staff', draft.id, line.id, bad, now).error, /nonnegative count/)
@@ -74,13 +95,30 @@ test('draft lines can be added and removed with ownership and duplicate checks',
 
 test('review requires complete counts and locks contents until Owner/Admin returns to editing', () => {
   const { state, draft, line } = draftWithOneLine()
-  assert.match(reviewCountDraft(state, 'staff', draft.id, now).error, /every draft line/)
+  assert.match(reviewCountDraft(state, 'owner', draft.id, now).error, /every draft line/)
+  assert.match(reviewCountDraft(state, 'staff', draft.id, now).error, /Owner or Admin/)
   const counted = editCount(state, 'staff', draft.id, line.id, '0', now)
-  const reviewed = reviewCountDraft(counted.state, 'staff', draft.id, now)
+  const reviewed = reviewCountDraft(counted.state, 'owner', draft.id, now)
   assert.equal(reviewed.state.drafts[0].status, 'reviewed')
   assert.match(editCount(reviewed.state, 'staff', draft.id, line.id, '4', now).error, /locked/)
   assert.match(returnCountDraftToEditing(reviewed.state, 'staff', draft.id, now).error, /Owner or Admin/)
   assert.equal(returnCountDraftToEditing(reviewed.state, 'admin', draft.id, now).state.drafts[0].status, 'editing')
+})
+
+test('persisted reviewed drafts require at least one complete count and Staff cannot review', () => {
+  const { state, draft, line } = draftWithOneLine()
+  const counted = editCount(state, 'staff', draft.id, line.id, '2', now)
+  const reviewed = reviewCountDraft(counted.state, 'admin', draft.id, now)
+  assert.equal(reviewed.state.drafts[0].status, 'reviewed')
+  assert.equal(loadStocktakeState({ getItem: () => JSON.stringify(reviewed.state) }, tenantA.id).drafts[0].status, 'reviewed')
+
+  const incomplete = { ...counted.state, drafts: [{ ...counted.state.drafts[0], status: 'reviewed', lines: [{ ...line, countedQuantity: '' }] }] }
+  const empty = { ...counted.state, drafts: [{ ...counted.state.drafts[0], status: 'reviewed', lines: [] }] }
+  for (const corrupted of [incomplete, empty]) {
+    assert.deepEqual(loadStocktakeState({ getItem: () => JSON.stringify(corrupted) }, tenantA.id), emptyStocktakeState(tenantA.id))
+    assert.equal(saveStocktakeState({ setItem: () => assert.fail('incomplete reviewed state must not persist') }, corrupted, tenantA.id), false)
+  }
+  assert.match(reviewCountDraft(counted.state, 'staff', draft.id, now).error, /Owner or Admin/)
 })
 
 test('Owner/Admin may reset or cancel unfinished drafts; recovery preserves cancelled history', () => {
@@ -152,6 +190,8 @@ test('synthetic stocktake UI has no network write or live API path and exposes k
   assert.doesNotMatch(component, /fetch\(|supabase|request\(|submitStocktake|postStocktake/i)
   assert.match(app, /page === 'Stocktake Templates & Drafts' && demoMode/)
   assert.match(component, /<form onSubmit=/)
+  assert.match(component, /canApprovePreparation/)
+  assert.match(component, /disabled={!canApprovePreparation \|\| !draft\.lines\.length/)
   assert.match(component, /<legend>/)
   assert.match(component, /aria-label=/)
   assert.match(component, /scope="col"/)
