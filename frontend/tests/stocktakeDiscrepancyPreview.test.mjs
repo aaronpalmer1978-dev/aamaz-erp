@@ -84,7 +84,7 @@ test('reviewed counts remain locked and preview is pure with zero side effects',
   const state = createTemplate(emptyStocktakeState(tenantA.id), 'owner', { name: 'other', lines: [{ itemId: itemA.id, locationId: locA.id, unit: itemA.unit }] }, now).state
   const populated = createCountDraft(state, 'staff', state.templates[0].id, now)
   const count = editCount(populated.state, 'staff', populated.state.selectedDraftId, populated.state.drafts[0].lines[0].id, '13', now)
-  const reviewed = reviewCountDraft(count.state, 'staff', count.state.selectedDraftId, now)
+  const reviewed = reviewCountDraft(count.state, 'owner', count.state.selectedDraftId, now)
   assert.equal(reviewed.state.drafts[0].status, 'reviewed')
   assert.match(editCount(reviewed.state, 'staff', reviewed.state.selectedDraftId, reviewed.state.drafts[0].lines[0].id, '12', now).error, /locked/)
 

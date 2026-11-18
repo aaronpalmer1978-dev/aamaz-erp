@@ -70,6 +70,21 @@ test('persisted Opening Stock state rejects malformed draft and nested line data
   }
 })
 
+test('persisted sequence cannot lag generated draft IDs and allocation skips an already-used ID', () => {
+  const current = started().state
+  const inconsistent = { ...current, sequence: 0 }
+  const storage = { getItem: () => JSON.stringify(inconsistent), setItem() {} }
+
+  assert.equal(saveTenantState(storage, inconsistent, a), false)
+  assert.deepEqual(loadTenantState(storage, a), createOpeningStockState(a))
+
+  const allocated = createDraft(inconsistent, a, 'owner', now)
+  assert.equal(allocated.state.drafts.filter(draft => draft.id === 'draft-1').length, 1)
+  assert.equal(allocated.state.selectedDraftId, 'draft-2')
+  assert.equal(allocated.state.sequence, 2)
+  assert.deepEqual(allocated.state.drafts.map(draft => draft.id), ['draft-1', 'draft-2'])
+})
+
 test('Opening Stock sidebar is selected-tenant scoped and staff do not see Owner/Admin actions', async () => {
   const text = await fs.readFile(new URL('../src/components/OpeningStockDrafts.tsx', import.meta.url), 'utf8')
   assert.match(text, /state\.drafts\.filter\(row => row\.tenantId === tenant\.id\)/)
