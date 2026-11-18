@@ -1,7 +1,17 @@
 # MarketNexa Codex Handover
 
-**Updated:** 17 November 2026 (Owner-approved operating model and C1/C4/C5 coordination refresh)
+**Updated:** 18 November 2026 (Codex 7 self-service planning refresh)
 **Purpose:** Single shareable handover for the six-workstream coordination and current source-integration assignment.
+
+## Current Codex 7 planning handover — 18 November 2026
+
+**Task:** `C7-BOARD-RECON-18NOV` / `SEC-DESIGN-01`; claim recorded on [Issue #34](https://github.com/aaronpalmer1978-dev/aamaz-erp/issues/34). Worktree branch: `codex/marketnexa-development-planning-20261117`. Claimed base: `27722c74e47a075f054ed1b5ce0749cee9d09d66`; fast-forwarded to PR #67 published head `207d8a2a017ee002211303fb8ea6703f1f8211a8` before editing. The exact resulting publication head is recorded on Issue #34 and draft PR #67.
+
+This documentation-only update reconciles current C1/C2/C3/C4/C5/C6 linked task status, records the new exact-head C6 Low findings on PRs #48 and #59, preserves the #48 → #59 → #72 correction dependency, and adds the Issue #78 control matrix and staged acceptance/Owner-approval plan in [MARKETNEXA_SECURITY_PRIVACY_ASSESSMENT.md](docs/MARKETNEXA_SECURITY_PRIVACY_ASSESSMENT.md). The assessment marks no system-wide control verified and makes no legal/compliance claim.
+
+Current blockers: Codex 5 owns #48 sequence/ID correction, then #59 persisted-count and Staff-review corrections; Codex 6 independently retests; #72 remains blocked. Codex 1 owns the shared frontend dependency-audit coordination (no safe compatible fix was established at reviewed refs); Codex 6 retains security review. Codex 1 and Codex 3 own separate read-only Issue #78 architecture and operations assessments. C2's Services runtime remains unauthorized pending C6/C1 gates; C5's read-only boundary review on PR #49 found no blocker.
+
+**Validation:** documentation consistency/reference review and `git diff --check`; no application tests were applicable or run. Exact-head Codex 6 review is requested for the published PR #67 update. The PR remains draft; no merge, deployment, hosted access, runtime work, risk acceptance or business-policy change is authorized.
 
 ## Executive summary
 
