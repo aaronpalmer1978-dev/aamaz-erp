@@ -1,7 +1,17 @@
 # MarketNexa Codex Handover
 
-**Updated:** 18 November 2026 (Codex 7 self-service planning refresh)
-**Purpose:** Single shareable handover for the six-workstream coordination and current source-integration assignment.
+**Updated:** 18 November 2026 (C1 SEC-ARCH-01 review)
+**Purpose:** Single shareable handover for the seven-workstream coordination and current source-integration assignment.
+
+## C1 SEC-ARCH-01 — global security/privacy architecture gap review — 18 November 2026
+
+The read-only architecture review is published in [`docs/MARKETNEXA_SECURITY_ARCHITECTURE_GAP_REVIEW.md`](docs/MARKETNEXA_SECURITY_ARCHITECTURE_GAP_REVIEW.md) from the PR #67 reviewed source head `52e4be4e637787c58417b50179d264fa81850d7c`. It maps the Owner-approved Issue #78 design to existing authentication, API, RLS, business-profile/address, GST, policy-catalog, storage-region and cross-border-transfer evidence.
+
+Key result: authentication and tenant checks exist in the source, but the API/RLS permission surfaces are not fully consistent; inactive-business checks differ between API and direct RLS reads; address fields do not support confirmed country derivation/provenance; and policy-catalog, residency and cross-border controls are not found in the reviewed code. Migration 049 remains a source-provenance gap: the current checkout ends at 032, PR #40 separately publishes through 048, and no replayable 049 SQL was found. The report preserves the Owner-approved global baseline and AAMAZ not-GST-registered default, and does not claim system-wide verification or legal compliance.
+
+**Validation:** static source/document inspection with exact path/line evidence; no application tests or migrations run. No application code, migration, database, hosted service, tenant data, policy or other worktree was changed. Independent Codex 6 exact-head documentation/security-design review is requested. Next: C3 SEC-OPS-01, then C7 consolidates the two read-only reviews; any runtime scope still requires its existing Owner and professional/legal gates.
+
+**Task-board synchronization:** PR #67 exact head `52e4be4e637787c58417b50179d264fa81850d7c` still lists C1-PIPE-01 as claimed in its snapshot, while newer Issue #34 comment #6969012678 records C1-PIPE-01 complete at PR #82 head `59aaa3d4ac41e3c3cfb8dc37b5f73b65f1d774f9`. C7 is actively reconciling the board (Issue #34 comment #6970365250), so C1 left its owned planning files untouched. The latest linked status also records C5 PR #48 correction at `74b700e4c85a8c8af62a94840cab957dfdb1f528` awaiting C6 retest, C3 PR #81 correction at `a17cb4cbbc7602b25d000befe0fa5e1d43440956` awaiting C6, and #59/#72 still gated. No additional Ready C1 task was identified: C1-PIPE-02 remains blocked and C1-PIPE-03 remains proposed.
 
 ## Current Codex 7 planning handover — 18 November 2026
 
@@ -15,7 +25,7 @@ Current blockers: Codex 5 owns #48 sequence/ID correction, then #59 persisted-co
 
 ## Executive summary
 
-The six-workstream coordination system is published on the private repository's draft PR #35. The shared board defines ownership, a development queue for Codex 1–5, an independent QA queue for Codex 6, claim and update rules, and explicit limits on what local tests establish. This is a GitHub handoff mechanism; it does not wake stopped Codex conversations or prove that six sessions have participated.
+The coordination guide is on private draft PR #35, with the rolling seven-workstream Task Board on private draft PR #67. The board defines ownership, a development queue for Codex 1–5, an independent QA queue for Codex 6, planning/status reconciliation by Codex 7, claim and update rules, and explicit limits on what local tests establish. This is a GitHub handoff mechanism; it does not wake stopped Codex conversations or prove that seven sessions have participated.
 
 Codex 1 completed migration-source packaging under Issue #34. PR #40 is QA-08 PASS at exact head ba978b8486d4979a4a5e5c064649b9a7fd150f75 for synthetic source replay through 048. Real PostgreSQL concurrency and combined integration remain pending; migration 049 has no replayable source. The separate source-integration checkout remains dirty and untouched (31 modified tracked paths and 65 untracked paths at the latest read-only status check).
 
@@ -146,7 +156,7 @@ The Owner approved the MarketNexa Requirements & Decisions Library as the author
 
 The Low findings are: (1) SOURCE_REGISTER.md has a superseded QA snapshot that should be labelled historical or refreshed to QA-05 PASS at PR #37 59a279c, QA-07 PASS at PR #35 b5e864e and QA-08 PASS at PR #40 ba978b; and (2) CODEX_DECISION_REQUESTS.md needs a stable link to the canonical Support decisions file in PR #37. The PR #37 owner has separately been asked to refresh its stale 40-path/f41ce4a PR description and mention that PR #40 now publishes migrations 038–048. Codex 6 retains independent verification of the resulting exact heads.
 
-All six workstreams may submit a genuine Owner decision request as a structured CDR REQUEST comment on existing Issue #34. Codex 1 checks that it is not already decided, assigns a CDR ID and links it into the library register; the Owner alone resolves policy. The Development Monitor reads the CDR register, Issue #34 and dependency links, blocked Task Board rows and linked Owner approval comments. The Monitor is read-only and cannot infer or approve decisions.
+Codex 1–6 may submit a genuine Owner decision request as a structured CDR REQUEST comment on existing Issue #34. Codex 1 checks that it is not already decided, assigns a CDR ID and links it into the library register; the Owner alone resolves policy. The Development Monitor reads the CDR register, Issue #34 and dependency links, blocked Task Board rows and linked Owner approval comments. The Monitor is read-only and cannot infer or approve decisions.
 
 QA-06 remains BLOCKED on PR #38. Before combined-source QA, require: one reviewable combined source commit/PR with ordered migrations through 048 and compatible PR #33/#38 master-data/application changes; disposable PostgreSQL replay with synthetic populated legacy history; real multi-session PostgreSQL concurrency covering stocktake posting, adjustments, reservations, transfers, tracking conversions, linked corrections, recount/stale conflicts, idempotent retries and tenant/location isolation, with no duplicate movements, negative balances, permission bypasses or deadlocks; connected FastAPI/database tests against that schema and full exact-SHA database/backend/frontend regression checks; review by Codex 1/2/4/5 contract owners followed by Codex 6 independent exact-head QA. Do not invent or assume migration 049. PGlite or CI does not substitute for PostgreSQL concurrency, and hosted acceptance remains a separate gate.
 
