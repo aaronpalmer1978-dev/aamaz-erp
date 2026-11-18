@@ -1,7 +1,7 @@
 # MarketNexa Codex 6 QA handover
 
-**Checked:** 18 November 2026 (Australia/Perth)  
-**Task Board:** PR #67 head `207d8a2a017ee002211303fb8ea6703f1f8211a8`  
+**Checked:** 18 November 2026 (Australia/Perth)
+**Task Board:** PR #67 head `207d8a2a017ee002211303fb8ea6703f1f8211a8`
 **Worktree:** `C:\Users\aaron\.codex\worktrees\qa-pr64-support-list-recovery\aamaz-erp`
 
 ## PR #64 — C6-PIPE-01 exact-head retest
@@ -32,4 +32,3 @@ No hosted Auth/PostgREST, production database, original tenant data, or producti
 ## Next queue state
 
 The current PR #67 board says PR #65 exact head `75285a4cd527efdb559cb45c5edb4db38ad70284` follows the #64 disposition, and C6-PIPE-02 requests an exact-head documentation/status/dependency review of PR #67. Since this result could not be posted to PR #64, an authenticated coordinator should first publish or route the scoped PASS; then continue to #65 only after #64's disposition is visible. Recheck latest PR #67 before claiming the next task.
-
