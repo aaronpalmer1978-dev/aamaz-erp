@@ -129,6 +129,7 @@ test('synthetic tenant/operator workflow and private tenant isolation',async({pa
  page.setDefaultTimeout(5000)
  const errors=[]; page.on('pageerror',e=>errors.push(e.message))
  await connect(page,'tenant',staff)
+ await expect(page.getByRole('status')).toHaveText('Support loaded.',{timeout:45000})
  await expect(page.getByRole('heading',{name:'Knowledge base'})).toBeVisible()
  await expect(page.getByRole('heading',{name:'Getting started with support'})).toBeVisible()
  await expect(page.getByRole('heading',{name:'Support announcements'})).toBeVisible()
