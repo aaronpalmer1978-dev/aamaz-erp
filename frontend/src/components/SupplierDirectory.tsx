@@ -1,8 +1,10 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Archive, ClipboardList, Edit3, RotateCcw, Truck, X } from 'lucide-react'
 import type { BusinessContext } from './AuthGate'
 import { supabase } from '../lib/supabase'
 import { MASTER_DATA_PAGE_SIZE, buildMasterDataPageParams, nextPageOffset, pageNumber, previousPageOffset } from '../lib/masterDataPaging'
+import { scheduleDebouncedValue } from '../lib/debounce'
+import { createAbortableRequest, type AbortableRequest } from '../lib/abortableRequest'
 import { useAccessibleDialog } from '../hooks/useAccessibleDialog'
 import './SupplierDirectory.css'
 
@@ -48,10 +50,11 @@ const emptyForm = (): FormValues => ({
   contact_name: '', email: '', phone: '',
 })
 
-async function api<T>(path: string, method = 'GET', body?: unknown): Promise<T> {
+async function api<T>(path: string, method = 'GET', body?: unknown, request?: AbortableRequest): Promise<T> {
   const { data, error } = await supabase.auth.getSession()
   if (error || !data.session) throw new Error('Your session has expired. Please sign in again.')
-  const response = await fetch(BASE + path, {
+  const send = request?.fetch ?? fetch
+  const response = await send(BASE + path, {
     method,
     headers: {
       Authorization: 'Bearer ' + data.session.access_token,
@@ -67,6 +70,10 @@ async function api<T>(path: string, method = 'GET', body?: unknown): Promise<T> 
 export default function SupplierDirectory({ business }: { business: BusinessContext }) {
   const [suppliers, setSuppliers] = useState<Supplier[]>([])
   const [query, setQuery] = useState('')
+  const [searchQuery, setSearchQuery] = useState('')
+  const [searchRevision, setSearchRevision] = useState(0)
+  const [searchPending, setSearchPending] = useState(false)
+  const cancelSearchTimer = useRef<(() => void) | null>(null)
   const [includeInactive, setIncludeInactive] = useState(false)
   const [pageOffset, setPageOffset] = useState(0)
   const [hasMore, setHasMore] = useState(false)
@@ -87,14 +94,32 @@ export default function SupplierDirectory({ business }: { business: BusinessCont
   const root = '/api/business/' + business.id
   const canManage = business.role === 'owner'
 
+  function updateSearch(value: string) {
+    setQuery(value)
+    setLoading(true)
+    setError('')
+    setSearchPending(true)
+    cancelSearchTimer.current?.()
+    cancelSearchTimer.current = scheduleDebouncedValue(value, 250, settledQuery => {
+      cancelSearchTimer.current = null
+      setSearchQuery(settledQuery)
+      setPageOffset(0)
+      setSearchRevision(revision => revision + 1)
+      setSearchPending(false)
+    })
+  }
+
+  useEffect(() => () => cancelSearchTimer.current?.(), [])
+
   const reload = useCallback(async () => {
     if (!canManage) {
       setSuppliers([])
       setLoading(false)
       return
     }
+    if (searchPending) return
     try {
-      const params = buildMasterDataPageParams(query, includeInactive, pageOffset)
+      const params = buildMasterDataPageParams(searchQuery, includeInactive, pageOffset)
       const suffix = params.size ? '?' + params.toString() : ''
       const result = await api<SupplierResponse>(root + '/suppliers' + suffix)
       setSuppliers(result.suppliers)
@@ -107,27 +132,28 @@ export default function SupplierDirectory({ business }: { business: BusinessCont
     } finally {
       setLoading(false)
     }
-  }, [canManage, includeInactive, pageOffset, query, root])
+  }, [canManage, includeInactive, pageOffset, root, searchPending, searchQuery])
 
   useEffect(() => {
-    let current = true
-    if (!canManage) return () => { current = false }
-    const params = buildMasterDataPageParams(query, includeInactive, pageOffset)
+    const request = createAbortableRequest()
+    if (!canManage) return () => request.cancel()
+    if (searchPending) return () => request.cancel()
+    const params = buildMasterDataPageParams(searchQuery, includeInactive, pageOffset)
     const suffix = params.size ? '?' + params.toString() : ''
-    void api<SupplierResponse>(root + '/suppliers' + suffix)
+    void api<SupplierResponse>(root + '/suppliers' + suffix, 'GET', undefined, request)
       .then(result => {
-        if (current) { setSuppliers(result.suppliers); setHasMore(result.has_more); setError('') }
+        if (request.isActive()) { setSuppliers(result.suppliers); setHasMore(result.has_more); setError('') }
       })
       .catch(caught => {
-        if (current) {
+        if (request.isActive()) {
           setSuppliers([])
           setHasMore(false)
           setError(caught instanceof Error ? caught.message : 'Unable to load suppliers')
         }
       })
-      .finally(() => { if (current) setLoading(false) })
-    return () => { current = false }
-  }, [canManage, includeInactive, pageOffset, query, root])
+      .finally(() => { if (request.isActive()) setLoading(false) })
+    return () => request.cancel()
+  }, [canManage, includeInactive, pageOffset, root, searchPending, searchQuery, searchRevision])
 
   async function refreshFromFirstPage() {
     setLoading(true)
@@ -261,7 +287,7 @@ export default function SupplierDirectory({ business }: { business: BusinessCont
 
       <section className="sd-panel" aria-label="Supplier list">
         <div className="sd-toolbar">
-          <label className="sd-search">Search name or supplier ID<input value={query} onChange={event => { setLoading(true); setError(''); setPageOffset(0); setQuery(event.target.value) }} maxLength={80} /></label>
+          <label className="sd-search">Search name or supplier ID<input value={query} onChange={event => updateSearch(event.target.value)} maxLength={80} /></label>
           <label className="sd-toggle"><input type="checkbox" checked={includeInactive} onChange={event => { setLoading(true); setError(''); setPageOffset(0); setIncludeInactive(event.target.checked) }} /> Include inactive</label>
         </div>
         <div className="sd-table-wrap">
