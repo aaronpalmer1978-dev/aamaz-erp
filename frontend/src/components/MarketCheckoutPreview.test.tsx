@@ -169,7 +169,7 @@ describe('MarketCheckoutPreview', () => {
       await user.clear(quantity)
       if (value) await user.type(quantity, value)
       expect(quantity.getAttribute('aria-invalid')).toBe('true')
-      expect(screen.getByText('Enter a quantity greater than zero.')).toBeTruthy()
+      expect(screen.getByText('Enter a valid positive decimal quantity.')).toBeTruthy()
       expect(review.hasAttribute('disabled')).toBe(true)
     }
 
@@ -179,6 +179,27 @@ describe('MarketCheckoutPreview', () => {
     expect(review.hasAttribute('disabled')).toBe(false)
     await user.click(review)
     expect(screen.getByText('Quantity: 0.25')).toBeTruthy()
+  })
+
+  it('rejects exponent-form quantities that cannot produce a subtotal before review', async () => {
+    const user = userEvent.setup()
+    const calls = apiMock()
+    render(<MarketCheckoutPreview business={tenantA} />)
+    await user.selectOptions(await screen.findByRole('combobox', { name: 'Product' }), 'product-a')
+    await screen.findByText('Current price: 12.50')
+    await user.click(screen.getByRole('button', { name: 'Add product' }))
+
+    const quantity = screen.getByRole('spinbutton', { name: 'Quantity' })
+    await user.clear(quantity)
+    await user.type(quantity, '1e3')
+
+    expect((quantity as HTMLInputElement).value).toBe('1e3')
+    expect(quantity.getAttribute('aria-invalid')).toBe('true')
+    expect(screen.getByText('Enter a valid positive decimal quantity.')).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Review preview' }).hasAttribute('disabled')).toBe(true)
+    expect(screen.getByText('Line subtotal preview: Unavailable for these values')).toBeTruthy()
+    expect(calls.every(call => call.method === undefined || call.method === 'GET')).toBe(true)
+    expect(calls.some(call => /sales|stock|movement|payment|accounting|receipt/i.test(call.url))).toBe(false)
   })
 
   it('allows retrying failed product and current-price reads without writes', async () => {

@@ -71,6 +71,11 @@ function lineSubtotal(line: BasketLine): DecimalValue | null {
   return price && quantity ? multiplyDecimals(price, quantity) : null
 }
 
+function isValidQuantity(value: string): boolean {
+  const quantity = parseDecimal(value)
+  return quantity !== null && quantity.units > 0n
+}
+
 export default function MarketCheckoutPreview({ business }: { business: BusinessContext }) {
   return <MarketCheckoutPreviewSession key={business.id} business={business} />
 }
@@ -114,10 +119,7 @@ function MarketCheckoutPreviewSession({ business }: { business: BusinessContext 
   const priceLoading = Boolean(selected && selectedPriceState?.status !== 'ready' && selectedPriceState?.status !== 'error')
   const priceError = selectedPriceState?.status === 'error' ? selectedPriceState.error : ''
 
-  const invalidQuantities = basket.filter(line => {
-    const quantity = Number(line.quantity)
-    return !Number.isFinite(quantity) || quantity <= 0
-  })
+  const invalidQuantities = basket.filter(line => !isValidQuantity(line.quantity))
   const visibleProducts = products.filter(product => `${product.sku} ${product.product_name}`.toLowerCase().includes(productSearch.trim().toLowerCase()))
   const lineSubtotals = basket.map(lineSubtotal)
   const previewTotal = addDecimals(lineSubtotals.filter((value): value is DecimalValue => value !== null))
@@ -221,10 +223,10 @@ function MarketCheckoutPreviewSession({ business }: { business: BusinessContext 
             {phase === 'edit' ? <>
               <label htmlFor={`quantity-${line.product.id}`}>Quantity</label>
               <input id={`quantity-${line.product.id}`} type="number" min="0" step="any" value={line.quantity}
-                aria-invalid={!Number.isFinite(Number(line.quantity)) || Number(line.quantity) <= 0}
-                aria-describedby={!Number.isFinite(Number(line.quantity)) || Number(line.quantity) <= 0 ? `quantity-help-${line.product.id}` : undefined}
+                aria-invalid={!isValidQuantity(line.quantity)}
+                aria-describedby={!isValidQuantity(line.quantity) ? `quantity-help-${line.product.id}` : undefined}
                 onChange={event => updateQuantity(line.product.id, event.target.value)} />
-              {(!Number.isFinite(Number(line.quantity)) || Number(line.quantity) <= 0) && <span id={`quantity-help-${line.product.id}`} className="market-checkout-error" role="alert">Enter a quantity greater than zero.</span>}
+              {!isValidQuantity(line.quantity) && <span id={`quantity-help-${line.product.id}`} className="market-checkout-error" role="alert">Enter a valid positive decimal quantity.</span>}
               <button type="button" className="market-checkout-remove" onClick={() => removeProduct(line.product.id)} aria-label={`Remove ${line.product.product_name}`}>Remove</button>
             </> : <span>Quantity: {line.quantity}</span>}
           </li>)}</ul>
