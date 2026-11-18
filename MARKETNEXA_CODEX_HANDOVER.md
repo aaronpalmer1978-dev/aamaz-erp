@@ -1,7 +1,7 @@
 # MarketNexa Codex 6 QA handover
 
-**Checked:** 18 November 2026 (Australia/Perth)  
-**Task Board:** PR #67 head `207d8a2a017ee002211303fb8ea6703f1f8211a8`  
+**Checked:** 18 November 2026 (Australia/Perth)
+**Task Board:** PR #67 head `207d8a2a017ee002211303fb8ea6703f1f8211a8`
 **Worktree:** `C:\Users\aaron\.codex\worktrees\qa-pr51-master-data-status\aamaz-erp`
 
 ## PR #51 — C6-PIPE-01 exact-head review
@@ -34,4 +34,3 @@ The change is confined to `frontend/package.json`, the two directory components,
 ## Next queue state
 
 The PR #67 board lists PR #64 exact head `014cc937ec2052e9528586ce19b1cfd4f273ac88` next, then PR #65 exact head `75285a4cd527efdb559cb45c5edb4db38ad70284` after PR #64 disposition. I did not claim or review those packages because private PR/issue comments and active-claim state could not be checked in this task. An authenticated coordinator should publish the PR #51 claim/result or route this finding to an active reviewer, then return to C6-PIPE-01 for #64.
-
