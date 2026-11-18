@@ -4,7 +4,7 @@
 **Workstream:** Codex 1 — Core Platform, Administration, Security and Integration
 **Branch:** `codex/c1-security-fail-closed`
 **Base:** draft PR #40 exact source head `ba978b8486d4979a4a5e5c064649b9a7fd150f75`
-**Status:** Local implementation and synthetic regressions complete; reviewed diff is being prepared for a separate draft PR and exact-head Codex 6 review. No merge or deployment.
+**Status:** Published as draft [PR #84](https://github.com/aaronpalmer1978-dev/aamaz-erp/pull/84). Implementation commit `2d3d0b9a4df05a8107b54bb5dadeeb3c916b3a55`; exact-head Codex 6 review requested after this handover-only update. No merge or deployment.
 
 ## Executive summary
 
@@ -72,11 +72,11 @@ PGlite is sequential PostgreSQL-WASM coverage. These results do not establish in
 
 ## Publication and QA
 
-Publication is limited to a separate private draft PR stacked on PR #40. The exact implementation commit, PR link, and Codex 6 request will be recorded here after publication. Codex 6 must independently review the exact resulting head; developer tests and CI do not count as independent QA. Keep the PR draft and do not merge, deploy or enable the feature.
+The implementation is published in private draft PR #84 on `codex/c1-security-fail-closed`, based on PR #40's reviewed source head `ba978b8486d4979a4a5e5c064649b9a7fd150f75`. Implementation commit: `2d3d0b9a4df05a8107b54bb5dadeeb3c916b3a55`. A documentation-only follow-up records this publication; the exact resulting PR head is recorded in the PR #84 QA request and Issue #34 progress update. Codex 6 must independently review that exact head; developer tests and CI do not count as independent QA. Keep the PR draft and do not merge, deploy or enable the feature.
 
 ## Risks and next action
 
 1. Migration 049 source is missing; compatibility beyond the tested known chain through 048 is not claimed.
 2. PGlite is not hosted/PostgreSQL concurrency evidence. Real PostgreSQL and hosted Auth/PostgREST acceptance remain outstanding.
 3. The feature remains disabled. Do not turn on the flag until the exact-head independent QA and a separate activation review pass.
-4. Publish the reviewed diff as a draft PR, link the exact head on Issue #34, request Codex 6 security/regression QA, then stop at the independent review gate.
+4. The bounded implementation is published in draft PR #84. Record its resulting exact PR head on Issue #34 and request Codex 6 security/regression QA; stop at the independent review gate.
