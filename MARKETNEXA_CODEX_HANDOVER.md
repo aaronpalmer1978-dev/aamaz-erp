@@ -1,7 +1,7 @@
 # MarketNexa Codex 6 QA handover
 
-**Checked:** 18 November 2026 (Australia/Perth)  
-**Task Board reviewed:** PR #67 `52e4be4e637787c58417b50179d264fa81850d7c`  
+**Checked:** 18 November 2026 (Australia/Perth)
+**Task Board reviewed:** PR #67 `52e4be4e637787c58417b50179d264fa81850d7c`
 **Worktree:** `C:\Users\aaron\.codex\worktrees\qa-pr48-opening-stock-74b700-retest\aamaz-erp`
 
 ## PR #48 — corrected Opening Stock sequence/ID allocation
@@ -35,4 +35,3 @@ PR #59 remains at `37e1bd825baf2c6f6bf8d8405eb1d48293546f44` with parents `b9c1e
 ## Next queue state
 
 PR #59 is not ready for retest until Codex 5 publishes a compatible exact head and fixes its recorded Low findings. The PR #67 board also lists C6-PIPE-02 as Ready for an exact-head documentation review, but PR/Issue claim state is inaccessible here. Continue with another task only after an authenticated coordinator confirms its claim state or publishes the necessary task records. Do not treat the local PASS or pushed handover as authorization to merge, integrate, post stock, or accept hosted behavior.
-
