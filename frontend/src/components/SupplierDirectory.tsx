@@ -290,11 +290,12 @@ export default function SupplierDirectory({ business }: { business: BusinessCont
           <label className="sd-search">Search name or supplier ID<input value={query} onChange={event => updateSearch(event.target.value)} maxLength={80} /></label>
           <label className="sd-toggle"><input type="checkbox" checked={includeInactive} onChange={event => { setLoading(true); setError(''); setPageOffset(0); setIncludeInactive(event.target.checked) }} /> Include inactive</label>
         </div>
-        <div className="sd-table-wrap">
+        {loading && <p className="sd-muted" role="status" aria-atomic="true">Loading suppliers…</p>}
+        <div className="sd-table-wrap" aria-busy={loading}>
           <table className="sd-table">
             <thead><tr><th>Supplier</th><th>Contact</th><th>State</th><th>Updated</th><th>Actions</th></tr></thead>
             <tbody>
-              {loading ? <tr><td colSpan={5}>Loading suppliers…</td></tr> : suppliers.map(supplier => (
+              {suppliers.map(supplier => (
                 <tr key={supplier.id} className={!supplier.is_active ? 'sd-inactive' : ''}>
                   <td><strong>{supplier.supplier_name}</strong>{supplier.source_supplier_id && <small>ID: {supplier.source_supplier_id}</small>}{supplier.legacy_supplier_id && <small>Legacy ID: {supplier.legacy_supplier_id}</small>}{supplier.website && <small>{supplier.website}</small>}</td>
                   <td>{supplier.contact_name && <strong>{supplier.contact_name}</strong>}{supplier.email && <small>{supplier.email}</small>}{supplier.phone && <small>{supplier.phone}</small>}{!supplier.contact_name && !supplier.email && !supplier.phone && '—'}</td>
@@ -309,7 +310,7 @@ export default function SupplierDirectory({ business }: { business: BusinessCont
                   </td>
                 </tr>
               ))}
-              {!loading && suppliers.length === 0 && <tr><td colSpan={5}>No suppliers found.</td></tr>}
+              {!loading && suppliers.length === 0 && <tr><td colSpan={5}><span role="status">No suppliers found.</span></td></tr>}
             </tbody>
           </table>
         </div>

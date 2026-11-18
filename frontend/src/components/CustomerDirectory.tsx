@@ -319,11 +319,12 @@ export default function CustomerDirectory({ business }: { business: BusinessCont
           <label className="cd-search">Search name or customer ID<input value={query} onChange={event => updateSearch(event.target.value)} maxLength={80} /></label>
           <label className="cd-toggle"><input type="checkbox" checked={includeInactive} onChange={event => { setLoading(true); setError(''); setPageOffset(0); setIncludeInactive(event.target.checked) }} /> Include inactive</label>
         </div>
-        <div className="cd-table-wrap">
+        {loading && <p className="cd-muted" role="status" aria-atomic="true">Loading customers…</p>}
+        <div className="cd-table-wrap" aria-busy={loading}>
           <table className="cd-table">
             <thead><tr><th>Customer</th><th>Contact</th><th>Address</th><th>State</th><th>Updated</th><th>Actions</th></tr></thead>
             <tbody>
-              {loading ? <tr><td colSpan={6}>Loading customers…</td></tr> : customers.map(customer => (
+              {customers.map(customer => (
                 <tr key={customer.id} className={!customer.is_active ? 'cd-inactive' : ''}>
                   <td><strong>{customer.customer_name}</strong>{customer.business_name && <small>{customer.business_name}</small>}<small>{customer.customer_type}</small>{customer.source_customer_id && <small>ID: {customer.source_customer_id}</small>}{customer.legacy_customer_id && <small>Legacy ID: {customer.legacy_customer_id}</small>}</td>
                   <td>{customer.email && <strong>{customer.email}</strong>}{customer.phone && <small>{customer.phone}</small>}{!customer.email && !customer.phone && '—'}</td>
@@ -337,7 +338,7 @@ export default function CustomerDirectory({ business }: { business: BusinessCont
                   </td>
                 </tr>
               ))}
-              {!loading && customers.length === 0 && <tr><td colSpan={6}>No customers found.</td></tr>}
+              {!loading && customers.length === 0 && <tr><td colSpan={6}><span role="status">No customers found.</span></td></tr>}
             </tbody>
           </table>
         </div>
