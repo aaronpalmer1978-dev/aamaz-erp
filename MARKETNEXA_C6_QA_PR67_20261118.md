@@ -30,4 +30,3 @@ The connected GitHub diagnostics returned “The selected GitHub connection chan
 ## Next queue item
 
 The latest Task Board lists PR #76 `710e6982164e7304dcbb34ec6c07a6faba65269f` as awaiting exact-head C6 QA. The #59 correction remains blocked on C5's update after the #48 QA gate; PR #82 awaits C1 synchronization to the current #67 base. Live claim state on Issue #34 could not be checked.
-
