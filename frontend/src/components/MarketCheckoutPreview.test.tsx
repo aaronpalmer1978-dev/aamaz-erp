@@ -56,7 +56,7 @@ describe('MarketCheckoutPreview', () => {
     await user.click(screen.getByRole('button', { name: 'Review preview' }))
     expect(screen.getByRole('heading', { name: 'Review preview' })).toBeTruthy()
     expect(screen.getByText('Quantity: 2')).toBeTruthy()
-    expect(screen.getByText(/No tax or total is calculated/)).toBeTruthy()
+    expect(screen.getByText(/No currency conversion, tax or rounding is applied/)).toBeTruthy()
     expect(screen.queryByRole('button', { name: 'Complete checkout' })).toBeNull()
     expect(calls.every(call => call.method === undefined || call.method === 'GET')).toBe(true)
   })
@@ -169,7 +169,7 @@ describe('MarketCheckoutPreview', () => {
       await user.clear(quantity)
       if (value) await user.type(quantity, value)
       expect(quantity.getAttribute('aria-invalid')).toBe('true')
-      expect(screen.getByText('Enter a quantity greater than zero.')).toBeTruthy()
+      expect(screen.getByText('Enter a valid positive decimal quantity.')).toBeTruthy()
       expect(review.hasAttribute('disabled')).toBe(true)
     }
 
@@ -179,6 +179,27 @@ describe('MarketCheckoutPreview', () => {
     expect(review.hasAttribute('disabled')).toBe(false)
     await user.click(review)
     expect(screen.getByText('Quantity: 0.25')).toBeTruthy()
+  })
+
+  it('rejects exponent-form quantities that cannot produce a subtotal before review', async () => {
+    const user = userEvent.setup()
+    const calls = apiMock()
+    render(<MarketCheckoutPreview business={tenantA} />)
+    await user.selectOptions(await screen.findByRole('combobox', { name: 'Product' }), 'product-a')
+    await screen.findByText('Current price: 12.50')
+    await user.click(screen.getByRole('button', { name: 'Add product' }))
+
+    const quantity = screen.getByRole('spinbutton', { name: 'Quantity' })
+    await user.clear(quantity)
+    await user.type(quantity, '1e3')
+
+    expect((quantity as HTMLInputElement).value).toBe('1e3')
+    expect(quantity.getAttribute('aria-invalid')).toBe('true')
+    expect(screen.getByText('Enter a valid positive decimal quantity.')).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Review preview' }).hasAttribute('disabled')).toBe(true)
+    expect(screen.getByText('Line subtotal preview: Unavailable for these values')).toBeTruthy()
+    expect(calls.every(call => call.method === undefined || call.method === 'GET')).toBe(true)
+    expect(calls.some(call => /sales|stock|movement|payment|accounting|receipt/i.test(call.url))).toBe(false)
   })
 
   it('allows retrying failed product and current-price reads without writes', async () => {
@@ -247,6 +268,60 @@ describe('MarketCheckoutPreview', () => {
     expect(screen.queryByText('Current price: 14.00')).toBeNull()
     expect(addButton.hasAttribute('disabled')).toBe(true)
     expect(priceAttempts).toBe(3)
+  })
+
+  it('searches products and shows exact synthetic line subtotals and a non-binding review total', async () => {
+    const user = userEvent.setup()
+    vi.mocked(supabase.auth.getSession).mockResolvedValue({ data: { session: { access_token: 'synthetic-token' } }, error: null } as never)
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input)
+      if (url.includes('/products?')) return json({ products: [productA, productB] })
+      if (url.includes('/product-a/pricing/current')) return json({ price: { price_inclusive: '12.50' } })
+      if (url.includes('/product-b/pricing/current')) return json({ price: { price_inclusive: '8.00' } })
+      return json({ detail: 'Unexpected request' }, 404)
+    }))
+
+    render(<MarketCheckoutPreview business={tenantA} />)
+    const picker = await screen.findByRole('combobox', { name: 'Product' })
+    await user.selectOptions(picker, 'product-a')
+    await screen.findByText('Current price: 12.50')
+    await user.click(screen.getByRole('button', { name: 'Add product' }))
+    await user.clear(screen.getByRole('spinbutton', { name: 'Quantity' }))
+    await user.type(screen.getByRole('spinbutton', { name: 'Quantity' }), '2')
+
+    const search = screen.getByRole('searchbox', { name: 'Find a product' })
+    await user.type(search, 'stand')
+    expect(screen.getByRole('option', { name: 'B-1 · Synthetic stand' })).toBeTruthy()
+    expect(screen.getByRole('option', { name: 'A-1 · Synthetic dragon (selected)' })).toBeTruthy()
+    expect((picker as HTMLSelectElement).value).toBe('product-a')
+    await user.selectOptions(picker, 'product-b')
+    await screen.findByText('Current price: 8.00')
+    await user.click(screen.getByRole('button', { name: 'Add product' }))
+    const quantities = screen.getAllByRole('spinbutton', { name: 'Quantity' })
+    await user.clear(quantities[1])
+    await user.type(quantities[1], '.25')
+    await user.click(screen.getByRole('button', { name: 'Review preview' }))
+
+    expect(screen.getByText('Line subtotal preview: 25')).toBeTruthy()
+    expect(screen.getByText('Line subtotal preview: 2')).toBeTruthy()
+    expect(screen.getByText('Non-binding preview total: 27')).toBeTruthy()
+    expect(screen.getByText(/No currency conversion, tax or rounding is applied/)).toBeTruthy()
+    expect(screen.queryByText(/\$|AUD|GST/)).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Complete checkout' })).toBeNull()
+  })
+
+  it('does not invent a subtotal or total when the current-price API returns no price', async () => {
+    const user = userEvent.setup()
+    vi.mocked(supabase.auth.getSession).mockResolvedValue({ data: { session: { access_token: 'synthetic-token' } }, error: null } as never)
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => String(input).includes('/products?')
+      ? json({ products: [productA] }) : json({ price: null, as_of: '2026-11-18' })))
+
+    render(<MarketCheckoutPreview business={tenantA} />)
+    await user.selectOptions(await screen.findByRole('combobox', { name: 'Product' }), 'product-a')
+    expect(await screen.findByText('No current price is available for this product.')).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Add product' }).hasAttribute('disabled')).toBe(true)
+    expect(screen.getByText('Your preview basket is empty.')).toBeTruthy()
+    expect(screen.queryByText(/Non-binding preview total/)).toBeNull()
   })
 
   it('renders loading and empty states accessibly', async () => {
