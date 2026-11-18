@@ -5,6 +5,24 @@
 **Board source:** [`codex/marketnexa-coordination-baseline`](https://github.com/aaronpalmer1978-dev/aamaz-erp/tree/codex/marketnexa-coordination-baseline), draft PR [#35](https://github.com/aaronpalmer1978-dev/aamaz-erp/pull/35)
 **Use:** Coordination snapshot for the separate authoritative GitHub issues and PRs. This board does not authorize work, change business rules, or make unpublished local changes available to other sessions.
 
+## Verified restart checkpoint — 18 November 2026
+
+**Purpose:** Preserve current authoritative task blockers and handoff priorities at the Codex usage pause. This checkpoint does **not** replace linked PR/issue exact-head evidence or authorise new implementation. Codex 7 should reconcile it on resumption, preserving historical QA and avoiding duplicate claims.
+
+| Stream/task | Exact published head and source | Restart state / next permitted action |
+|---|---|---|
+| C1 integration | Draft PR #38 `9af44240f5363214e6b500c80258bedb58d8b23b` | C1 read-only source compatibility and approved integration evidence work may continue; QA-06 combined integration/hosted gates remain blocked. C1 shared picomatch investigation has **no compatible package-only fix** yet; no audit bypass/risk acceptance. |
+| C2 Services | Draft PR #49 `98366e7cf480aef1c90de3dd22484f07e1611747` | **C2-PIPE-01 development complete**. C5 exact-head read-only Inventory boundary review reported **no blocking finding** ([PR #49](https://github.com/aaronpalmer1978-dev/aamaz-erp/pull/49)); Codex 6 exact-head v0.3 proposal retest and C1/shared-contract approval still outstanding. **C2-PIPE-02 Blocked**; runtime remains unauthorised. |
+| C2 demo fixture | Draft PR #76 `710e6982164e7304dcbb34ec6c07a6faba65269f` | C2 reports 7/7 local demo checks; Codex 6 exact-head QA pending; inherited frontend dependency-audit failure is a separate blocker. |
+| C4 POS | Draft PR #57 `a7503c96cb768771b8a198f04c0c930e3da216d3` and #70 `772d97667bd30cc190b9a04846425787d5f24cd2` | Stale-price correction and approved synthetic preview published. Codex 6 exact-head review pending; dependency audit separately unresolved. No payment/stock/financial posting. |
+| C5 Opening Stock | Draft PR #48 `b0e2d0e3ac41fbc526cc44b603598e0203c592d0` | **Corrections Required — Low** from Codex 6 on same SHA ([QA verdict](https://github.com/aaronpalmer1978-dev/aamaz-erp/pull/48#issuecomment-6963924529)): persisted sequence 0 with draft-1 permits duplicate ID on next create. Earlier Medium findings verified corrected. C5 must repair ID allocation/validation with regression, publish new exact SHA, request C6 retest. |
+| C5 Stocktake | Draft PR #59 `37e1bd825baf2c6f6bf8d8405eb1d48293546f44`, stacked on #48 | **Corrections Required — Low** ([QA verdict](https://github.com/aaronpalmer1978-dev/aamaz-erp/pull/59#issuecomment-6964132250)): draft sequence collision, reviewed persisted draft with blank/incomplete counts, Staff helper/UI review permission inconsistency. Earlier Medium tenant-data/overflow findings verified corrected. C5 fixes in its own worktree, preserves corrected #48 stack, requests C6 retest. |
+| C5 discrepancy preview | Draft PR #72 `f113cbcfff79f15ca7e86674e852d5b15a094dfa`, stacked on #59 | Developer published approved synthetic preview; dependent on #48/#59 Low corrections and exact-head review. No actual stock posting. |
+| C7 Task Board | Draft PR #67 (consult current remote head) | Self-service claim/blocker/return loop and Owner-approved security Issue #78 were added. C7 should reconcile this checkpoint, prepare eligible work/approval packets and request C6 exact-head documentation review. |
+| Global security | [Issue #78](https://github.com/aaronpalmer1978-dev/aamaz-erp/issues/78) | Approved **design** only. C1/C3 read-only gap reviews, C7 control matrix/roadmap, C6 independent design review. Country-based compliance **runtime implementation** requires separately approved scope. |
+
+**Restart order:** Start an active C6 review session to triage QA, C5 to correct #48 then #59, C1 for existing integration/security architecture work, C7 to refresh planning; C2/C4/C3 work only on existing eligible tasks/reviews without manufacturing scope. Codex owners may work in parallel where branches do not overlap; C6 exact-head QA is required before acceptance. All PRs remain draft; no merge/deploy/hosted data/production posting is authorised.
+
 ## Active-session self-service execution and dependency loop — Owner approved 18 November 2026
 
 **Standing command to every Codex:** **Check task board.** The following loop applies to Codex 1–7 while their local sessions are active. It **does not** start Codex automatically, authorise Proposed work, or grant merge, hosted/production, posting, shared schema, risk-acceptance or deployment access. The latest task issue/PR, current exact SHA, Codex 6 verdict and Owner-approved scope override stale historical rows.
