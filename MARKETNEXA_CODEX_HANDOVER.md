@@ -228,3 +228,15 @@ The shared frontend high-severity dependency audit and QA-06 combined integratio
 The Task Board retains grouped future-scope proposals OA-01 through OA-05; they do not grant implementation authority. CDR-20261117-001 remains Awaiting Owner for emergency offline-extension caps. Existing approved policies remain closed to reopening, and technical implementation gaps are not recast as policy questions. SEC-DESIGN-02 remains blocked on C3's operations assessment and C6 design-evidence review; SEC-APPROVAL-01 remains Proposed pending design and jurisdiction-specific professional review. No further Ready, unclaimed C7 planning work remains after publishing this update and requesting C6's exact-head documentation review.
 
 This is a documentation-only update. No application code, migrations, tests, CI, other worktrees, business data or production systems were changed. No test suite was run. Run `git diff --check` as the documentation validation. PR #67 remains draft; no merge or deployment is requested.
+
+## Development Planner handoff — Option B pipeline — 19 November 2026
+
+Owner selected Option B in Issue #34 comment #6994543347 and PR #67 comment #6994544494. The Task Board now carries the exact-head pipeline and [OA-06 Owner packet](docs/MARKETNEXA_OWNER_APPROVAL_PACKET_2026-11-19.md). This is planning only; no new implementation authority is granted.
+
+- **C2:** PR #47 `1951ce1351e1158ce31d32f2e1db1e2522cb7ca6` and PR #51 `47f4b1f4fbd68c5f58553416cb5e53a56a8316b5` are correction-complete and awaiting exact-head C6 retests. PR #49 remains proposal-only with a Low wording correction; zero-price policy and Services runtime remain unresolved/gated. No new C2 work is confirmed Ready.
+- **C4:** PR #70 `f99cce9b17d95669d919a9134bff2a4c6bcfd10d` has a scoped PASS for the amount-validation correction. No separate authorized Ready task remains.
+- **C5:** PR #59 `da10be78f5609ce7a4f4cc5aaf2287fe1c700942` publishes the three authorized corrections and awaits exact-head C6 review. PR #48 `74b700e4c85a8c8af62a94840cab957dfdb1f528` retains scoped PASS. PR #72 `f113cbcfff79f15ca7e86674e852d5b15a094dfa` remains blocked on #59 PASS and stack synchronization.
+- No unclaimed Ready implementation task was verified for C2/C4/C5. The added test/documentation candidates C2-PIPE-04/05, C4-PIPE-04/05 and C5-PIPE-04 are Proposed and require explicit Owner approval. Runtime work remains blocked as shown on the Board; D-05/D-06/D-07, CDR-20261117-001, the Services zero-price question, D-34/D-35 and professional review are unchanged.
+- C1's synthetic API/RLS findings remain unresolved technical security blockers until C1 publishes and C6 verifies its bounded fix. The shared frontend high-severity dependency audit remains separate. Proposed candidates avoid auth/RLS and posting paths and require new exact-head QA.
+
+Documentation-only changes: Task Board, this handover and the OA-06 packet. `git diff --check` is the only validation; no application tests were run. The updated PR #67 remains Draft; Codex 6 exact-head documentation review is requested. No merge, deployment, hosted access, posting or changes to other worktrees occurred.
