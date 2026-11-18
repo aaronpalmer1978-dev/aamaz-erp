@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import { createAbortableRequest } from '../src/lib/abortableRequest.ts'
 import { scheduleDebouncedValue } from '../src/lib/debounce.ts'
 
 function createTimerHarness() {
@@ -51,4 +52,31 @@ test('clearing a pending search cancels its publication', () => {
   cancel()
   harness.run(1)
   assert.deepEqual(values, [])
+})
+
+test('superseding a directory request aborts its fetch signal and preserves the new request', async () => {
+  const signals = []
+  const fetcher = (_input, init = {}) => new Promise((_resolve, reject) => {
+    const signal = init.signal
+    signals.push(signal)
+    signal.addEventListener('abort', () => reject(new DOMException('Request aborted', 'AbortError')), { once: true })
+  })
+  const first = createAbortableRequest(fetcher)
+  const oldResponse = first.fetch('/api/business/example/customers?q=old')
+  const latest = createAbortableRequest(fetcher)
+  const latestResponse = latest.fetch('/api/business/example/customers?q=latest')
+
+  first.cancel()
+
+  assert.equal(signals.length, 2)
+  assert.equal(signals[0], first.signal)
+  assert.equal(first.signal.aborted, true)
+  assert.equal(first.isActive(), false)
+  assert.equal(latest.signal.aborted, false)
+  assert.equal(latest.isActive(), true)
+  await assert.rejects(oldResponse, { name: 'AbortError' })
+
+  latest.cancel()
+  assert.equal(latest.signal.aborted, true)
+  await assert.rejects(latestResponse, { name: 'AbortError' })
 })
