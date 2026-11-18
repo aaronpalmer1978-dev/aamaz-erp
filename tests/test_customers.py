@@ -225,6 +225,27 @@ def test_customer_rejects_empty_patch_null_required_and_unapproved_fields(monkey
     assert notes.status_code == 422
 
 
+def test_customer_create_and_patch_reject_blank_or_whitespace_names(monkeypatch):
+    set_context('owner')
+
+    async def unexpected(*args, **kwargs):
+        raise AssertionError('Blank customer names must not reach the database')
+
+    monkeypatch.setattr(customers, 'customer_request', unexpected)
+    with TestClient(main.app) as client:
+        responses = []
+        for name in ('', '   ', '\t\n'):
+            responses.append(client.request('POST',
+                f'/api/business/{BUSINESS}/customers',
+                json={'customer_type': 'Individual', 'customer_name': name},
+            ))
+            responses.append(client.request('PATCH',
+                f'/api/business/{BUSINESS}/customers/{OTHER}', json={'customer_name': name},
+            ))
+
+    assert [response.status_code for response in responses] == [422] * 6
+
+
 def test_customer_email_must_be_valid_before_database_request(monkeypatch):
     set_context('owner')
 
