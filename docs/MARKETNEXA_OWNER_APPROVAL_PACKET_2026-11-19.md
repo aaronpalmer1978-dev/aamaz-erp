@@ -11,7 +11,7 @@ Should Codex 2, 4 and 5 be authorized to claim the following bounded, local synt
 
 | Task | Owner | Proposed bounded deliverable |
 |---|---|---|
-| C2-PIPE-04 | Codex 2 | Test-only Product Catalog loading, empty, error/retry and pagination states with mocked local read responses. |
+| C2-PIPE-04 | Codex 2 | Audit PR #55's exact PASS coverage; add only missing test assertions for blank/whitespace-only customer and supplier names and accessible validation. |
 | C2-PIPE-05 | Codex 2 | Pure fixture tests for D-23 explicit variant-option combinations; no shared dictionaries, stock rules or inheritance behavior. |
 | C4-PIPE-04 | Codex 4 | Test-only no-write guard matrix for the existing product-only checkout preview, adding only uncovered assertions. |
 | C4-PIPE-05 | Codex 4 | Fixture-level boundary tests keeping market opportunity/application/booking records separate from POS sale inputs. |
@@ -23,7 +23,7 @@ Each package must use a separate branch, synthetic data and isolated test/docume
 
 1. **Approve all five packages (recommended).** Each owner may claim only the named scope, publish evidence on a draft PR and request exact-head Codex 6 review. This yields focused regression/traceability evidence that can proceed beside the current QA/security work without changing product behavior.
 2. **Approve selected task IDs.** Only the selected packages become Ready; unselected packages remain Proposed.
-3. **Defer or reject.** No new work becomes Ready. Existing correction reviews continue under their current owners and scope; PR #72 stays blocked pending the corrected #59 exact-head QA and stack sync.
+3. **Defer or reject.** No new package becomes Ready. The existing claimed C5-INV-04 remains with Codex 5; C6's scoped PASS on #59 clears its QA dependency, and C5 can resume after synchronizing PR #72's old base to the reviewed #59 head. Other scope boundaries stay unchanged.
 
 ## Consequences and boundaries
 
