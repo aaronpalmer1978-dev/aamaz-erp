@@ -4,6 +4,7 @@ type Summary = { id: string; business_id: string; subject: string; category: str
 type Ticket = Summary & { assigned_id?: string; messages: { id: string; visibility: string; author_kind: string; body: string }[]; events: { id: string; action: string; visibility: string; created_at: string }[] }
 type Article = { slug: string; title: string; summary: string; body: string; category: string }
 type Announcement = { id: string; title: string; body: string; status: string; version: number; published_at: string | null }
+type ContentLoadState = 'loading' | 'ready' | 'failed'
 type Props = { token: string; businessId: string; operator?: boolean }
 const root = 'http://127.0.0.1:8013'
 
@@ -12,8 +13,11 @@ export default function SupportPanel({ token, businessId, operator = false }: Pr
   const [tickets, setTickets] = useState<Summary[]>([])
   const [ticket, setTicket] = useState<Ticket | null>(null)
   const [articles, setArticles] = useState<Article[]>([])
+  const [articlesLoadState, setArticlesLoadState] = useState<ContentLoadState>('loading')
   const [notices, setNotices] = useState<Announcement[]>([])
+  const [noticesLoadState, setNoticesLoadState] = useState<ContentLoadState>('loading')
   const [announcements, setAnnouncements] = useState<Announcement[]>([])
+  const [announcementsLoadState, setAnnouncementsLoadState] = useState<ContentLoadState>('loading')
   const [canManageAnnouncements, setCanManageAnnouncements] = useState(false)
   const [announcementTitle, setAnnouncementTitle] = useState('')
   const [announcementBody, setAnnouncementBody] = useState('')
@@ -27,6 +31,9 @@ export default function SupportPanel({ token, businessId, operator = false }: Pr
   const [assignee, setAssignee] = useState('')
   const [status, setStatus] = useState('triaged')
   const [reason, setReason] = useState('')
+  const [loading, setLoading] = useState(true)
+  const [initialLoadFailed, setInitialLoadFailed] = useState(false)
+  const [statusMessage, setStatusMessage] = useState('Loading support…')
   const alive = useRef(true)
   const requestSequence = useRef(0)
   // Keep the exact key/payload across uncertain network failures. Editing the payload starts a new command.
@@ -61,37 +68,72 @@ export default function SupportPanel({ token, businessId, operator = false }: Pr
   }
   async function refreshContent() {
     if (operator) {
-      const data = await request('/api/operator/support/announcements')
-      if (alive.current) { setAnnouncements(data.announcements); setCanManageAnnouncements(data.can_manage) }
+      setAnnouncementsLoadState('loading')
+      try {
+        const data = await request('/api/operator/support/announcements')
+        if (alive.current) { setAnnouncements(data.announcements); setCanManageAnnouncements(data.can_manage); setAnnouncementsLoadState('ready') }
+      } catch (e) {
+        if (alive.current) setAnnouncementsLoadState('failed')
+        throw e
+      }
     } else {
-      const [articleData, noticeData] = await Promise.all([
-        request(`/api/business/${businessId}/support/articles`),
-        request(`/api/business/${businessId}/support/notices`),
-      ])
-      if (alive.current) { setArticles(articleData.articles); setNotices(noticeData.announcements) }
+      setArticlesLoadState('loading'); setNoticesLoadState('loading')
+      const articleRequest = request(`/api/business/${businessId}/support/articles`).then(data => {
+        if (alive.current) { setArticles(data.articles); setArticlesLoadState('ready') }
+      }).catch(e => { if (alive.current) setArticlesLoadState('failed'); throw e })
+      const noticeRequest = request(`/api/business/${businessId}/support/notices`).then(data => {
+        if (alive.current) { setNotices(data.announcements); setNoticesLoadState('ready') }
+      }).catch(e => { if (alive.current) setNoticesLoadState('failed'); throw e })
+      await Promise.all([articleRequest, noticeRequest])
     }
   }
   useEffect(() => {
     alive.current = true
     const controller = new AbortController()
-    const paths = operator ? [listPath, '/api/operator/support/announcements'] : [
-      listPath, `/api/business/${businessId}/support/articles`, `/api/business/${businessId}/support/notices`,
+    const load = (path: string) => fetch(root + path, { headers: { Authorization: `Bearer ${token}` }, signal: controller.signal, cache: 'no-store' })
+      .then(async r => { if (!r.ok) throw new Error(`Support request rejected (${r.status}).`); return r.json() })
+    const ticketRequest = load(listPath).then(data => { if (alive.current) setTickets(data.tickets) })
+    const contentRequests = operator ? [
+      load('/api/operator/support/announcements').then(data => {
+        if (alive.current) { setAnnouncements(data.announcements); setCanManageAnnouncements(data.can_manage); setAnnouncementsLoadState('ready') }
+      }).catch(e => { if (alive.current && e.name !== 'AbortError') setAnnouncementsLoadState('failed'); throw e }),
+    ] : [
+      load(`/api/business/${businessId}/support/articles`).then(data => {
+        if (alive.current) { setArticles(data.articles); setArticlesLoadState('ready') }
+      }).catch(e => { if (alive.current && e.name !== 'AbortError') setArticlesLoadState('failed'); throw e }),
+      load(`/api/business/${businessId}/support/notices`).then(data => {
+        if (alive.current) { setNotices(data.announcements); setNoticesLoadState('ready') }
+      }).catch(e => { if (alive.current && e.name !== 'AbortError') setNoticesLoadState('failed'); throw e }),
     ]
-    void Promise.all(paths.map(path => fetch(root + path, { headers: { Authorization: `Bearer ${token}` }, signal: controller.signal, cache: 'no-store' })
-      .then(async r => { if (!r.ok) throw new Error(`Support request rejected (${r.status}).`); return r.json() })))
-      .then(([list, content, noticeData]) => {
+    void Promise.all([ticketRequest, ...contentRequests])
+      .then(() => {
         if (!alive.current) return
-        setTickets(list.tickets)
-        if (operator) { setAnnouncements(content.announcements); setCanManageAnnouncements(content.can_manage) }
-        else { setArticles(content.articles); setNotices(noticeData.announcements) }
+        setInitialLoadFailed(false)
+        setLoading(false)
+        setStatusMessage('Support loaded.')
       })
-      .catch(e => { if (alive.current && e.name !== 'AbortError') setError('Unable to load support. Check local identity and API.') })
+      .catch(e => {
+        if (alive.current && e.name !== 'AbortError') {
+          setError('Unable to load support. Check local identity and API.')
+          setInitialLoadFailed(true)
+          setLoading(false)
+          setStatusMessage('Support could not be loaded. Use Refresh to try again.')
+        }
+      })
     return () => { alive.current = false; controller.abort() }
   }, [listPath, token, businessId, operator])
 
   async function run(action: () => Promise<void>) {
-    setBusy(true); setError('')
-    try { await action() } catch (e) { if (alive.current) setError(e instanceof Error ? e.message : 'Support unavailable') }
+    setBusy(true); setError(''); setStatusMessage('Working…')
+    try {
+      await action()
+      if (alive.current) { setInitialLoadFailed(false); setStatusMessage('Support updated.') }
+    } catch (e) {
+      if (alive.current) {
+        setError(e instanceof Error ? e.message : 'Support unavailable')
+        setStatusMessage('Update failed. Review the alert above.')
+      }
+    }
     finally { if (alive.current) setBusy(false) }
   }
   async function open(item: Summary) {
@@ -113,29 +155,38 @@ export default function SupportPanel({ token, businessId, operator = false }: Pr
   }
   return <section aria-label={operator ? 'Assigned operator support' : 'Tenant support'}>
     {error && <p role="alert" className="support-error">{error}</p>}
+    <p role="status" aria-live="polite" aria-atomic="true" className="support-status">
+      {loading ? 'Loading support…' : busy ? 'Working…' : statusMessage}
+    </p>
     <div className="support-columns">
       <aside className="support-card"><div className="support-row"><h2>{operator ? 'Operator queue' : 'Ticket history'}</h2><button disabled={busy} onClick={() => void run(async () => { await refresh(); await refreshContent() })}>Refresh</button></div>
         <p>{operator ? 'Agents see assigned tickets. Leads manage the synthetic support queue.' : 'Your tickets and, for Owners, customer-visible tenant history.'}</p>
-        {tickets.length === 0 && <p>No visible tickets.</p>}
+        {!loading && !initialLoadFailed && tickets.length === 0 && <p>No visible tickets.</p>}
         <ul className="support-list">{tickets.map(item => <li key={item.id}><button disabled={busy} onClick={() => void run(() => open(item))}><strong>{item.subject}</strong><span>{item.category} · {item.status} · {item.priority}</span></button></li>)}</ul>
       </aside>
       <div>
         {!operator && <>
           <section className="support-card" aria-labelledby="support-articles-heading"><h2 id="support-articles-heading">Knowledge base</h2>
-            {articles.map(article => <article key={article.slug} className="support-content-item"><small>{article.category}</small><h3>{article.title}</h3><p>{article.summary}</p><p>{article.body}</p></article>)}
-            {!articles.length && <p>No help articles are currently available.</p>}
+            {articlesLoadState === 'loading' && <p>Loading help articles…</p>}
+            {articlesLoadState === 'failed' && <p>Help articles could not be loaded. Use Refresh to try again.</p>}
+            {articlesLoadState === 'ready' && articles.map(article => <article key={article.slug} className="support-content-item"><small>{article.category}</small><h3>{article.title}</h3><p>{article.summary}</p><p>{article.body}</p></article>)}
+            {articlesLoadState === 'ready' && !articles.length && <p>No help articles are currently available.</p>}
           </section>
           <section className="support-card" aria-labelledby="support-notices-heading"><h2 id="support-notices-heading">Support announcements</h2>
-            {notices.map(notice => <article key={notice.id} className="support-content-item"><h3>{notice.title}</h3><p>{notice.body}</p></article>)}
-            {!notices.length && <p>No current announcements.</p>}
+            {noticesLoadState === 'loading' && <p>Loading announcements…</p>}
+            {noticesLoadState === 'failed' && <p>Announcements could not be loaded. Use Refresh to try again.</p>}
+            {noticesLoadState === 'ready' && notices.map(notice => <article key={notice.id} className="support-content-item"><h3>{notice.title}</h3><p>{notice.body}</p></article>)}
+            {noticesLoadState === 'ready' && !notices.length && <p>No current announcements.</p>}
           </section>
         </>}
         {operator && <section className="support-card" aria-labelledby="operator-announcements-heading"><h2 id="operator-announcements-heading">Support announcements</h2>
-          {announcements.map(item => <article key={item.id} className="support-content-item"><h3>{item.title} <small>({item.status})</small></h3><p>{item.body}</p>
+          {announcementsLoadState === 'loading' && <p>Loading announcements…</p>}
+          {announcementsLoadState === 'failed' && <p>Announcements could not be loaded. Use Refresh to try again.</p>}
+          {announcementsLoadState === 'ready' && announcements.map(item => <article key={item.id} className="support-content-item"><h3>{item.title} <small>({item.status})</small></h3><p>{item.body}</p>
             {canManageAnnouncements && item.status === 'draft' && <button disabled={busy} onClick={() => void run(() => announcementAction(item.id, 'publish'))}>Publish announcement</button>}
             {canManageAnnouncements && item.status === 'published' && <button disabled={busy} onClick={() => void run(() => announcementAction(item.id, 'retract'))}>Retract announcement</button>}
           </article>)}
-          {!announcements.length && <p>No published announcements.</p>}
+          {announcementsLoadState === 'ready' && !announcements.length && <p>No published announcements.</p>}
           {canManageAnnouncements && <form onSubmit={e => { e.preventDefault(); void run(async () => {
             await request('/api/operator/support/announcements', { title: announcementTitle, body: announcementBody })
             setAnnouncementTitle(''); setAnnouncementBody(''); await refreshContent()
