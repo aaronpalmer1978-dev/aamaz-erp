@@ -104,6 +104,30 @@ async def query_rows(table: str, token: str, params: dict, *, privileged: bool =
     return rows
 
 
+async def is_temporary_access_enabled(access_token: str | None) -> bool:
+    """Read the same database switch used by RLS with the caller's JWT."""
+    settings = get_settings()
+    if not access_token:
+        return False
+    headers = {
+        'apikey': settings.supabase_publishable_key,
+        'Authorization': f'Bearer {access_token}',
+        'Content-Type': 'application/json',
+    }
+    try:
+        async with httpx.AsyncClient(timeout=10) as client:
+            response = await client.post(
+                f'{settings.supabase_url.rstrip("/")}/rest/v1/rpc/aamaz_temporary_access_is_enabled',
+                headers=headers,
+                json={},
+            )
+            response.raise_for_status()
+            return response.json() is True
+    except (httpx.HTTPError, ValueError):
+        # A missing, inaccessible or malformed flag must never grant access.
+        return False
+
+
 @router.get('/users')
 async def list_business_users(
     business_id: UUID,
@@ -138,8 +162,10 @@ async def my_permissions(
     })
     if len(rows) != 1:
         raise HTTPException(status_code=403, detail='Active membership not found')
+    temporary_access_enabled = await is_temporary_access_enabled(user.get('access_token'))
     permissions, active_grants = await resolve_effective_permissions(
         str(business_id), user, membership, rows[0]['id'],
+        temporary_access_enabled=temporary_access_enabled,
     )
     return {
         'business_id': str(business_id),
@@ -148,7 +174,7 @@ async def my_permissions(
         'permissions': permissions,
         'temporary_grants': active_grants,
         'temporary_access_scope': 'view_only',
-        'temporary_access_enabled': get_settings().temporary_access_enabled,
+        'temporary_access_enabled': temporary_access_enabled,
     }
 
 
@@ -157,6 +183,8 @@ async def resolve_effective_permissions(
     user: dict,
     membership: dict,
     membership_id: str,
+    *,
+    temporary_access_enabled: bool | None = None,
 ) -> tuple[dict, list[dict]]:
     overrides = await query_rows('business_member_permissions', user['access_token'], {
         'select': 'module_key,can_view,can_create,can_edit,can_delete,can_approve,can_receive',
@@ -190,8 +218,9 @@ async def resolve_effective_permissions(
                 explicitly_denied.add(module)
 
     active_grants: list[dict] = []
-    # Disabled by default: do not query a schema that has not been installed.
-    if get_settings().temporary_access_enabled:
+    if temporary_access_enabled is None:
+        temporary_access_enabled = await is_temporary_access_enabled(user.get('access_token'))
+    if temporary_access_enabled:
         grants = await query_rows('business_temporary_access', user['access_token'], {
             'select': 'id,grant_kind,temporary_role,module_key,starts_at,expires_at,revoked_at',
             'business_id': f'eq.{business_id}',

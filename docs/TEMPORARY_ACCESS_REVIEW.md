@@ -54,3 +54,31 @@ The Windows working tree contains modified files, old backups and ZIPs. Do not o
 After reviewing the new PR, a separate Git worktree can provide the reviewed branch without modifying the existing working tree. Environment files and virtual environments are local configuration and are not supplied by Git; configure any new development worktree deliberately. The reviewed source uses `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY`; never put server secrets in VITE variables.
 
 Supabase became available later in this review. The user-identified project `xrccgebtrfccouvzalqm` was confirmed as `aamaz-erp-dev`; read-only schema/catalog and security-advisor inspection is documented in SUPABASE_BASELINE_REVIEW.md. No database writes or temporary SQL execution occurred. Both initial GitHub validation jobs passed; subsequent documentation-only commits trigger validation again.
+
+## 19 November 2026 — bounded inactive-business and feature-flag correction
+
+**Authority:** Owner approval on [Issue #34 comment #6980222367](https://github.com/aaronpalmer1978-dev/aamaz-erp/issues/34#issuecomment-6980222367), bounded by [Codex 6 checkpoint #6979942595](https://github.com/aaronpalmer1978-dev/aamaz-erp/issues/34#issuecomment-6979942595). This section supersedes the earlier open findings about inactive-business self metadata and API/RLS temporary-grant flag mismatch. It does not approve feature activation, migration to hosted systems, integration, or production use.
+
+### Implemented in the local candidate
+
+- `supabase/migrations/202611180001_core_security_fail_closed.sql` is forward-only. It adds a platform-owned `temporary_access` flag with a default of `false`; the table has RLS enabled and no direct table privileges for `PUBLIC`, `anon`, `authenticated`, or `service_role`. The narrowly scoped `aamaz_temporary_access_is_enabled()` RPC returns only the boolean and is readable by authenticated callers; callers cannot change the flag through PostgREST.
+- FastAPI calls that same RPC with the authenticated caller's JWT. It does not use `TEMPORARY_ACCESS_ENABLED` or a privileged service key as a second authority. Missing token, HTTP failure, malformed response, or any response other than literal JSON `true` is treated as disabled. `/permissions/me` retains its existing response field and reports the database value; it queries temporary grant rows only when enabled. Temporary-access routes fail closed when the database reports disabled.
+- Database module-view RLS adds temporary grants only when the same flag is true. The separate market-event grant path and permanent role/override behavior remain unchanged. RLS for temporary-grant metadata also requires the flag and an active tenant. A database trigger rejects new grant writes and other grant changes while disabled; it permits only the exact linked revocation update, preserving the safer correction path.
+- `aamaz_is_business_member()` now requires both an active membership and active business. The existing business-row policy consequently hides inactive businesses. The self-membership and self-permission policies also require that helper, so those metadata rows disappear for inactive tenants. Active-tenant visibility and existing owner/admin permission checks remain covered by regression tests.
+- No grant, membership, business, stock, accounting, or tax data is rewritten by the migration. Existing grants remain stored and ineffective while the flag is false. If an unexpired grant is later enabled, it can become effective again; the feature remains default-off and no application activation endpoint was added.
+
+### Compatibility and migration provenance
+
+- The API route paths and `/permissions/me` shape are retained. `TEMPORARY_ACCESS_ENABLED` is removed from FastAPI settings and the example environment file; an old local `.env` entry is ignored and cannot activate grants. The API and RLS now ask the same database function using the caller's authenticated identity.
+- The migration is additive after the published source chain through migration 048; migrations 001–048 are unchanged. The isolated PGlite test replays that chain and this migration in sorted order. Migration 049 still has no replayable SQL source in this branch, so this is not evidence that an unknown 049 file or a complete hosted migration history was applied. Check 049 provenance and exact ordering before any future integration/migration release.
+- The current branch is based on PR #40 exact source head `ba978b8486d4979a4a5e5c064649b9a7fd150f75`. PR #40 is still unmerged. The security change is a separate stacked draft review, not an integration or merge approval.
+
+### Validation evidence and limits
+
+- `node temporary-access.test.mjs`: **211 synthetic PGlite assertions passed**, including the migration replay, inactive business/business-membership/permission visibility, active tenant preservation, default-off behavior with a seeded active grant, disabled metadata/resource access, disabled grant mutation denial, exact revoke-only correction and existing role/tenant controls.
+- `npm test` in `tests/database`: **passed** across all 21 database regression scripts, applying migrations 001–048 plus this candidate in disposable PGlite.
+- `py -3.14 -m pytest -q`: **299 passed**. `py -3.14 -m pytest -q tests/test_temporary_access.py`: **63 passed**, including authenticated-RPC request shape, fail-closed handling, and a FastAPI route test that calls the database flag RPC with the caller JWT and returns 503 when it reports disabled. `py -3.14 -m pytest -q tests/test_temporary_access.py tests/test_security.py`: **105 passed**.
+- `git diff --check`: passed. No frontend code changed, so frontend build, lint and browser suites were not run for this backend/database-only correction.
+- PGlite is sequential PostgreSQL-WASM evidence, not independent-session PostgreSQL concurrency or a real Supabase Auth/PostgREST integration test. No hosted project, shared database, production data, or live Google Sheet was accessed; no migration was applied outside the disposable in-memory test.
+
+**Review gate:** publish this candidate as a separate draft PR and request Codex 6 exact-head independent security/regression QA. Keep the flag false. Do not treat the implementation tests or PR #40's scoped migration-source review as hosted or production acceptance.
