@@ -32,4 +32,3 @@ No hosted Auth/PostgREST, production data, or physical-device acceptance was per
 ## Next queue state
 
 PR #67 at `52e4be4e637787c58417b50179d264fa81850d7c` lists C6-PIPE-02 as Ready for exact-head documentation review. C6-PIPE-03's PR #48 retest also became eligible when #48 published new head `74b700e4c85a8c8af62a94840cab957dfdb1f528`; that local synthetic retest passed and is in a separate versioned handover. PR #59 still contains unresolved Low findings and is based on old #48 head `b0e2d0e`; Codex 5 must preserve its changes, restack on `74b700e`, and publish a corrected exact head before C6 retests #59. Recheck PR #67 before selecting the next item.
-
