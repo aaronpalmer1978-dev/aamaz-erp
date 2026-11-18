@@ -1,13 +1,13 @@
 # MarketNexa Owner Approval Packet — OA-06
 
-**Status:** Proposed — Owner decision required
+**Status:** Approved — all five bounded test/documentation packages (Owner decision 19 November 2026). See [Issue #34 approval](https://github.com/aaronpalmer1978-dev/aamaz-erp/issues/34#issuecomment-6995125666).
 **Raised:** 19 November 2026 (Australia/Perth)
 **Source:** Owner selected Option B in [Issue #34 comment #6994543347](https://github.com/aaronpalmer1978-dev/aamaz-erp/issues/34#issuecomment-6994543347) and [PR #67 comment #6994544494](https://github.com/aaronpalmer1978-dev/aamaz-erp/pull/67#issuecomment-6994544494).
 **Requesting workstreams:** Codex 7 planning; proposed work owners Codex 2, Codex 4 and Codex 5.
 
-## Decision requested
+## Approved bounded deliverables
 
-Should Codex 2, 4 and 5 be authorized to claim the following bounded, local synthetic test/documentation packages while Codex 1 completes the already-authorized security remediation and Codex 6 reviews existing exact heads?
+The Owner approved all five packages for Codex 2, 4 and 5 on 19 November 2026 (Australia/Perth). Only these bounded local synthetic test/documentation tasks may be claimed; all other gates below remain in place.
 
 | Task | Owner | Proposed bounded deliverable |
 |---|---|---|
@@ -19,7 +19,7 @@ Should Codex 2, 4 and 5 be authorized to claim the following bounded, local synt
 
 Each package must use a separate branch, synthetic data and isolated test/documentation paths. A package that requires application behavior, API/schema/migration, tenant authorization, shared contracts, dependency changes, posting, or an unsettled policy stops and returns for a separate review. Every published exact head remains subject to independent Codex 6 review.
 
-## Options and recommendation
+## Original options presented to Owner (historical)
 
 1. **Approve all five packages (recommended).** Each owner may claim only the named scope, publish evidence on a draft PR and request exact-head Codex 6 review. This yields focused regression/traceability evidence that can proceed beside the current QA/security work without changing product behavior.
 2. **Approve selected task IDs.** Only the selected packages become Ready; unselected packages remain Proposed.
@@ -38,8 +38,9 @@ This request does not reopen approved policies or duplicate existing decisions. 
 
 ## Owner record
 
-- **Owner decision:** Pending
-- **Approval date:** Pending
-- **Selected task IDs / limits:** Pending
-- **Status:** Proposed
-- **Implementation references:** None until the Owner decides and each work owner publishes a claim.
+- **Owner decision:** Approve all five OA-06 bounded test/documentation packages.
+- **Approval date:** 19 November 2026 (Australia/Perth).
+- **Selected task IDs / limits:** C2-PIPE-04, C2-PIPE-05, C4-PIPE-04, C4-PIPE-05, C5-PIPE-04 — test/fixture/documentation only, separate draft PRs, no runtime, API/schema/migration, shared contracts, posting, hosted data, merge or deployment.
+- **Status:** Approved — available for individual claims after live head/dependency check; not implemented or QA passed.
+- **Owner approval evidence:** [Issue #34 comment #6995125666](https://github.com/aaronpalmer1978-dev/aamaz-erp/issues/34#issuecomment-6995125666).
+- **Implementation references:** None yet; each task owner must publish a separate claim and exact-head QA request.
