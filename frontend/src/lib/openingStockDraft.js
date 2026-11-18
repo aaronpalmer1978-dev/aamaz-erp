@@ -27,9 +27,18 @@ export function createDraft(state, tenantId, actorRole, now) {
   if (!tenant) return { state, error: 'Select a valid tenant.' }
   if (state.tenantId && state.tenantId !== tenantId) return { state, error: 'Switch to this tenant context before creating a draft.' }
   if (!['owner', 'admin', 'staff'].includes(actorRole)) return { state, error: 'This role cannot prepare an opening stock draft.' }
-  const id = `draft-${state.sequence + 1}`
+  let sequence = state.sequence
+  if (!Number.isSafeInteger(sequence) || sequence < 0) return { state, error: 'This synthetic draft sequence is invalid.' }
+  let id
+  do {
+    if (sequence >= Number.MAX_SAFE_INTEGER) {
+      return { state, error: 'This synthetic draft sequence cannot allocate another unique draft ID.' }
+    }
+    sequence += 1
+    id = `draft-${sequence}`
+  } while (state.drafts.some(row => row.id === id))
   const draft = { id, tenantId, tenantName: tenant.name, status: 'editing', lines: [], updatedAt: now }
-  return { state: audit({ ...state, tenantId, drafts: [...state.drafts, draft], selectedDraftId: id, sequence: state.sequence + 1 }, id, 'created', now) }
+  return { state: audit({ ...state, tenantId, drafts: [...state.drafts, draft], selectedDraftId: id, sequence }, id, 'created', now) }
 }
 
 export function saveLine(state, draftId, line, now) {
@@ -92,12 +101,19 @@ function isValidOpeningStockState(state, tenantId) {
       !(state.selectedDraftId === null || typeof state.selectedDraftId === 'string')) return false
   const tenant = openingStockFixtures.tenants.find(row => row.id === tenantId)
   const draftIds = new Set()
+  let highestGeneratedSequence = 0
   for (const draft of state.drafts) {
     if (!draft || typeof draft !== 'object' || typeof draft.id !== 'string' || !draft.id || draftIds.has(draft.id) ||
         draft.tenantId !== tenantId || draft.tenantName !== tenant.name ||
         !['editing', 'reviewed', 'cancelled'].includes(draft.status) || !Array.isArray(draft.lines) ||
         typeof draft.updatedAt !== 'string' || !Number.isFinite(Date.parse(draft.updatedAt))) return false
     draftIds.add(draft.id)
+    const generatedId = /^draft-(\d+)$/.exec(draft.id)
+    if (generatedId) {
+      const generatedSequence = Number(generatedId[1])
+      if (!Number.isSafeInteger(generatedSequence) || generatedSequence < 1) return false
+      highestGeneratedSequence = Math.max(highestGeneratedSequence, generatedSequence)
+    }
     const lineIds = new Set()
     const scopes = new Set()
     for (const line of draft.lines) {
@@ -113,6 +129,7 @@ function isValidOpeningStockState(state, tenantId) {
       scopes.add(scope)
     }
   }
+  if (state.sequence < highestGeneratedSequence) return false
   if (state.selectedDraftId !== null && !state.drafts.some(draft => draft.id === state.selectedDraftId && draft.status !== 'cancelled')) return false
   const actions = new Set(['created', 'line-added', 'line-updated', 'line-removed', 'reviewed', 'returned-to-editing', 'cancelled'])
   if (!state.audit.every(entry => entry && typeof entry === 'object' && typeof entry.draftId === 'string' && draftIds.has(entry.draftId) &&
