@@ -29,11 +29,11 @@ MarketNexa uses a per-business subscription model rather than charging separatel
 
 Planning prices are provisional: Core $19 AUD/month per business, additional active user $5 AUD/user/month, and annual billing equal to ten monthly payments. Module and bundle prices are not final. Price changes must be possible through effective-dated/configurable commercial records without restructuring operational data.
 
-The Founding Partner classification is an approved licence category, but this does not grant Smiddy's 3d Prints a licence. The complimentary lifetime licence remains a proposal until its included modules, user limit, hosting/support, upgrades, suspension, transfer and other conditions are agreed. No billing, entitlement, payment or licence activation functionality is implemented or authorized by this planning update.
+The Founding Partner classification is an approved licence category, but this does not grant Smiddy's 3d Prints a licence and is not exclusive to Smiddy's. The Owner-approved future licensing design supports individual grants to any specifically authorized business: paid subscriptions, selected-module trials, time-limited full-access trials/pilots, custom module grants and individually approved Founding Partner lifetime benefits. Every grant must name its tenant and module entitlements, expiry/review state and future-module rule. A trial never becomes permanent automatically. Workforce Management and Payroll & Wages remain separate entitlement entries. No billing, entitlement, payment or licence activation functionality is implemented or authorized by this planning update; the proposed architecture is in [Secure Licence (.MNEX) Architecture](MARKETNEXA_SECURE_LICENCE_MNEX_ARCHITECTURE.md).
 
 ## Proposed commercial recognition — unresolved
 
-- Founding Partner licences are invitation-only and require an individual written agreement. Smiddy's 3d Prints is the proposed first external Founding Partner, not an invited or licensed tenant.
+- Founding Partner licences are invitation-only and require an individual written agreement and grant approval. Smiddy's 3d Prints is the proposed first external Founding Partner, not an invited or licensed tenant; another specifically authorized business may receive an individually approved Founding Partner grant under its own written terms.
 - Under an executed agreement, the complimentary lifetime licence is intended to cover everything MarketNexa itself normally charges for, including current/future modules, premium features, user licences, managed hosting and MarketNexa-provided services. Independent third-party vendor charges are excluded.
 - Bespoke development obligations and ongoing testing/feedback responsibilities must be stated in the agreement; unlimited custom work is not implied. Transfer requires MarketNexa's written approval, subject to applicable law. No equity, ownership or automatic access is granted.
 - The process for non-participation, including notice, cure period and any effect on licence status, remains unresolved and must be agreed before a licence is issued.
@@ -41,7 +41,7 @@ The Founding Partner classification is an approved licence category, but this do
 - Sales commission terms are undecided.
 - Any future ownership, equity or other ownership participation is undecided.
 
-Only the licence architecture and scope above are recorded as Owner-approved direction. No written individual agreement, licence grant, pilot account, access permission, public announcement, commission, ownership interest or partner data processing is authorized by this planning document. These terms do not block Milestone 1.
+Only the licence architecture and scope above are recorded as Owner-approved direction. The Owner approved design of an encrypted, digitally signed, tenant-specific `.MNEX` snapshot and general-purpose platform-controlled grant categories; this is not a runtime feature or active entitlement. No written individual agreement, licence grant, pilot account, access permission, public announcement, commission, ownership interest or partner data processing is authorized by this planning document. These terms do not block Milestone 1.
 
 ## Pilot data and security requirements
 
