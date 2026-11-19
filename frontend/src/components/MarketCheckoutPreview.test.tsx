@@ -30,7 +30,7 @@ function apiMock(products = [productA], price = { price_inclusive: '12.50', effe
   return calls
 }
 
-afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.restoreAllMocks() })
+afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.unstubAllEnvs(); vi.restoreAllMocks(); vi.resetModules() })
 
 beforeEach(() => {
   vi.mocked(supabase.auth.getSession).mockReset()
@@ -75,6 +75,40 @@ describe('MarketCheckoutPreview', () => {
     await user.click(screen.getByRole('button', { name: 'Cancel preview' }))
     expect(screen.getByText('Your preview basket is empty.')).toBeTruthy()
     expect(screen.queryByRole('heading', { name: 'Review preview' })).toBeNull()
+  })
+
+  it.each(['', '0', '-1'])('blocks review for invalid quantity "%s"', async value => {
+    const user = userEvent.setup()
+    apiMock()
+    render(<MarketCheckoutPreview business={tenantA} />)
+    await user.selectOptions(await screen.findByRole('combobox', { name: 'Product' }), 'product-a')
+    await user.click(screen.getByRole('button', { name: 'Add product' }))
+    const quantity = screen.getByRole('spinbutton', { name: 'Quantity' })
+    await user.clear(quantity)
+    if (value) await user.type(quantity, value)
+
+    expect(quantity.getAttribute('aria-invalid')).toBe('true')
+    expect(screen.getByRole('alert').textContent).toContain('greater than zero')
+    expect(screen.getByRole('button', { name: 'Review preview' }).hasAttribute('disabled')).toBe(true)
+
+    await user.clear(quantity)
+    await user.type(quantity, '2')
+    expect(screen.getByRole('button', { name: 'Review preview' }).hasAttribute('disabled')).toBe(false)
+    await user.click(screen.getByRole('button', { name: 'Review preview' }))
+    expect(screen.getByRole('heading', { name: 'Review preview' })).toBeTruthy()
+  })
+
+  it('does not mount the authenticated product preview in offline demo mode', async () => {
+    vi.stubEnv('VITE_DEMO_MODE', 'true')
+    vi.resetModules()
+    const { default: MarketPOS } = await import('./MarketPOS')
+    const fetchMock = vi.fn()
+    vi.stubGlobal('fetch', fetchMock)
+    render(<MarketPOS business={tenantA} />)
+
+    expect(screen.queryByRole('heading', { name: 'Checkout preview' })).toBeNull()
+    expect(screen.queryByRole('alert')).toBeNull()
+    expect(fetchMock).not.toHaveBeenCalled()
   })
 
   it('clears tenant A basket and product selection when context switches to tenant B', async () => {
@@ -142,4 +176,3 @@ describe('MarketCheckoutPreview', () => {
     expect(await screen.findByText('No active products are available for preview.')).toBeTruthy()
   })
 })
-

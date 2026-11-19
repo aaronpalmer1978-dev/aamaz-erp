@@ -29,6 +29,11 @@ function today() {
   return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`
 }
 
+function isValidQuantity(value: string) {
+  const quantity = Number(value)
+  return value.trim() !== '' && Number.isFinite(quantity) && quantity > 0
+}
+
 export default function MarketCheckoutPreview({ business }: { business: BusinessContext }) {
   return <MarketCheckoutPreviewSession key={business.id} business={business} />
 }
@@ -67,6 +72,7 @@ function MarketCheckoutPreviewSession({ business }: { business: BusinessContext 
   const selectedPrice = selectedPriceState?.status === 'ready' ? selectedPriceState.price : null
   const priceLoading = Boolean(selected && selectedPriceState?.status !== 'ready' && selectedPriceState?.status !== 'error')
   const priceError = selectedPriceState?.status === 'error' ? selectedPriceState.error : ''
+  const hasInvalidQuantity = basket.some(line => !isValidQuantity(line.quantity))
 
   useEffect(() => {
     if (!selectedId) return
@@ -145,13 +151,15 @@ function MarketCheckoutPreviewSession({ business }: { business: BusinessContext 
             {phase === 'edit' ? <>
               <label htmlFor={`quantity-${line.product.id}`}>Quantity</label>
               <input id={`quantity-${line.product.id}`} type="number" min="0.001" step="any" value={line.quantity}
+                aria-invalid={!isValidQuantity(line.quantity)}
                 onChange={event => updateQuantity(line.product.id, event.target.value)} />
+              {!isValidQuantity(line.quantity) && <span className="market-checkout-error" role="alert">Enter a finite quantity greater than zero.</span>}
               <button type="button" className="market-checkout-remove" onClick={() => removeProduct(line.product.id)} aria-label={`Remove ${line.product.product_name}`}>Remove</button>
             </> : <span>Quantity: {line.quantity}</span>}
           </li>)}</ul>
         </div>}
         <div className="market-checkout-actions">
-          {phase === 'edit' ? <button type="button" disabled={basket.length === 0} onClick={() => setPhase('review')}>Review preview</button>
+          {phase === 'edit' ? <button type="button" disabled={basket.length === 0 || hasInvalidQuantity} onClick={() => setPhase('review')}>Review preview</button>
             : <button type="button" className="market-checkout-secondary" onClick={() => setPhase('edit')}>Back to editing</button>}
           <button type="button" className="market-checkout-secondary" disabled={basket.length === 0} onClick={cancelPreview}>Cancel preview</button>
         </div>
