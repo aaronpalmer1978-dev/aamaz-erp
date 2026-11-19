@@ -44,6 +44,21 @@ test('preview reports exact, positive, and negative differences without rounding
   assert.equal(shortage.lines[0].difference, '-0.125')
 })
 
+test('preview preserves exact differences for quantities beyond JavaScript safe integers', () => {
+  const quantity = '9007199254740993'
+  const draft = countedDraft(quantity)
+  const count = editCount(
+    { ...emptyStocktakeState(tenantA.id), drafts: [draft], selectedDraftId: draft.id },
+    'staff', draft.id, draft.lines[0].id, quantity, now,
+  )
+  assert.equal(count.error, undefined, 'the existing decimal draft contract accepts this finite integer quantity')
+
+  const preview = previewStocktakeDiscrepancies(count.state.drafts[0], tenantA.id, 'staff')
+  assert.equal(preview.status, 'ready')
+  assert.equal(preview.lines[0].difference, '9007199254740981')
+  assert.equal(preview.lines[0].status, 'surplus')
+})
+
 test('blank or malformed counts are invalid and stale fixture snapshots never compare', () => {
   for (const quantity of ['', '-1', '1e2', 'NaN', '1.2345', null]) {
     const preview = previewStocktakeDiscrepancies(countedDraft(quantity), tenantA.id, 'staff')
