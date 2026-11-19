@@ -91,4 +91,3 @@ def test_pos_sale_request_remains_product_only_and_rejects_booking_input():
             'items': [{'booking_id': 'booking-synthetic-03', 'status': 'confirmed'}],
             'idempotency_key': 'synthetic-only',
         })
-
