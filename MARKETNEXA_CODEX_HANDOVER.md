@@ -4,7 +4,7 @@
 **Workstream:** Codex 1 — Core Platform, Administration, Security and Integration
 **Branch:** `codex/c1-security-fail-closed`
 **Base:** draft PR #40 exact source head `ba978b8486d4979a4a5e5c064649b9a7fd150f75`
-**Status:** Published as draft [PR #84](https://github.com/aaronpalmer1978-dev/aamaz-erp/pull/84). Original implementation commit `2d3d0b9a4df05a8107b54bb5dadeeb3c916b3a55`; the Owner-directed QA correction is committed separately as `618499b` and is awaiting publication with this updated handover. No merge or deployment.
+**Status:** Published as draft [PR #84](https://github.com/aaronpalmer1978-dev/aamaz-erp/pull/84). Original implementation commit `2d3d0b9a4df05a8107b54bb5dadeeb3c916b3a55`; the Owner-directed QA correction is commit `618499b1a6c082724fc95ae6164941a176082d1e`. The current exact PR head and Codex 6 retest request are recorded in the latest PR comment and Issue #34. No merge or deployment.
 
 ## Executive summary
 
@@ -79,10 +79,10 @@ The implementation is published in private draft PR #84 on `codex/c1-security-fa
 1. Migration 049 source is missing; compatibility beyond the tested known chain through 048 is not claimed.
 2. PGlite is not hosted/PostgreSQL concurrency evidence. Real PostgreSQL and hosted Auth/PostgREST acceptance remain outstanding.
 3. The feature remains disabled. Do not turn on the flag until the exact-head independent QA and a separate activation review pass.
-4. The bounded implementation is published in draft PR #84. Record its resulting exact PR head on Issue #34 and request Codex 6 security/regression QA; stop at the independent review gate.
+4. The bounded implementation and Owner-directed correction are published in draft PR #84. The latest PR comment and Issue #34 record the exact current head and Codex 6 security/regression retest request; stop at the independent review gate.
 
 ## Codex 6 Medium correction — 19 November 2026
 
 Issue #34 comment #6996365037 confirmed that the API returned HTTP 503 for Owner revocation while the temporary-access flag was off, even though the database's audited revoke-only exception was available. The correction is limited to `backend/temporary_access.py` and `tests/test_temporary_access.py` in commit `618499b`: the disabled-state dependency now guards grant creation and grant listing, while the existing Owner-only revoke endpoint continues to use the service-role RPC and database trigger. The migration and database enforcement are unchanged; the database still permits only a reasoned, unchanged-row audited revocation when disabled. Regression coverage verifies disabled grant/list denial, Owner revoke routing, non-Owner and cross-business denial, and that denied callers do not reach the RPC.
 
-Validation after the correction: `py -3.14 -m pytest -q tests/test_temporary_access.py` — **63 passed**; full `py -3.14 -m pytest -q` — **299 passed**; `npm test` in `tests/database` — **21 scripts passed**, including **211 synthetic PGlite assertions** in the temporary-access suite; `git diff --check` passed. PGlite is sequential and is not independent PostgreSQL concurrency or hosted Supabase evidence. The feature remains disabled. Publish this correction on the existing draft branch, then request Codex 6 exact-head retest; do not claim QA acceptance.
+Validation after the correction: `py -3.14 -m pytest -q tests/test_temporary_access.py` — **63 passed**; full `py -3.14 -m pytest -q` — **299 passed**; `npm test` in `tests/database` — **21 scripts passed**, including **211 synthetic PGlite assertions** in the temporary-access suite; `git diff --check` passed. PGlite is sequential and is not independent PostgreSQL concurrency or hosted Supabase evidence. The feature remains disabled. Codex 6 exact-head retest is requested in the latest PR comment; do not claim QA acceptance.
