@@ -324,6 +324,59 @@ describe('MarketCheckoutPreview', () => {
     expect(screen.queryByText(/Non-binding preview total/)).toBeNull()
   })
 
+  it('keeps the selected product price current when an earlier price GET resolves late', async () => {
+    const user = userEvent.setup()
+    vi.mocked(supabase.auth.getSession).mockResolvedValue({ data: { session: { access_token: 'synthetic-token' } }, error: null } as never)
+    let resolveProductAPrice!: (response: Response) => void
+    const calls: Array<{ url: string; method?: string }> = []
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input)
+      calls.push({ url, method: init?.method })
+      if (url.includes('/products?')) return json({ products: [productA, productB] })
+      if (url.includes('/product-a/pricing/current')) return new Promise<Response>(resolve => { resolveProductAPrice = resolve })
+      if (url.includes('/product-b/pricing/current')) return json({ price: { price_inclusive: '8.00' } })
+      return json({ detail: 'Unexpected request' }, 404)
+    }))
+
+    render(<MarketCheckoutPreview business={tenantA} />)
+    const picker = await screen.findByRole('combobox', { name: 'Product' })
+    await user.selectOptions(picker, 'product-a')
+    await waitFor(() => expect(resolveProductAPrice).toBeTypeOf('function'))
+    await user.selectOptions(picker, 'product-b')
+    expect(await screen.findByText('Current price: 8.00')).toBeTruthy()
+    resolveProductAPrice(json({ price: { price_inclusive: '99.00' } }))
+    await waitFor(() => expect(screen.queryByText('Current price: 99.00')).toBeNull())
+    expect(screen.getByText('Current price: 8.00')).toBeTruthy()
+    await user.click(screen.getByRole('button', { name: 'Add product' }))
+    expect(screen.getAllByText('Current price: 8.00')).toHaveLength(2)
+    expect(screen.queryByText('Current price: 99.00')).toBeNull()
+    expect(calls.every(call => call.method === undefined || call.method === 'GET')).toBe(true)
+    expect(calls.some(call => /sales|stock|movement|payment|accounting|receipt/i.test(call.url))).toBe(false)
+  })
+
+  it('does not calculate a subtotal from malformed price data and keeps preview writes disabled', async () => {
+    const user = userEvent.setup()
+    vi.mocked(supabase.auth.getSession).mockResolvedValue({ data: { session: { access_token: 'synthetic-token' } }, error: null } as never)
+    const calls: Array<{ url: string; method?: string }> = []
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input)
+      calls.push({ url, method: init?.method })
+      if (url.includes('/products?')) return json({ products: [productA] })
+      if (url.includes('/pricing/current')) return json({ price: { price_inclusive: '1e3' } })
+      return json({ detail: 'Unexpected request' }, 404)
+    }))
+
+    render(<MarketCheckoutPreview business={tenantA} />)
+    await user.selectOptions(await screen.findByRole('combobox', { name: 'Product' }), 'product-a')
+    expect(await screen.findByText('Current price: 1e3')).toBeTruthy()
+    await user.click(screen.getByRole('button', { name: 'Add product' }))
+    expect(screen.getByText('Line subtotal preview: Unavailable for these values')).toBeTruthy()
+    await user.click(screen.getByRole('button', { name: 'Review preview' }))
+    expect(screen.getByText('Non-binding preview total: Unavailable for these values')).toBeTruthy()
+    expect(calls.every(call => call.method === undefined || call.method === 'GET')).toBe(true)
+    expect(calls.some(call => /sales|stock|movement|payment|accounting|receipt/i.test(call.url))).toBe(false)
+  })
+
   it('renders loading and empty states accessibly', async () => {
     let resolveFetch!: (response: Response) => void
     vi.mocked(supabase.auth.getSession).mockResolvedValue({ data: { session: { access_token: 'synthetic-token' } }, error: null } as never)
