@@ -144,6 +144,51 @@ try {
   `);
   check('synthetic PostgreSQL fixtures loaded', true, '8 users, 2 businesses, no business records');
 
+  const temporaryFeatureAcl = (await db.query(`
+    SELECT has_table_privilege('anon','public.platform_feature_flags','SELECT') AS anon_read,
+           has_table_privilege('authenticated','public.platform_feature_flags','SELECT') AS authenticated_read,
+           has_table_privilege('service_role','public.platform_feature_flags','SELECT') AS service_read,
+           has_function_privilege('anon','public.aamaz_temporary_access_is_enabled()','EXECUTE') AS anon_exec,
+           has_function_privilege('authenticated','public.aamaz_temporary_access_is_enabled()','EXECUTE') AS authenticated_exec,
+           has_function_privilege('service_role','public.aamaz_temporary_access_is_enabled()','EXECUTE') AS service_exec
+  `)).rows[0];
+  const disabledFeature = await asUser('authenticated', ownerA,
+    "SELECT public.aamaz_temporary_access_is_enabled() AS enabled");
+  check('temporary access feature switch is default-off and protected from direct table access',
+    disabledFeature.rows[0].enabled === false
+    && !temporaryFeatureAcl.anon_read && !temporaryFeatureAcl.authenticated_read
+    && !temporaryFeatureAcl.service_read && !temporaryFeatureAcl.anon_exec
+    && temporaryFeatureAcl.authenticated_exec && !temporaryFeatureAcl.service_exec);
+
+  await db.query(`INSERT INTO public.business_member_permissions
+    (business_id,membership_id,module_key,can_view)
+    VALUES ($1,$2,'dashboard',true)`, [businessB, inactiveBusinessMembership]);
+  const inactiveBusinessMetadata = await asUser('authenticated', inactiveBusinessViewer, `
+    SELECT (SELECT count(*)::int FROM public.businesses WHERE id='${businessB}') AS businesses,
+           (SELECT count(*)::int FROM public.business_memberships WHERE business_id='${businessB}') AS memberships,
+           (SELECT count(*)::int FROM public.business_member_permissions
+              WHERE business_id='${businessB}') AS permissions
+  `);
+  const activeBusinessMetadata = await asUser('authenticated', ownerA, `
+    SELECT (SELECT count(*)::int FROM public.businesses WHERE id='${businessA}') AS businesses,
+           (SELECT count(*)::int FROM public.business_memberships WHERE business_id='${businessA}') AS memberships
+  `);
+  check('inactive business hides business, own membership, and own permission metadata',
+    inactiveBusinessMetadata.rows[0].businesses === 0
+    && inactiveBusinessMetadata.rows[0].memberships === 0
+    && inactiveBusinessMetadata.rows[0].permissions === 0);
+  check('active business metadata visibility is preserved',
+    activeBusinessMetadata.rows[0].businesses === 1
+    && activeBusinessMetadata.rows[0].memberships === 1);
+
+  await expectUserError('authenticated users cannot read the platform feature flag',
+    'authenticated', ownerA,
+    'SELECT enabled FROM public.platform_feature_flags WHERE feature_key=\'temporary_access\'', '42501');
+  const clientFeatureFlag = await asUser('authenticated', ownerA,
+    'SELECT public.aamaz_temporary_access_is_enabled() AS enabled');
+  check('authenticated clients can read only the non-sensitive feature state',
+    clientFeatureFlag.rows[0].enabled === false);
+
   const rpcAcl = (await db.query(`
     SELECT has_function_privilege('anon','public.aamaz_manage_temporary_access(uuid,uuid,text,jsonb)','EXECUTE') AS anon_exec,
            has_function_privilege('authenticated','public.aamaz_manage_temporary_access(uuid,uuid,text,jsonb)','EXECUTE') AS authenticated_exec,
@@ -166,6 +211,34 @@ try {
   const initialView = await asUser('authenticated', viewerA,
     `SELECT public.aamaz_has_module_view_access('${businessA}','business_configuration') AS allowed`);
   check('database module helper denies an ungranted module', initialView.rows[0].allowed === false);
+
+  // Seed an otherwise valid active grant while enabled, then disable the
+  // shared switch to verify API-equivalent RLS behavior without deleting it.
+  await db.query("UPDATE public.platform_feature_flags SET enabled=true WHERE feature_key='temporary_access'");
+  const disabledProbePayload = grantPayload(viewerMembershipA);
+  await db.query(`INSERT INTO public.business_temporary_access
+    (business_id,membership_id,grant_kind,temporary_role,module_key,starts_at,expires_at,reason,granted_by)
+    VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)`, [businessA, viewerMembershipA,
+      disabledProbePayload.grant_kind, disabledProbePayload.temporary_role,
+      disabledProbePayload.module_key, disabledProbePayload.starts_at,
+      disabledProbePayload.expires_at, disabledProbePayload.reason, ownerA]);
+  await db.query("UPDATE public.platform_feature_flags SET enabled=false WHERE feature_key='temporary_access'");
+  const disabledGrantRead = await asUser('authenticated', viewerA,
+    `SELECT id FROM public.business_temporary_access WHERE membership_id='${viewerMembershipA}'`);
+  const disabledGrantResource = await asUser('authenticated', viewerA,
+    `SELECT business_id FROM public.business_settings WHERE business_id='${businessA}'`);
+  const disabledGrantPermission = await asUser('authenticated', viewerA,
+    `SELECT public.aamaz_has_module_view_access('${businessA}','business_configuration') AS allowed`);
+  check('database flag disabled blocks grant metadata and protected module reads',
+    disabledGrantRead.rows.length === 0 && disabledGrantResource.rows.length === 0
+    && disabledGrantPermission.rows[0].allowed === false);
+  await expectError('database rejects a new grant while the feature is disabled',
+    `SELECT public.aamaz_manage_temporary_access(
+      '${businessA}','${ownerA}','grant','${JSON.stringify(grantPayload(viewerMembershipA))}'::jsonb)`,
+    '55000');
+  await db.query(`DELETE FROM public.business_temporary_access
+    WHERE business_id=$1 AND membership_id=$2`, [businessA, viewerMembershipA]);
+  await db.query("UPDATE public.platform_feature_flags SET enabled=true WHERE feature_key='temporary_access'");
   const staffSettings = await asUser('authenticated', staffA,
     `SELECT business_id FROM public.business_settings WHERE business_id='${businessA}'`);
   const accountantSettings = await asUser('authenticated', accountantA,
@@ -1280,6 +1353,25 @@ try {
     WHERE membership_id=$1 AND module_key='purchasing'`, [viewerMembershipA]);
   check('role change clears an individual goods-receive grant',
     downgradedReceive.rows[0].allowed === false && removedReceiverGrant.rows[0].n === 0);
+
+  const disabledRevokeGrant = await asService(`SELECT public.aamaz_manage_temporary_access(
+    $1::uuid,$2::uuid,'grant',$3::jsonb) AS result`,
+    [businessA, ownerA, JSON.stringify(grantPayload(staffMembershipA))]);
+  const disabledRevokeGrantId = disabledRevokeGrant.rows[0].result.id;
+  await db.query("UPDATE public.platform_feature_flags SET enabled=false WHERE feature_key='temporary_access'");
+  const safeRevoke = await asService(`SELECT public.aamaz_manage_temporary_access(
+    $1::uuid,$2::uuid,'revoke',jsonb_build_object('grant_id',$3::text)) AS result`,
+    [businessA, ownerA, disabledRevokeGrantId]);
+  const revokedWhileDisabled = await db.query(
+    'SELECT revoked_at,revoked_by FROM public.business_temporary_access WHERE id=$1',
+    [disabledRevokeGrantId]);
+  check('database permits only the audited revoke correction while temporary access is disabled',
+    safeRevoke.rows[0].result.revoked === true
+    && revokedWhileDisabled.rows[0].revoked_at !== null
+    && revokedWhileDisabled.rows[0].revoked_by === ownerA);
+  await expectError('disabled feature guard blocks edits to an existing grant even when revoking',
+    `UPDATE public.business_temporary_access SET reason='changed during revoke'
+      WHERE id='${disabledRevokeGrantId}'`, '55000');
 
   console.log(`SUMMARY ${passed} database assertions passed; PostgreSQL WASM, synthetic data only.`);
 } catch (error) {

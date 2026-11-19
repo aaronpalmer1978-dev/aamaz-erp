@@ -14,6 +14,8 @@ import temporary_access
 import users
 from test_security import BUSINESS, OTHER, USER, TestClient, set_context
 
+_read_database_feature_flag = users.is_temporary_access_enabled
+
 NOW = datetime(2026, 11, 6, 12, tzinfo=timezone.utc)
 
 
@@ -37,17 +39,142 @@ def payload(**changes):
 
 def enable(monkeypatch, *, secret=None):
     settings = auth.Settings(_env_file=None, supabase_url='https://supabase.invalid',
-                             supabase_publishable_key='test', supabase_secret_key=secret,
-                             temporary_access_enabled=True)
+                             supabase_publishable_key='test', supabase_secret_key=secret)
     for module in (auth, temporary_access, users):
         monkeypatch.setattr(module, 'get_settings', lambda: settings)
+    async def enabled(_token=None):
+        assert _token in {'test-token', 'synthetic'}
+        return True
+    monkeypatch.setattr(users, 'is_temporary_access_enabled', enabled)
+    monkeypatch.setattr(temporary_access, 'is_temporary_access_enabled', enabled)
 
 
-@pytest.mark.parametrize('path,method', [('', 'GET'), ('', 'POST'), (f'/{OTHER}/revoke', 'POST')])
-def test_disabled_routes_fail_closed(path, method):
+def test_feature_flag_read_without_caller_token_fails_closed(monkeypatch):
+    settings = auth.Settings(_env_file=None, supabase_url='https://supabase.invalid',
+                             supabase_publishable_key='test', supabase_secret_key=None)
+    monkeypatch.setattr(users, 'get_settings', lambda: settings)
+    class NoNetworkClient:
+        def __init__(self, **kwargs):
+            raise AssertionError('feature flag must fail closed without the authenticated caller token')
+    monkeypatch.setattr(httpx, 'AsyncClient', NoNetworkClient)
+    assert asyncio.run(_read_database_feature_flag(None)) is False
+
+
+@pytest.mark.parametrize(('status', 'body', 'expected'), [
+    (200, True, True),
+    (200, False, False),
+    (200, {'enabled': True}, False),
+    (500, True, False),
+])
+def test_feature_flag_read_uses_authenticated_rpc_and_fails_closed(monkeypatch, status, body, expected):
+    caller_token = 'synthetic-user-token'
+    settings = auth.Settings(_env_file=None, supabase_url='https://supabase.invalid',
+                             supabase_publishable_key='synthetic-publishable-key', supabase_secret_key=None)
+    monkeypatch.setattr(users, 'get_settings', lambda: settings)
+    observed = {}
+    class FakeResponse:
+        status_code = status
+        def raise_for_status(self):
+            if status >= 400:
+                raise httpx.HTTPStatusError('synthetic failure', request=httpx.Request('POST', 'https://supabase.invalid'),
+                                            response=httpx.Response(status))
+        def json(self):
+            return body
+    class FakeClient:
+        def __init__(self, **kwargs): pass
+        async def __aenter__(self): return self
+        async def __aexit__(self, *args): pass
+        async def post(self, url, **kwargs):
+            observed.update(url=url, **kwargs)
+            return FakeResponse()
+    monkeypatch.setattr(httpx, 'AsyncClient', FakeClient)
+    assert asyncio.run(_read_database_feature_flag(caller_token)) is expected
+    assert observed['url'].endswith('/rest/v1/rpc/aamaz_temporary_access_is_enabled')
+    assert observed['headers']['apikey'] == 'synthetic-publishable-key'
+    assert observed['headers']['Authorization'] == f'Bearer {caller_token}'
+    assert observed['json'] == {}
+
+
+@pytest.mark.parametrize('path,method', [('', 'GET'), ('', 'POST')])
+def test_disabled_routes_fail_closed(monkeypatch, path, method):
+    set_context('owner')
+    async def disabled(_token=None):
+        return False
+    monkeypatch.setattr(temporary_access, 'is_temporary_access_enabled', disabled)
     with TestClient(main.app) as client:
         response = client.request(method, f'/api/business/{BUSINESS}/temporary-access{path}', json=payload())
     assert response.status_code == 503
+
+
+def test_disabled_feature_allows_only_owner_audited_revoke(monkeypatch):
+    set_context('owner')
+    async def disabled(_token=None):
+        return False
+    monkeypatch.setattr(temporary_access, 'is_temporary_access_enabled', disabled)
+    observed = []
+    async def rpc(business_id, actor_id, operation, body):
+        observed.append((str(business_id), actor_id, operation, body))
+        return {'id': OTHER, 'revoked': True}
+    monkeypatch.setattr(temporary_access, 'temporary_rpc', rpc)
+    with TestClient(main.app) as client:
+        response = client.request('POST', f'/api/business/{BUSINESS}/temporary-access/{OTHER}/revoke')
+    assert response.status_code == 200
+    assert observed == [(BUSINESS, USER, 'revoke', {'grant_id': OTHER})]
+
+    # The disabled-state exception does not grant management access to other roles
+    # or to an Owner acting across a different business.
+    for role, business in [('admin', BUSINESS), ('manager', BUSINESS), ('staff', BUSINESS),
+                           ('accountant', BUSINESS), ('read_only', BUSINESS), ('owner', OTHER)]:
+        set_context(role, OTHER if business == OTHER else BUSINESS)
+        with TestClient(main.app) as client:
+            denied = client.request('POST', f'/api/business/{BUSINESS}/temporary-access/{OTHER}/revoke')
+        assert denied.status_code == 403
+    assert len(observed) == 1
+
+
+def test_temporary_access_route_uses_database_flag_rpc(monkeypatch):
+    """The API route must enforce the same disabled state that database RLS sees."""
+    set_context('owner')
+    settings = auth.Settings(_env_file=None, supabase_url='https://supabase.invalid',
+                             supabase_publishable_key='synthetic-publishable-key',
+                             supabase_secret_key=None)
+    monkeypatch.setattr(users, 'get_settings', lambda: settings)
+    monkeypatch.setattr(temporary_access, 'is_temporary_access_enabled', _read_database_feature_flag)
+    observed = {}
+
+    class FakeResponse:
+        status_code = 200
+
+        def raise_for_status(self):
+            pass
+
+        def json(self):
+            return False
+
+    class FakeClient:
+        def __init__(self, **kwargs):
+            pass
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *args):
+            pass
+
+        async def post(self, url, **kwargs):
+            observed.update(url=url, **kwargs)
+            return FakeResponse()
+
+    # Replace only the backend helper's HTTP client; keep the ASGI test client real.
+    monkeypatch.setattr(users, 'httpx', SimpleNamespace(AsyncClient=FakeClient))
+    with TestClient(main.app) as client:
+        response = client.get(f'/api/business/{BUSINESS}/temporary-access')
+
+    assert response.status_code == 503
+    assert observed['url'].endswith('/rest/v1/rpc/aamaz_temporary_access_is_enabled')
+    assert observed['headers']['apikey'] == 'synthetic-publishable-key'
+    assert observed['headers']['Authorization'] == 'Bearer test-token'
+    assert observed['json'] == {}
 
 
 @pytest.mark.parametrize('role', ['admin', 'manager', 'staff', 'accountant', 'read_only'])
@@ -88,6 +215,7 @@ def test_default_permissions_do_not_query_missing_table(monkeypatch):
         response = client.get(f'/api/business/{BUSINESS}/permissions/me')
     assert response.status_code == 200
     assert response.json()['temporary_grants'] == []
+    assert response.json()['temporary_access_enabled'] is False
     assert calls == ['business_memberships', 'business_member_permissions']
 
 
@@ -163,7 +291,7 @@ def test_owner_request_passes_verified_actor_and_normalized_payload(monkeypatch)
     assert captured['body']['reason'] == 'Audit review'
 
 
-def test_missing_secret_never_calls_database(monkeypatch):
+def test_missing_service_secret_never_calls_management_rpc(monkeypatch):
     enable(monkeypatch)
     set_context('owner')
     with TestClient(main.app) as client:

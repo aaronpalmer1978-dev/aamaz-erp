@@ -17,12 +17,14 @@ def enable(monkeypatch):
         supabase_url='https://supabase.invalid',
         supabase_publishable_key='test-public-key',
         supabase_secret_key=None,
-        temporary_access_enabled=False,
         market_pos_enabled=True,
     )
     monkeypatch.setattr(auth, 'get_settings', lambda: settings)
     monkeypatch.setattr(market_events, 'get_settings', lambda: settings)
     monkeypatch.setattr(users, 'get_settings', lambda: settings)
+    async def temporary_access_disabled(_token=None):
+        return False
+    monkeypatch.setattr(users, 'is_temporary_access_enabled', temporary_access_disabled)
 
 
 def empty_permissions(table, token, params, **kwargs):

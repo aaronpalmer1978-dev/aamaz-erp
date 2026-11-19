@@ -8,16 +8,17 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from auth import get_current_business, get_current_user, get_settings, require_business_role
-from users import query_rows
+from users import is_temporary_access_enabled, query_rows
 
-def require_temporary_access_enabled() -> None:
-    if not get_settings().temporary_access_enabled:
+async def require_temporary_access_enabled(
+    user: Annotated[dict, Depends(get_current_user)],
+) -> None:
+    if not await is_temporary_access_enabled(user.get('access_token')):
         raise HTTPException(503, 'Temporary access is not enabled')
 
 
 router = APIRouter(
     prefix='/api/business/{business_id}', tags=['Temporary Access'],
-    dependencies=[Depends(require_temporary_access_enabled)],
 )
 Role = Literal['admin', 'manager', 'staff', 'accountant', 'read_only']
 Module = Literal['dashboard', 'sales_markets', 'production', 'inventory_products',
@@ -94,7 +95,7 @@ async def temporary_rpc(business_id: UUID, actor_id: str, operation: str, payloa
     return result
 
 
-@router.post('/temporary-access', status_code=201)
+@router.post('/temporary-access', status_code=201, dependencies=[Depends(require_temporary_access_enabled)])
 async def create_temporary_access(
     business_id: UUID, request: TemporaryGrant,
     user: Annotated[dict, Depends(get_current_user)],
@@ -116,7 +117,7 @@ async def revoke_temporary_access(
     return await temporary_rpc(business_id, user['user_id'], 'revoke', {'grant_id': str(grant_id)})
 
 
-@router.get('/temporary-access')
+@router.get('/temporary-access', dependencies=[Depends(require_temporary_access_enabled)])
 async def list_temporary_access(
     business_id: UUID,
     user: Annotated[dict, Depends(get_current_user)],
