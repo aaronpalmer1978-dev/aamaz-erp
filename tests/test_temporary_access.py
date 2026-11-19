@@ -95,7 +95,7 @@ def test_feature_flag_read_uses_authenticated_rpc_and_fails_closed(monkeypatch, 
     assert observed['json'] == {}
 
 
-@pytest.mark.parametrize('path,method', [('', 'GET'), ('', 'POST'), (f'/{OTHER}/revoke', 'POST')])
+@pytest.mark.parametrize('path,method', [('', 'GET'), ('', 'POST')])
 def test_disabled_routes_fail_closed(monkeypatch, path, method):
     set_context('owner')
     async def disabled(_token=None):
@@ -104,6 +104,32 @@ def test_disabled_routes_fail_closed(monkeypatch, path, method):
     with TestClient(main.app) as client:
         response = client.request(method, f'/api/business/{BUSINESS}/temporary-access{path}', json=payload())
     assert response.status_code == 503
+
+
+def test_disabled_feature_allows_only_owner_audited_revoke(monkeypatch):
+    set_context('owner')
+    async def disabled(_token=None):
+        return False
+    monkeypatch.setattr(temporary_access, 'is_temporary_access_enabled', disabled)
+    observed = []
+    async def rpc(business_id, actor_id, operation, body):
+        observed.append((str(business_id), actor_id, operation, body))
+        return {'id': OTHER, 'revoked': True}
+    monkeypatch.setattr(temporary_access, 'temporary_rpc', rpc)
+    with TestClient(main.app) as client:
+        response = client.request('POST', f'/api/business/{BUSINESS}/temporary-access/{OTHER}/revoke')
+    assert response.status_code == 200
+    assert observed == [(BUSINESS, USER, 'revoke', {'grant_id': OTHER})]
+
+    # The disabled-state exception does not grant management access to other roles
+    # or to an Owner acting across a different business.
+    for role, business in [('admin', BUSINESS), ('manager', BUSINESS), ('staff', BUSINESS),
+                           ('accountant', BUSINESS), ('read_only', BUSINESS), ('owner', OTHER)]:
+        set_context(role, OTHER if business == OTHER else BUSINESS)
+        with TestClient(main.app) as client:
+            denied = client.request('POST', f'/api/business/{BUSINESS}/temporary-access/{OTHER}/revoke')
+        assert denied.status_code == 403
+    assert len(observed) == 1
 
 
 def test_temporary_access_route_uses_database_flag_rpc(monkeypatch):
