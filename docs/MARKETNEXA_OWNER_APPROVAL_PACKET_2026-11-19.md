@@ -7,7 +7,7 @@
 
 ## Approved bounded deliverables
 
-The Owner approved all five packages for Codex 2, 4 and 5 on 19 November 2026 (Australia/Perth). These bounded local synthetic test/documentation tasks are Ready for individual claims after the owner checks current source, branch/worktree state and file collisions. The checked Issue #34 and PR #67 claim records show no task-specific OA-06 claim yet. A Ready state is not a claim or evidence that a Codex session is running; all other gates below remain in place.
+The Owner approved all five packages for Codex 2, 4 and 5 on 19 November 2026 (Australia/Perth). The approval remains limited to the five bounded local synthetic test/documentation tasks. The current claim/dependency snapshot below supersedes the initial Ready/unclaimed state; owners must check their own branch/worktree and active claims before any further work. All other gates remain in place.
 
 | Task | Owner | Approved bounded deliverable |
 |---|---|---|
@@ -18,6 +18,18 @@ The Owner approved all five packages for Codex 2, 4 and 5 on 19 November 2026 (A
 | C5-PIPE-04 | Codex 5 | Documentation-only trace matrix from approved D-08/D-18/D-30 rules to current tests and remaining gaps. |
 
 Each package must use a separate branch, synthetic data and isolated test/documentation paths. A package that requires application behavior, API/schema/migration, tenant authorization, shared contracts, dependency changes, posting, or an unsettled policy stops and returns for a separate review. Every published exact head remains subject to independent Codex 6 review.
+
+## Current claim and dependency snapshot — 19 November 2026
+
+| Task | Current status and record |
+|---|---|
+| C2-PIPE-04 | **Development Complete — Awaiting C6 QA.** Claimed at [Issue #34 comment #6995195614](https://github.com/aaronpalmer1978-dev/aamaz-erp/issues/34#issuecomment-6995195614), published as draft [PR #85](https://github.com/aaronpalmer1978-dev/aamaz-erp/pull/85) at `2f1d6f14f2da25afbe057eefcacb691786c7653d`. Developer-reported backend 28, frontend 17, lint/build/diff pass; exact-head C6 request [#6995195940](https://github.com/aaronpalmer1978-dev/aamaz-erp/pull/85#issuecomment-6995195940). No independent QA outcome yet. |
+| C2-PIPE-05 | **Blocked — source prerequisite; C2 source-check claim held.** [Issue #34 comment #6995225468](https://github.com/aaronpalmer1978-dev/aamaz-erp/issues/34#issuecomment-6995225468) reports no published pure D-23 option-combination model/fixtures; no files changed. Do not invent a model or treat C1 ownership of shared contracts as implementation authorization. |
+| C4-PIPE-04 | **Development Complete — Awaiting C6 QA.** Claimed at [Issue #34 comment #6995215294](https://github.com/aaronpalmer1978-dev/aamaz-erp/issues/34#issuecomment-6995215294), published as draft [PR #86](https://github.com/aaronpalmer1978-dev/aamaz-erp/pull/86) at `8a68188b5f75326f1cf9912e6f72447e89ea46ca`. Developer-reported POS 15/15, lint/build/diff pass; exact-head C6 request [#6995300494](https://github.com/aaronpalmer1978-dev/aamaz-erp/pull/86#issuecomment-6995300494). No independent QA outcome yet. |
+| C4-PIPE-05 | **Claimed — In Progress** per [Issue #34 comment #6995377360](https://github.com/aaronpalmer1978-dev/aamaz-erp/issues/34#issuecomment-6995377360); fixture-only task, no implementation PR visible through latest checked Issue #34 comment #6995387828. Preserve Codex 4's branch/worktree. |
+| C5-PIPE-04 | **Development Complete — Awaiting C6 documentation QA.** Draft [PR #87](https://github.com/aaronpalmer1978-dev/aamaz-erp/pull/87) exact head `993b797452fc237cc72d8a0b9656a74d5b1aee4d`; claim [#6995309651](https://github.com/aaronpalmer1978-dev/aamaz-erp/issues/34#issuecomment-6995309651). Exact-head review requested on #87. The PR is stacked on prior #67 head `82ea419`; this parent update may require a Codex 5 stack refresh before integration. Preserve the active branch; if its SHA changes, request QA on the new exact head. |
+
+Separately, existing claimed C5-INV-04 / PR #72 completed stack sync to C6-reviewed #59 head `da10be78f5609ce7a4f4cc5aaf2287fe1c700942` and is now **Development Complete — Awaiting C6 QA** at exact head `eef2fcd4d52e90346eee89812348cd8406d5a130`; review is requested on #72. Owner assurance directions [Issue #34 #6995314903](https://github.com/aaronpalmer1978-dev/aamaz-erp/issues/34#issuecomment-6995314903) and [#6995374399](https://github.com/aaronpalmer1978-dev/aamaz-erp/issues/34#issuecomment-6995374399) keep PR #84 the immediate C6 review priority; #72, #85, #86, #87 and this planning-document review must not interrupt it. No OA-06 package remains unclaimed Ready after C4's #05 claim.
 
 ## Original options presented to Owner (historical; decision recorded)
 
@@ -41,6 +53,6 @@ This request does not reopen approved policies or duplicate existing decisions. 
 - **Owner decision:** Approve all five OA-06 bounded test/documentation packages.
 - **Approval date:** 19 November 2026 (Australia/Perth).
 - **Selected task IDs / limits:** C2-PIPE-04, C2-PIPE-05, C4-PIPE-04, C4-PIPE-05, C5-PIPE-04 — test/fixture/documentation only, separate draft PRs, no runtime, API/schema/migration, shared contracts, posting, hosted data, merge or deployment.
-- **Status:** Approved; the five OA-06 tasks are Ready and unclaimed in the current checked claim records, subject to each owner verifying source/dependencies and their own active worktree before claiming. Not implemented or QA passed.
+- **Status:** Approved; current task statuses are listed in the claim/dependency snapshot above. Approval does not imply that a task is unclaimed, QA passed, integrated or accepted.
 - **Owner approval evidence:** [Issue #34 comment #6995125666](https://github.com/aaronpalmer1978-dev/aamaz-erp/issues/34#issuecomment-6995125666).
-- **Implementation references:** None yet; each task owner must publish a separate claim and exact-head QA request.
+- **Implementation references:** C2-PIPE-04 draft PR #85 `2f1d6f14f2da25afbe057eefcacb691786c7653d`; C4-PIPE-04 draft PR #86 `8a68188b5f75326f1cf9912e6f72447e89ea46ca`; C2-PIPE-05 source-check block; C4-PIPE-05 claim #6995377360; C5-PIPE-04 draft PR #87 `993b797452fc237cc72d8a0b9656a74d5b1aee4d`. Existing C5-INV-04/#72 `eef2fcd4d52e90346eee89812348cd8406d5a130` is separately development-complete and awaiting C6 QA. Each published head still requires independent exact-head C6 QA.
