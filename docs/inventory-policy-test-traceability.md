@@ -1,9 +1,9 @@
 # Inventory policy-to-test traceability matrix
 
-**Task:** C5-PIPE-04 (OA-06, Owner approval: Issue #34 comment #6995125666)  
-**Review snapshot:** 19 November 2026 (Australia/Perth)  
-**Task Board/source coordination:** `82ea419d6896ac4aa47ad3501f7d5c1853878e15` (PR #67 coordination branch)  
-**Approved decision source:** PR #39, `f4f9e78337343c4b6839e35a039a34835512cdd9`, `docs/requirements/DECISIONS_REQUIRED.md`  
+**Task:** C5-PIPE-04 (OA-06, Owner approval: Issue #34 comment #6995125666)\
+**Review snapshot:** 19 November 2026 (Australia/Perth)\
+**Task Board/source coordination:** `82ea419d6896ac4aa47ad3501f7d5c1853878e15` (PR #67 coordination branch)\
+**Approved decision source:** PR #39, `f4f9e78337343c4b6839e35a039a34835512cdd9`, `docs/requirements/DECISIONS_REQUIRED.md`\
 **Reviewed synthetic implementation/test sources:** PR #40, `ba978b8486d4979a4a5e5c064649b9a7fd150f75`; C5-INV-03 PR #59, C6-passed `da10be78f5609ce7a4f4cc5aaf2287fe1c700942`; C5-INV-04 preview PR #72, `eef2fcd4d52e90346eee89812348cd8406d5a130`.
 
 This document maps approved policy to named source assertions and records their limits. A test’s presence or a scoped QA pass does not establish that every policy control is verified, that code is integrated, or that a hosted/production system is ready. PR #40's database tests are synthetic sequential PGlite evidence; they are not PostgreSQL concurrency or hosted Auth/PostgREST evidence. PR #59/#72 frontend tests cover local synthetic drafts/previews and deliberately do not post stock.
