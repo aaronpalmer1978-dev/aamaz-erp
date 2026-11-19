@@ -1,4 +1,5 @@
 import { openingStockFixtures } from './openingStockDraft.js'
+import { SYNTHETIC_EXPECTED_STOCK_VERSION } from './stocktakeDiscrepancyPreview.js'
 
 const KEY_PREFIX = 'marketnexa.synthetic.stocktakes.v1'
 const findTenant = id => openingStockFixtures.tenants.find(row => row.id === id)
@@ -124,7 +125,7 @@ export function createCountDraft(state, actorRole, templateId, now) {
     sequence += 1
     id = `stocktake-${sequence}`
   } while (state.drafts.some(row => row.id === id))
-  const draft = { id, tenantId: state.tenantId, templateId: template.id, templateName: template.name, status: 'editing', lines: template.lines.map((line, index) => ({ id: `${id}-line-${index + 1}`, ...line, countedQuantity: '' })), updatedAt: now }
+  const draft = { id, tenantId: state.tenantId, templateId: template.id, templateName: template.name, expectedFixtureVersion: SYNTHETIC_EXPECTED_STOCK_VERSION, status: 'editing', lines: template.lines.map((line, index) => ({ id: `${id}-line-${index + 1}`, ...line, countedQuantity: '' })), updatedAt: now }
   const next = { ...state, drafts: [...state.drafts, draft], selectedDraftId: id, sequence }
   return { state: record(next, id, 'draft-created-from-template', now) }
 }
