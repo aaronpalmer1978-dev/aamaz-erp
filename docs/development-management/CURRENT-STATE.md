@@ -1,6 +1,6 @@
 # Current development checkpoint
 
-**Snapshot: 2026-11-19, after Issue #34 comment #7002439216 (not live).** Re-check live PR heads, Issue #34 and subsequent exact-head Codex 6 QA before acting.
+**Snapshot: 2026-11-19, after PR #67 comment #7002653060 and PR #83 comment #7002559531 (not live).** Re-check live PR heads, Issue #34 and subsequent exact-head Codex 6 QA before acting.
 
 ## Independent QA already published
 - [PR #84](https://github.com/aaronpalmer1978-dev/aamaz-erp/pull/84) at `f212d7320c3490d0e4dec9fc1599f66e49a03081`: **C6 PASS (scoped local security correction)**; focused Python 63/63, full Python 299/299, 212 synthetic PGlite assertions. No real PostgreSQL or hosted Supabase acceptance.
@@ -16,12 +16,12 @@ Primary evidence: [C6 consolidated Issue #34 checkpoint](https://github.com/aaro
 - **Codex 5 / [PR #87](https://github.com/aaronpalmer1978-dev/aamaz-erp/pull/87)** at `c0463b1e0d13ed7507b39b5a1f36842e72c069e7`: docs matrix updated to reflect #72 C6 scoped PASS, not pending; `git diff --check` passed. **C6 documentation retest requested**, no PASS yet at this head. [Retest request](https://github.com/aaronpalmer1978-dev/aamaz-erp/pull/87#issuecomment-7002383396).
 
 ## Unresolved coordination/security integration
-- **Codex 7 / [PR #67](https://github.com/aaronpalmer1978-dev/aamaz-erp/pull/67)** current observed head `ce2b55a6673f8c018a225ca1c740ea6ccbd08d13`: prior **C6 Corrections Required (Medium)** due to stale current-status SHA rows. Await new corrected head and exact-head QA.
-- **Codex 1 / [PR #83](https://github.com/aaronpalmer1978-dev/aamaz-erp/pull/83)**: C1-owned planning/source stack synchronization preserving the Owner approval packet; check latest PR head and published evidence before declaring resolved.
+- **Codex 7 / [PR #67](https://github.com/aaronpalmer1978-dev/aamaz-erp/pull/67)** corrected documentation published at `f9132e57560afbd6adcf17c5cd0cee6e7ab63d55`; Task Board, Security/Privacy Assessment, and Handover refreshed with earlier scoped C6 passes and new #52/#87 retest status. **C6 independent exact-head retest requested**, not yet passed. Note #67's snapshot still records earlier PR #83 head because C1 published its latest correction afterward. [Request](https://github.com/aaronpalmer1978-dev/aamaz-erp/pull/67#issuecomment-7002653060).
+- **Codex 1 / [PR #83](https://github.com/aaronpalmer1978-dev/aamaz-erp/pull/83)** corrected documentation published at `22f56d1a792da526139860b1cb6e557bbd05b8c1`: restored OA-06 Owner packet and reconciled Task Board/Security Assessment with former #67 `ce2b55a` baseline; historical security-gap source remains pinned. **C6 exact-head retest requested**, not yet passed. [Request](https://github.com/aaronpalmer1978-dev/aamaz-erp/pull/83#issuecomment-7002559531). Cross-PR source freshness with newer #67 `f9132e5` remains to be verified.
 - [PR #46](https://github.com/aaronpalmer1978-dev/aamaz-erp/pull/46): previously passed scoped local tests; historical PR #44 stack synchronization dependency requires verification of any changed head.
 
 ## Broader gates remain open
 Migration 049 provenance and ordered replay, compatible combined source, real PostgreSQL independent multi-session concurrency, hosted Auth/PostgREST/RLS and cross-tenant validation, combined integration, and shared frontend vulnerability audit. Local synthetic/PGlite passes do **not** remove these gates. CDR-20261117-001 remained Awaiting Owner at this checkpoint.
 
 ## Next management step
-Wait for C1 PR #83 synchronization and C7 PR #67 source/status reconciliation. Include the published corrected #52 and #87 heads in the next **Codex 6 independent exact-head QA batch**, alongside any other eligible changed heads. Keep draft PRs unmerged; no deployment, hosted/live data, licence activation or stock/financial posting is authorized by this checkpoint.
+The newly published corrections to #52, #87, #83 and #67 are eligible for **Codex 6 independent exact-head QA**, subject to source/head compatibility and review capacity. Reconcile the sequence of #67 and #83 published heads before treating the coordination stack as integration-ready. Keep draft PRs unmerged; no deployment, hosted/live data, licence activation or stock/financial posting is authorized by this checkpoint.
