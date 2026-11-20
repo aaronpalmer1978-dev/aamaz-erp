@@ -2,7 +2,13 @@
 
 **Evidence checkpoint:** 2026-11-21; PR dispositions published 2026-11-19. **Not a live status feed.** Recheck live GitHub heads and Issue #34 before acting.
 
-## Independent Codex 6 QA — latest confirmed corrections
+## 21 November 2026 coordination update
+
+- [PR #67](https://github.com/aaronpalmer1978-dev/aamaz-erp/pull/67) published corrected draft head `9335d94487d74066707e451e559a6f1460304cc7`. Development Management checked the revised Task Board, Security & Privacy Assessment and Handover against C6's Medium finding: they reference PR #83 at `22f56d1a792da526139860b1cb6e557bbd05b8c1` and record the scoped C6 passes for #52 and #87. Independent documentation retest remains pending under [C6 review request](https://github.com/aaronpalmer1978-dev/aamaz-erp/pull/67#issuecomment-7053367867). The finding below applies to the prior reviewed head.
+- [PR #83](https://github.com/aaronpalmer1978-dev/aamaz-erp/pull/83) remains at `22f56d1a792da526139860b1cb6e557bbd05b8c1` with C6 **Corrections Required — Medium**. The [Issue #34 handoff](https://github.com/aaronpalmer1978-dev/aamaz-erp/issues/34#issuecomment-7053382082) gives C1 the corrected #67 baseline for the existing documentation-only synchronization. C1 is to publish the new draft head and request independent C6 review at that SHA. Preserve the OA-06 packet, QA history and historical security report source pin.
+- C2 and C3 remain blocked for implementation. The readiness reports below and all Owner and release gates continue to apply.
+
+## Independent Codex 6 QA — published dispositions
 - [PR #52](https://github.com/aaronpalmer1978-dev/aamaz-erp/pull/52) at `7916ba32b93aeda923d46e1710a00d5fe04350b5`: **PASS, scoped frontend**, POS tests 10/10, lint/build/diff check passed; invalid quantities blocked with accessible validation; authenticated preview hidden in offline demo. No connected authorization, posting, payment, hosted or deployment validation. [C6 finding](https://github.com/aaronpalmer1978-dev/aamaz-erp/pull/52#issuecomment-7002969371).
 - [PR #87](https://github.com/aaronpalmer1978-dev/aamaz-erp/pull/87) at `c0463b1e0d13ed7507b39b5a1f36842e72c069e7`: **PASS, scoped documentation**; #72's exact BigInt QA PASS is accurately reflected, synthetic-only boundaries preserved. No application tests. [C6 finding](https://github.com/aaronpalmer1978-dev/aamaz-erp/pull/87#issuecomment-7002993943).
 - [PR #83](https://github.com/aaronpalmer1978-dev/aamaz-erp/pull/83) at `22f56d1a792da526139860b1cb6e557bbd05b8c1`: **CORRECTIONS REQUIRED, Medium**. OA-06 packet, source-pinned historical gap report and #84/#90 scoped PASS handover preserved; copied Board/Assessment are behind current #67, with contradictory status rows. [C6 finding](https://github.com/aaronpalmer1978-dev/aamaz-erp/pull/83#issuecomment-7003004805).
