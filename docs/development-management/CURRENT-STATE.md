@@ -2,6 +2,14 @@
 
 **Evidence checkpoint:** 2026-11-21; PR dispositions published 2026-11-19. **Not a live status feed.** Recheck live GitHub heads and Issue #34 before acting.
 
+## Stage 2 autonomous execution readiness — BLOCKED
+
+The Work shell could read the knowledge documents staged in a disposable local fixture. Authenticated Git checkout was unavailable, and the Codex read-only sandbox failed during `bwrap` network namespace initialization before model access or command execution could be verified. Credential isolation, effective GitHub branch restrictions and cross-session persistence remain unverified.
+
+Continue GitHub-only coordination under existing Owner approvals. Do not bypass sandbox controls, reuse privileged credentials, enable unattended coding or duplicate Codex assignments. Autonomous coding requires separately verified execution-environment readiness. Existing Owner approval, security, migration, merge, deployment and release gates apply.
+
+The live draft heads were rechecked: PR #67 `9335d94487d74066707e451e559a6f1460304cc7` awaits independent C6 documentation QA, and PR #83 `22f56d1a792da526139860b1cb6e557bbd05b8c1` awaits the existing C1 synchronization. The linked handoffs below remain the coordination records.
+
 ## 21 November 2026 coordination update
 
 - [PR #67](https://github.com/aaronpalmer1978-dev/aamaz-erp/pull/67) published corrected draft head `9335d94487d74066707e451e559a6f1460304cc7`. Development Management checked the revised Task Board, Security & Privacy Assessment and Handover against C6's Medium finding: they reference PR #83 at `22f56d1a792da526139860b1cb6e557bbd05b8c1` and record the scoped C6 passes for #52 and #87. Independent documentation retest remains pending under [C6 review request](https://github.com/aaronpalmer1978-dev/aamaz-erp/pull/67#issuecomment-7053367867). The finding below applies to the prior reviewed head.
