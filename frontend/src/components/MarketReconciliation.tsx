@@ -4,6 +4,7 @@ import { supabase } from '../lib/supabase'
 import { getDemoCloseout, readDemoMarketState, saveDemoCloseout, saveDemoMarketState, type DemoMarketCloseout } from '../lib/demoStore'
 import type { BusinessContext } from './AuthGate'
 import './MarketReconciliation.css'
+import MarketEventCloseWorksheet from './MarketEventCloseWorksheet'
 
 type Product = { id: string; sku: string; product_name: string } | null
 type SaleLine = { id: string; product_id: string; quantity: string; stock_unit: string; product: Product }
@@ -228,6 +229,7 @@ export default function MarketReconciliation({ business }: { business: BusinessC
         <span className="market-recon-chip"><Store size={16} /> {DEMO_MODE ? 'Synthetic demo' : 'Market closeout'}</span>
       </header>
       <div className="market-recon-note" role="note"><strong>Manual closeout.</strong> Product quantities come from separately approved market sales. Enter the totals from your POS summary. EFTPOS fees are kept separate. This does not create a payment, bank transaction or accounting entry.</div>
+      <MarketEventCloseWorksheet />
       {DEMO_MODE && <div className="market-recon-demo">Synthetic event and totals only. Changes stay in this browser and do not affect business records.</div>}
       {!status.enabled && !DEMO_MODE && <div className="market-recon-warning">Market closeout is locked until the API feature flag and both database posting gates are enabled for a tested environment.</div>}
       {error && <div className="market-recon-error" role="alert">{error}</div>}

@@ -316,7 +316,7 @@ export default function MarketPOS({ business }: { business: BusinessContext }) {
 
   return (
     <section className="market-pos" aria-label="Market POS">
-      <MarketCheckoutPreview business={business} />
+      {!demoMode && <MarketCheckoutPreview business={business} />}
       <div className="market-pos-summary">
         <div>
           <span className="market-pos-eyebrow">Mod 2 · POS & Business Transactions</span>
