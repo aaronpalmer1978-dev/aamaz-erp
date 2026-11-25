@@ -2,6 +2,22 @@
 
 **Evidence checkpoint:** 2026-11-21; PR dispositions published 2026-11-19. **Not a live status feed.** Recheck live GitHub heads and Issue #34 before acting.
 
+## P1–P5 first development cycle — 26 November 2026 (Perth)
+
+Git refs and commit contents were verified. GitHub denied Issue #34 and review API access from this session. C6 outcomes below are Owner-supplied unless separately confirmed from the live review by the lane owner.
+
+| Lane | Current published evidence | Next eligible work |
+|---|---|---|
+| C1 | PR #91 `587a656599de162c69051499573bad0483fbbf2a` publishes a recovered 049 candidate on #40. Historical SQL byte identity remains unverified. Owner relays C6 Corrections Required — Medium because a direct business_settings update path can bypass the audit RPC. | Keep the candidate out of the replay manifest and integration. Proceed now with P1 combined source from #38 and #40 through 048, preserving both test manifests, disposable local PostgreSQL and the approved integration/security checks. The earlier #84 approval covers two named defects only. A 049 correction that changes existing write authorization needs separate bounded scope approval. |
+| C2 | PR #92 `f5596eead03df9aef3ced0eeb35cf677698febd7` covers procurement save/refresh recovery. PR #94 `be57b2a88ee0f1a7da07155ff5880acb3c15da4e` directly stacks on #92 and adds directory history retry. Owner reports scoped independent C6 PASS on both. | Reuse those slices. Check the remaining approved directory and procurement-draft acceptance items for gaps and coordinate product/template path clearance with C1/C7. Services, expanded shared contracts and Stage 3 remain gated. |
+| C3 | Published branch codex/support-operations at `6b7789c846b1c07192d0c7972ec64dd37173397f` consolidates the local synthetic app, fixtures and browser suite. No advertised PR head matches that commit. | Confirm Windows claim, test results and draft/QA status. Hand off the existing head if ready. Continue approved knowledge/announcement work within existing synthetic contracts while awaiting QA. Connected identity and applicable SO gates remain open. |
+| C4 | PR #93 `2289b2cb10a2bbce296ee913a9e1183737b7a9dc` contains checkout preview and synthetic event-close worksheet. Owner reports a C6 review request. | Check exact-head disposition, fix any in-scope findings, and take remaining approved preview acceptance gaps. Durable transactions remain conditional. |
+| C5 | PR #95 `f979e39313bfee569d77e86b7edf27d33d847d2f` contains the synthetic inventory workbench. Owner reports a C6 review request. | Check exact-head disposition, fix in-scope findings and finish any remaining non-posting acceptance gaps. Connected Stage 2 waits on C1 baseline and pinned contracts. |
+| C6 | Independent QA intake is approved. | Record exact-head outcomes in the existing reviews. Prioritize security and integration, then published #93/#95 and eligible C3 evidence. Keep #91's sign-off and provenance separate from replay through 048. |
+| C7 | P1–P5 approval updates are on the dedicated Knowledge and Task Board branches. | Carry both into their existing review workflows and update live claims from Windows. Check shared product paths and coordinate the shared frontend/package and App entry-point edits across lanes. Keep documentation cleanup parallel with approved implementation. |
+
+The 049 provenance gate is now **candidate published, historical application identity unverified**. Older missing-source statements are historical. Source recovery does not establish acceptance, authorize a correction, or extend replay coverage beyond 048.
+
 ## Owner approval — Development Productivity Reset — 26 November 2026 (Perth)
 
 The Owner approved P1–P5 for bounded local synthetic application development in the existing Windows Codex 1–7 environment. The approval includes implementation within package boundaries, local testing, in-scope defect correction and retesting, draft PR publication under existing permissions, C6 independent QA intake and retesting, and C7 queue, dependency and file ownership coordination.
