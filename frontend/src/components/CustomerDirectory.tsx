@@ -90,6 +90,7 @@ export default function CustomerDirectory({ business }: { business: BusinessCont
   const [pageOffset, setPageOffset] = useState(0)
   const [hasMore, setHasMore] = useState(false)
   const [loading, setLoading] = useState(true)
+  const [listError, setListError] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
@@ -100,6 +101,7 @@ export default function CustomerDirectory({ business }: { business: BusinessCont
   const [auditCustomer, setAuditCustomer] = useState<Customer | null>(null)
   const [events, setEvents] = useState<CustomerEvent[]>([])
   const [auditError, setAuditError] = useState('')
+  const [auditLoading, setAuditLoading] = useState(false)
   const { dialogRef: auditDialogRef, initialFocusRef: auditCloseRef } = useAccessibleDialog(
     auditCustomer !== null,
     () => setAuditCustomer(null),
@@ -126,12 +128,16 @@ export default function CustomerDirectory({ business }: { business: BusinessCont
   useEffect(() => () => cancelSearchTimer.current?.(), [])
 
   const reload = useCallback(async () => {
+    setLoading(true)
     if (!canManage) {
       setCustomers([])
       setLoading(false)
       return
     }
-    if (searchPending) return
+    if (searchPending) {
+      setLoading(false)
+      return
+    }
     try {
       const params = buildMasterDataPageParams(searchQuery, includeInactive, pageOffset)
       const suffix = params.size ? '?' + params.toString() : ''
@@ -139,10 +145,13 @@ export default function CustomerDirectory({ business }: { business: BusinessCont
       setCustomers(result.customers)
       setHasMore(result.has_more)
       setError('')
+      setListError('')
     } catch (caught) {
       setCustomers([])
       setHasMore(false)
-      setError(caught instanceof Error ? caught.message : 'Unable to load customers')
+      const message = caught instanceof Error ? caught.message : 'Unable to load customers'
+      setError(message)
+      setListError(message)
     } finally {
       setLoading(false)
     }
@@ -155,12 +164,14 @@ export default function CustomerDirectory({ business }: { business: BusinessCont
     const params = buildMasterDataPageParams(searchQuery, includeInactive, pageOffset)
     const suffix = params.size ? '?' + params.toString() : ''
     void api<CustomerResponse>(root + '/customers' + suffix)
-      .then(result => { if (current) { setCustomers(result.customers); setHasMore(result.has_more); setError('') } })
+      .then(result => { if (current) { setCustomers(result.customers); setHasMore(result.has_more); setError(''); setListError('') } })
       .catch(caught => {
         if (current) {
           setCustomers([])
           setHasMore(false)
-          setError(caught instanceof Error ? caught.message : 'Unable to load customers')
+          const message = caught instanceof Error ? caught.message : 'Unable to load customers'
+          setError(message)
+          setListError(message)
         }
       })
       .finally(() => { if (current) setLoading(false) })
@@ -169,6 +180,7 @@ export default function CustomerDirectory({ business }: { business: BusinessCont
 
   async function refreshFromFirstPage() {
     setLoading(true)
+    setListError('')
     if (pageOffset !== 0) {
       setPageOffset(0)
       return
@@ -270,11 +282,14 @@ export default function CustomerDirectory({ business }: { business: BusinessCont
     setAuditCustomer(customer)
     setEvents([])
     setAuditError('')
+    setAuditLoading(true)
     try {
       const result = await api<AuditResponse>(root + '/customers/' + customer.id + '/audit')
       setEvents(result.events)
     } catch (caught) {
       setAuditError(caught instanceof Error ? caught.message : 'Unable to load customer history')
+    } finally {
+      setAuditLoading(false)
     }
   }
 
@@ -296,7 +311,7 @@ export default function CustomerDirectory({ business }: { business: BusinessCont
         <span className="cd-chip"><Users size={16} /> Owner access only</span>
       </header>
 
-      {error && <div className="cd-message cd-error" role="alert">{error}</div>}
+      {error && <div className="cd-message cd-error" role="alert">{error}{listError && listError === error && <button className="cd-button cd-secondary" type="button" onClick={() => void reload()} disabled={loading || searchPending}>Retry customer list</button>}</div>}
       {notice && <div className="cd-message cd-success" role="status">{notice}</div>}
 
       <section className="cd-panel" aria-labelledby="cd-form-title">
@@ -363,7 +378,7 @@ export default function CustomerDirectory({ business }: { business: BusinessCont
         <div className="cd-modal-backdrop" role="presentation" onMouseDown={event => { if (event.target === event.currentTarget) setAuditCustomer(null) }}>
           <section ref={auditDialogRef} className="cd-modal" role="dialog" aria-modal="true" aria-labelledby="cd-audit-title" tabIndex={-1}>
             <header><div><p className="cd-eyebrow">CUSTOMER HISTORY</p><h3 id="cd-audit-title">{auditCustomer.customer_name}</h3></div><button ref={auditCloseRef} type="button" className="cd-icon-button" onClick={() => setAuditCustomer(null)} aria-label="Close history"><X size={18} /></button></header>
-            {auditError ? <div className="cd-message cd-error" role="alert">{auditError}</div> : events.length ? <ol className="cd-events">
+            {auditLoading ? <p className="cd-muted" role="status">Loading customer history…</p> : auditError ? <div className="cd-message cd-error" role="alert">{auditError}<button className="cd-button cd-secondary" type="button" onClick={() => void showAudit(auditCustomer)}>Retry customer history</button></div> : events.length ? <ol className="cd-events">
               {events.map(item => <li key={item.id}><strong>{item.action.replace('customer_', '')}</strong><time>{new Date(item.created_at).toLocaleString()}</time><small>Changed: {item.details.changed_fields?.join(', ') || '—'}</small><small>Actor: {item.actor_user_id ?? 'Unavailable'}</small></li>)}
             </ol> : <p className="cd-muted">No history events found.</p>}
           </section>
