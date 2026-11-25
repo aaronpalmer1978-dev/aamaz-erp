@@ -5,6 +5,24 @@
 **Board source:** [`codex/marketnexa-coordination-baseline`](https://github.com/aaronpalmer1978-dev/aamaz-erp/tree/codex/marketnexa-coordination-baseline), draft PR [#35](https://github.com/aaronpalmer1978-dev/aamaz-erp/pull/35)
 **Use:** Coordination snapshot for the separate authoritative GitHub issues and PRs. This board does not authorize work, change business rules, or make unpublished local changes available to other sessions.
 
+## Owner approval — Development Productivity Reset — 26 November 2026 (Perth)
+
+The Owner approved P1–P5 for bounded local synthetic application development in the existing Windows Codex 1–7 environment. The approval includes implementation within package boundaries, local testing, in-scope defect correction and retesting, draft PR publication under existing permissions, C6 independent QA intake and retesting, and C7 queue, dependency and file ownership coordination.
+
+On completion, QA handoff, or an item-specific blocker, claim the next eligible approved item in the same lane. Keep blocked items with their existing owners. Documentation-only corrections run in parallel unless the missing record is needed to establish scope, ownership or a safety gate. Use Issue #34 and the linked task/PR for current claims, exact commits and C6 outcomes. The existing self-service loop applies while Windows sessions are active.
+
+| Package | Approved initial work | Conditional work |
+|---|---|---|
+| P1 — C1 Core and integration | After existing C1-MIG-01 finishes or records a blocker, prepare the combined #32/#38/#40 source through 048, preserve both test manifests, set up disposable synthetic PostgreSQL replay and address shared frontend dependency audit. | Verify #84 parity on the combined head, run connected local permissions and concurrency checks, deliver pinned contracts and request C6 QA-06. Shared-contract expansion remains separately gated. |
+| P2 — C2 Master Data | Consolidate customer/supplier directory workflows and complete supplier-product-to-procurement draft preparation using existing contracts. | Product/template work after shared path clearance. Services, durable transactions and bundles follow stage, contract and policy gates. |
+| P3 — C3 Support | Consolidate the local synthetic ticket and operator workflow with accessible handling, retry, seed and tenant/audience isolation. | Extend local knowledge and announcements using existing contracts. Connected Core identity waits for C1 contracts and applicable Support approvals. |
+| P4 — C4 Market POS | Complete memory-only product checkout and a synthetic no-write event-close comparison worksheet. | Durable product sale work waits for separate Stage 3 activation and cleared shared contracts. |
+| P5 — C5 Inventory | Complete synthetic opening/stocktake draft, count, variance and discrepancy workflows on the existing Inventory line. | Connect review and corrections to the pinned Stage 2 contract once cleared. Posting tests are confined to disposable synthetic PostgreSQL under applicable Stage 2 controls. |
+
+Migration 049 stays excluded under C1-MIG-01. Recovering and verifying original source is the existing C1 assignment. Any replacement or reconciliation implementation requires separate Owner approval. Preserve existing Windows worktrees and claims, tenant isolation, financial integrity, migration history and controls, existing business rules and independent QA. Conditional work starts only after recorded prerequisites and any separate authorization. Stage 3 activation, new business rules, expanded shared contracts, merges, deployments, production changes and hosted/live access remain separately gated.
+
+Published baseline when this approval was recorded: Task Board PR #67 `9335d94487d74066707e451e559a6f1460304cc7`; permanent Knowledge `e3a8d015cd9c4b0772bbb5c3dcdad7d031a76ffb`; C1 integration #38 `9af44240f5363214e6b500c80258bedb58d8b23b`; migration package #40 `ba978b8486d4979a4a5e5c064649b9a7fd150f75`. These pins identify the review baseline. Check live claims and exact heads before taking work.
+
 ## 21 November — verified exact-head QA and documentation synchronization
 
 PR #67 head `f9132e57560afbd6adcf17c5cd0cee6e7ab63d55` received C6 **Corrections Required — Medium** for stale PR #83 source references and missing current scoped QA outcomes ([#7003015040](https://github.com/aaronpalmer1978-dev/aamaz-erp/pull/67#issuecomment-7003015040)). This checkpoint synchronizes the Task Board, security/privacy assessment and handover to verified heads. It preserves earlier scoped QA findings and history, Owner approvals, OA-06 and .MNEX decisions. PR #67 remains subject to independent C6 exact-head documentation QA after publication.
