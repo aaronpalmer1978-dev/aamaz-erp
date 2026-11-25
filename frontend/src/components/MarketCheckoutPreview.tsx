@@ -57,6 +57,13 @@ function multiplyDecimals(left: DecimalValue, right: DecimalValue): DecimalValue
   return { units: left.units * right.units, scale: left.scale + right.scale }
 }
 
+function incrementDecimal(value: string): string {
+  const parsed = parseDecimal(value)
+  if (!parsed) return value
+  const incremented = addDecimals([parsed, { units: 1n, scale: 0 }])
+  return incremented ? formatDecimal(incremented) : value
+}
+
 function addDecimals(values: DecimalValue[]): DecimalValue | null {
   if (values.length === 0) return null
   const scale = Math.max(...values.map(value => value.scale))
@@ -147,11 +154,11 @@ function MarketCheckoutPreviewSession({ business }: { business: BusinessContext 
   }, [business.id, selectedId, reloadPrice])
 
   function addProduct() {
-    if (!selected || !selectedPrice) return
+    if (!selected || !selectedPrice || invalidQuantities.length > 0) return
     setBasket(current => {
       const existing = current.find(line => line.product.id === selected.id)
       return existing
-        ? current.map(line => line.product.id === selected.id ? { ...line, quantity: String(Number(line.quantity) + 1) } : line)
+        ? current.map(line => line.product.id === selected.id ? { ...line, quantity: incrementDecimal(line.quantity) } : line)
         : [...current, { product: selected, quantity: '1', price: selectedPrice }]
     })
   }
@@ -211,7 +218,7 @@ function MarketCheckoutPreviewSession({ business }: { business: BusinessContext 
             setPriceState({ productId: selected.id, status: 'loading', price: null })
             setReloadPrice(value => value + 1)
           }}>Retry current price</button>}
-          <button type="button" onClick={addProduct} disabled={!selected || !selectedPrice || phase === 'review'}>Add product</button>
+          <button type="button" onClick={addProduct} disabled={!selected || !selectedPrice || invalidQuantities.length > 0 || phase === 'review'}>Add product</button>
         </div>
         {basket.length === 0 ? <p className="market-checkout-empty">Your preview basket is empty.</p> : <div className="market-checkout-basket">
           <h4>{phase === 'review' ? 'Review preview' : 'Preview basket'}</h4>

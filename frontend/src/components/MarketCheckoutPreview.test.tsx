@@ -30,7 +30,7 @@ function apiMock(products = [productA], price = { price_inclusive: '12.50', effe
   return calls
 }
 
-afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.restoreAllMocks() })
+afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.unstubAllEnvs(); vi.restoreAllMocks(); vi.resetModules() })
 
 beforeEach(() => {
   vi.mocked(supabase.auth.getSession).mockReset()
@@ -308,6 +308,63 @@ describe('MarketCheckoutPreview', () => {
     expect(screen.getByText(/No currency conversion, tax or rounding is applied/)).toBeTruthy()
     expect(screen.queryByText(/\$|AUD|GST/)).toBeNull()
     expect(screen.queryByRole('button', { name: 'Complete checkout' })).toBeNull()
+  })
+
+  it('keeps decimal subtotals and duplicate-item increments exact without floating point rounding', async () => {
+    const user = userEvent.setup()
+    vi.mocked(supabase.auth.getSession).mockResolvedValue({ data: { session: { access_token: 'synthetic-token' } }, error: null } as never)
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input)
+      if (url.includes('/products?')) return json({ products: [productA, productB] })
+      if (url.includes('/product-a/pricing/current')) return json({ price: { price_inclusive: '0.10' } })
+      if (url.includes('/product-b/pricing/current')) return json({ price: { price_inclusive: '0.20' } })
+      return json({ detail: 'Unexpected request' }, 404)
+    }))
+
+    render(<MarketCheckoutPreview business={tenantA} />)
+    const picker = await screen.findByRole('combobox', { name: 'Product' })
+    await user.selectOptions(picker, 'product-a')
+    await screen.findByText('Current price: 0.10')
+    await user.click(screen.getByRole('button', { name: 'Add product' }))
+    await user.clear(screen.getByRole('spinbutton', { name: 'Quantity' }))
+    await user.type(screen.getByRole('spinbutton', { name: 'Quantity' }), '3')
+    await user.selectOptions(picker, 'product-b')
+    await screen.findByText('Current price: 0.20')
+    await user.click(screen.getByRole('button', { name: 'Add product' }))
+    await user.clear(screen.getAllByRole('spinbutton', { name: 'Quantity' })[1])
+    await user.type(screen.getAllByRole('spinbutton', { name: 'Quantity' })[1], '3')
+    await user.click(screen.getByRole('button', { name: 'Review preview' }))
+
+    expect(screen.getByText('Line subtotal preview: 0.3')).toBeTruthy()
+    expect(screen.getByText('Line subtotal preview: 0.6')).toBeTruthy()
+    expect(screen.getByText('Non-binding preview total: 0.9')).toBeTruthy()
+    expect(screen.queryByText(/0\.300000|0\.600000|0\.900000/)).toBeNull()
+  })
+
+  it('increments a large synthetic quantity with exact decimal arithmetic', async () => {
+    const user = userEvent.setup()
+    apiMock()
+    render(<MarketCheckoutPreview business={tenantA} />)
+    await user.selectOptions(await screen.findByRole('combobox', { name: 'Product' }), 'product-a')
+    await screen.findByText('Current price: 12.50')
+    await user.click(screen.getByRole('button', { name: 'Add product' }))
+    const quantity = screen.getByRole('spinbutton', { name: 'Quantity' })
+    await user.clear(quantity)
+    await user.type(quantity, '9007199254740992')
+    await user.click(screen.getByRole('button', { name: 'Add product' }))
+    expect((quantity as HTMLInputElement).value).toBe('9007199254740993')
+  })
+
+  it('keeps the authenticated checkout preview out of offline demo mode', async () => {
+    vi.stubEnv('VITE_DEMO_MODE', 'true')
+    vi.resetModules()
+    const { default: MarketPOS } = await import('./MarketPOS')
+    const fetchMock = vi.fn()
+    vi.stubGlobal('fetch', fetchMock)
+    render(<MarketPOS business={tenantA} />)
+    expect(screen.queryByRole('heading', { name: 'Checkout preview' })).toBeNull()
+    expect(screen.queryByRole('alert')).toBeNull()
+    expect(fetchMock).not.toHaveBeenCalled()
   })
 
   it('does not invent a subtotal or total when the current-price API returns no price', async () => {
