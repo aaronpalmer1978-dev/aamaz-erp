@@ -7,6 +7,11 @@
 .synthetic-stocktake-header h2 { margin: 3px 0; font-size: 24px; }
 .synthetic-stocktake-header p { color: #62778b; }
 .synthetic-stocktake-grid { display: grid; grid-template-columns: minmax(0, .9fr) minmax(0, 1.4fr); gap: 16px; align-items: start; min-width: 0; }
+.synthetic-preparation-panel { margin-bottom: 16px; }
+.synthetic-mode-picker { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 9px; }
+.synthetic-radio { display: flex; gap: 8px; align-items: flex-start; padding: 10px; border: 1px solid #d6e0e8; border-radius: 7px; color: #304e66; }
+.synthetic-radio span { display: grid; gap: 4px; }
+.synthetic-radio small { color: #62778b; }
 .synthetic-panel { min-width: 0; max-width: 100%; padding: 17px; background: white; border: 1px solid #dbe4eb; border-radius: 11px; }
 .synthetic-panel h3 { margin: 0 0 15px; }
 .synthetic-form { display: grid; gap: 12px; padding-bottom: 15px; border-bottom: 1px solid #e4ebf0; }
@@ -30,10 +35,22 @@
 .synthetic-add-line { display: flex; gap: 8px; align-items: end; flex-wrap: wrap; margin: 8px 0 14px; }
 .synthetic-table-wrap { min-width: 0; max-width: 100%; overflow-x: auto; margin-bottom: 13px; }
 .synthetic-table-wrap table { width: 100%; min-width: 500px; border-collapse: collapse; font-size: 12px; }
+.synthetic-table-wrap table { min-width: 760px; }
 .synthetic-table-wrap caption { padding: 7px 0; text-align: left; font-weight: 700; }
 .synthetic-table-wrap th, .synthetic-table-wrap td { padding: 8px 6px; text-align: left; border-bottom: 1px solid #e7edf2; }
 .synthetic-table-wrap th { color: #526b80; font-size: 10px; text-transform: uppercase; }
 .synthetic-table-wrap input { width: 100px; }
+.synthetic-table-wrap textarea { min-width: 130px; width: 100%; min-height: 56px; resize: vertical; border: 1px solid #bdcbd6; border-radius: 6px; padding: 6px; color: #17334a; font: inherit; }
+.synthetic-draft-list { display: grid; gap: 5px; max-height: 180px; overflow-y: auto; margin-bottom: 12px; }
+.synthetic-draft-list button { display: flex; justify-content: space-between; gap: 8px; padding: 8px; border: 1px solid #dbe4eb; border-radius: 6px; background: #fff; color: #244963; text-align: left; font: inherit; cursor: pointer; }
+.synthetic-draft-list button.selected { border-color: #17699b; background: #edf8ff; }
+.synthetic-draft-list small { color: #62778b; }
+.synthetic-correction-note { padding: 9px; border-left: 3px solid #d79a3a; background: #fff9e9; color: #664c12; font-size: 12px; }
+.synthetic-aggregate-discrepancies { margin-top: 9px; padding-top: 8px; border-top: 1px solid #e1d4b0; }
+.synthetic-aggregate-discrepancies p { margin: 5px 0; }
+.synthetic-aggregate-discrepancies ul { margin: 5px 0 0; padding-left: 20px; }
+.synthetic-reviewed label { display: grid; gap: 4px; min-width: min(240px, 100%); color: #526b80; font-size: 12px; }
+.synthetic-reviewed input { min-height: 36px; border: 1px solid #bdcbd6; border-radius: 6px; padding: 7px; font: inherit; }
 .synthetic-reviewed, .synthetic-notice { padding: 10px; border-radius: 7px; background: #edf8f1; color: #205f43; font-size: 12px; }
 .synthetic-reviewed { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
 .synthetic-discrepancy-feedback { margin: 10px 0 14px; padding: 12px; border: 1px solid #cfdae4; border-radius: 8px; background: #f5f8fa; color: #29475e; font-size: 12px; }
@@ -49,4 +66,5 @@
 .synthetic-audit-note { padding-top: 10px; border-top: 1px solid #e8edf2; color: #64788a; font-size: 11px; line-height: 1.5; }
 .synthetic-stocktakes button:focus-visible, .synthetic-stocktakes input:focus-visible, .synthetic-stocktakes select:focus-visible { outline: 3px solid #70b9e5; outline-offset: 2px; }
 @media (max-width: 850px) { .synthetic-stocktake-grid { grid-template-columns: 1fr; } }
-@media (max-width: 600px) { .synthetic-stocktake-context, .synthetic-add-line { flex-direction: column; align-items: stretch; } .synthetic-list-row { align-items: flex-start; flex-direction: column; } }
+@media (max-width: 700px) { .synthetic-mode-picker { grid-template-columns: 1fr; } }
+@media (max-width: 600px) { .synthetic-stocktake-context, .synthetic-add-line { flex-direction: column; align-items: stretch; } .synthetic-list-row { align-items: flex-start; flex-direction: column; } .synthetic-draft-list button { flex-direction: column; } }
