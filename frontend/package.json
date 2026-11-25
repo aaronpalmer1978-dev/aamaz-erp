@@ -9,7 +9,8 @@
     "build": "tsc -b && vite build",
     "lint": "oxlint",
     "test:barcode": "node --test tests/stockBarcodes.test.mjs tests/stockBarcodeTemplates.test.mjs",
-    "test:master-data": "node --experimental-strip-types --test tests/masterDataPaging.test.mjs tests/auditDialogAccessibility.test.mjs tests/debouncedValue.test.mjs tests/directoryStatusAccessibility.test.mjs tests/masterDataValidation.test.mjs",
+    "test:master-data": "node --experimental-strip-types --test tests/masterDataPaging.test.mjs tests/auditDialogAccessibility.test.mjs tests/debouncedValue.test.mjs tests/directoryStatusAccessibility.test.mjs tests/masterDataValidation.test.mjs tests/procurementPlanDrafts.test.mjs",
+    "test:procurement-plan-drafts": "node --experimental-strip-types --test tests/procurementPlanDrafts.test.mjs",
     "test:demo": "node --experimental-strip-types --test tests/demoWorkflows.test.mjs",
     "preview": "vite preview"
   },

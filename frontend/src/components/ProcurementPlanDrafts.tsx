@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import { ClipboardList, LoaderCircle, Plus, RefreshCw, X } from 'lucide-react'
 import type { BusinessContext } from './AuthGate'
 import { supabase } from '../lib/supabase'
+import { saveDraftThenRefresh } from '../lib/procurementPlanDrafts'
 import './ProcurementPlanDrafts.css'
 
 type SupplierItem = {
@@ -171,14 +172,18 @@ export default function ProcurementPlanDrafts({ business }: { business: Business
     try {
       const requestKey = idempotencyKey ?? crypto.randomUUID()
       setIdempotencyKey(requestKey)
-      const result = await api<{ plan_draft: { plan_draft_id: string; replayed: boolean } }>(`${root}/plans`, {
-        idempotency_key: requestKey,
-        lines: lines.map(line => ({ supplier_product_id: line.supplier_product_id, purchase_quantity: line.purchase_quantity })),
-      })
-      await loadPlans()
+      const outcome = await saveDraftThenRefresh(
+        () => api<{ plan_draft: { plan_draft_id: string; replayed: boolean } }>(`${root}/plans`, {
+          idempotency_key: requestKey,
+          lines: lines.map(line => ({ supplier_product_id: line.supplier_product_id, purchase_quantity: line.purchase_quantity })),
+        }),
+        () => loadPlans(),
+      )
       setLines([emptyLine()])
       setIdempotencyKey(null)
-      setNotice(result.plan_draft.replayed
+      setNotice(!outcome.refreshed
+        ? 'Procurement planning draft saved, but the saved draft list could not refresh. Use Refresh to reload it.'
+        : outcome.result.plan_draft.replayed
         ? 'This procurement plan was already saved. No duplicate was created.'
         : 'Procurement planning draft saved. No purchase order, stock, or money changed.')
     } catch (caught) {
