@@ -12,6 +12,25 @@ from users import query_rows, require_module_action, require_module_view
 
 router = APIRouter(prefix='/api/business/{business_id}/inventory', tags=['Inventory'])
 
+STOCKTAKE_RPC_REQUIRED_FIELDS = {
+    'aamaz_create_stocktake_v2': ('stocktake_id', 'status', 'line_count', 'replayed'),
+    # The SQL count RPC intentionally returns the target IDs and replay marker,
+    # but no status. The workflow's status transition is observed on the next read.
+    'aamaz_save_stocktake_count_v2': ('stocktake_id', 'line_id', 'observation_id', 'replayed'),
+    'aamaz_submit_stocktake_v2': ('stocktake_id', 'status', 'replayed'),
+    'aamaz_review_stocktake_v2': ('stocktake_id', 'status', 'replayed'),
+    'aamaz_post_stocktake_v2': ('stocktake_id', 'status', 'posted_lines', 'replayed'),
+    'aamaz_create_stocktake_correction': ('stocktake_id', 'status', 'replayed'),
+    'aamaz_create_stocktake': ('stocktake_id', 'status', 'line_count', 'replayed'),
+    'aamaz_save_stocktake_count': (
+        'stocktake_id', 'line_id', 'counted_quantity', 'baseline_quantity', 'replayed',
+    ),
+    'aamaz_review_stocktake': ('stocktake_id', 'status', 'selected_count', 'replayed'),
+    'aamaz_post_stocktake': ('stocktake_id', 'status', 'posted_lines', 'replayed'),
+    'aamaz_close_stocktake': ('stocktake_id', 'status', 'replayed'),
+    'aamaz_cancel_stocktake': ('stocktake_id', 'status', 'replayed'),
+}
+
 
 class InventoryAdjustment(BaseModel):
     model_config = ConfigDict(extra='forbid')
@@ -264,7 +283,17 @@ async def stocktake_rpc(name: str, token: str, payload: dict) -> dict:
         result = response.json()
     except ValueError as exc:
         raise HTTPException(status_code=503, detail='Invalid stocktake service response') from exc
-    if not isinstance(result, dict) or not result.get('stocktake_id') or not result.get('status'):
+    required_fields = STOCKTAKE_RPC_REQUIRED_FIELDS.get(name)
+    if (not isinstance(result, dict) or not result.get('stocktake_id')
+            or not isinstance(result.get('replayed'), bool)):
+        raise HTTPException(status_code=503, detail='Invalid stocktake service response')
+    # Idempotent replays intentionally return a smaller result than first
+    # execution for several RPCs. Validate the common replay shape, then
+    # validate the operation-specific fields on first execution.
+    expected_fields = ('stocktake_id', 'replayed') if result['replayed'] else required_fields
+    if (expected_fields is None
+            or any(field not in result for field in expected_fields)
+            or ('status' in expected_fields and not isinstance(result.get('status'), str))):
         raise HTTPException(status_code=503, detail='Invalid stocktake service response')
     return result
 
@@ -429,6 +458,57 @@ async def list_stock_movements(
     return {'movements': rows, 'limit': 100}
 
 
+@router.get('/locations')
+async def list_stock_locations(
+    business_id: UUID,
+    user: Annotated[dict, Depends(get_current_user)],
+    business: Annotated[dict, Depends(get_current_business)],
+):
+    """List tenant locations through the existing read-only RLS surface."""
+    await require_module_view(business_id, user, business, 'inventory_products')
+    rows = await query_rows('business_stock_locations', user['access_token'], {
+        'select': 'id,business_id,name,is_default,is_active,created_at,updated_at',
+        'business_id': f'eq.{business_id}',
+        'order': 'is_default.desc,name.asc,id.asc',
+        'limit': '200',
+    })
+    return {'locations': rows, 'limit': 200}
+
+
+@router.get('/stocktake-templates')
+async def list_stocktake_templates(
+    business_id: UUID,
+    user: Annotated[dict, Depends(get_current_user)],
+    business: Annotated[dict, Depends(get_current_business)],
+):
+    """List tenant templates and immutable revisions; this route never writes."""
+    await require_module_view(business_id, user, business, 'inventory_products')
+    templates = await query_rows('business_stocktake_templates', user['access_token'], {
+        'select': 'id,business_id,name,description,current_revision,is_archived,created_at,updated_at',
+        'business_id': f'eq.{business_id}',
+        'order': 'updated_at.desc,id.desc',
+        'limit': '200',
+    })
+    if not templates:
+        return {'templates': [], 'limit': 200}
+
+    ids = ','.join(row['id'] for row in templates)
+    revisions = await query_rows('business_stocktake_template_revisions', user['access_token'], {
+        'select': 'id,business_id,template_id,revision_no,scope,reason,created_by,created_at',
+        'business_id': f'eq.{business_id}',
+        'template_id': f'in.({ids})',
+        'order': 'template_id.asc,revision_no.desc',
+        'limit': '1000',
+    })
+    by_template: dict[str, list[dict]] = {}
+    for revision in revisions:
+        by_template.setdefault(revision['template_id'], []).append(revision)
+    return {
+        'templates': [{**template, 'revisions': by_template.get(template['id'], [])} for template in templates],
+        'limit': 200,
+    }
+
+
 @router.get('/products')
 async def list_stocktake_products(
     business_id: UUID,
@@ -456,60 +536,234 @@ async def list_stocktakes(
     await require_module_view(business_id, user, business, 'inventory_products')
     token = user['access_token']
     headers = await query_rows('business_stocktakes', token, {
-        'select': 'id,status,created_by,created_at,reviewed_by,reviewed_at,posted_by,posted_at,closed_at,cancelled_at',
+        'select': 'id,status,workflow_type,template_revision_id,scope_snapshot,location_scope_snapshot,correction_of_stocktake_id,submission_revision,created_by,created_at,submitted_by,submitted_at,reviewed_by,reviewed_at,review_comment,posted_by,posted_at,closed_at,cancelled_at',
         'business_id': f'eq.{business_id}',
         'order': 'created_at.desc,id.desc',
         'limit': '20',
     })
-    active = next((row for row in headers if row['status'] in {'draft', 'reviewed', 'posted'}), None)
+    active_statuses = {'draft', 'counting', 'submitted', 'under_review', 'reviewed', 'returned', 'approved', 'posted'}
+    active = next((row for row in headers if row['status'] in active_statuses), None)
+
+    header_ids = [row['id'] for row in headers]
+    correction_by_id: dict[str, dict] = {}
+    linked_corrections: dict[str, list[dict]] = {}
+    if header_ids:
+        correction_filter = 'in.(' + ','.join(header_ids) + ')'
+        corrections = await query_rows('business_stocktake_corrections', token, {
+            'select': 'correction_stocktake_id,original_stocktake_id,reason,requested_by,created_at',
+            'business_id': f'eq.{business_id}',
+            'correction_stocktake_id': correction_filter,
+            'limit': '100',
+        })
+        for correction in corrections:
+            correction_by_id[correction['correction_stocktake_id']] = correction
+        linked = await query_rows('business_stocktake_corrections', token, {
+            'select': 'correction_stocktake_id,original_stocktake_id,reason,requested_by,created_at',
+            'business_id': f'eq.{business_id}',
+            'original_stocktake_id': correction_filter,
+            'order': 'created_at.asc,correction_stocktake_id.asc',
+            'limit': '1000',
+        })
+        for correction in linked:
+            linked_corrections.setdefault(correction['original_stocktake_id'], []).append(correction)
+        for header in headers:
+            header['correction'] = correction_by_id.get(header['id'])
+            header['linked_corrections'] = linked_corrections.get(header['id'], [])
+
     lines = []
+    observations = []
+    reconciliation_cases = []
     if active:
         lines = await query_rows('business_stocktake_lines', token, {
-            'select': 'id,stocktake_id,product_id,inventory_item_id,opening_quantity,stock_unit,counted_quantity,baseline_quantity,baseline_revision,count_recorded_at,is_selected',
+            'select': 'id,stocktake_id,product_id,variant_id,inventory_item_id,location_id,opening_quantity,stock_unit,counted_quantity,baseline_quantity,baseline_revision,baseline_location_revision,baseline_reserved_quantity,count_recorded_at,counted_by,is_selected',
             'business_id': f'eq.{business_id}',
             'stocktake_id': f'eq.{active["id"]}',
-            'order': 'product_id.asc',
-            'limit': '500',
+            'order': 'location_id.asc,product_id.asc,inventory_item_id.asc,id.asc',
+            'limit': '1000',
         })
-        product_ids = [row['product_id'] for row in lines]
-        item_ids = [row['inventory_item_id'] for row in lines]
-        if product_ids and item_ids:
-            product_filter = 'in.(' + ','.join(product_ids) + ')'
-            item_filter = 'in.(' + ','.join(item_ids) + ')'
+        observations = await query_rows('business_stocktake_aggregate_observations', token, {
+            'select': 'id,stocktake_id,product_id,location_id,unit,expected_quantity,counted_quantity,baseline_revision_snapshot,baseline_location_revision,baseline_reserved_quantity,counted_by,count_recorded_at,created_at,updated_at',
+            'business_id': f'eq.{business_id}',
+            'stocktake_id': f'eq.{active["id"]}',
+            'order': 'location_id.asc,product_id.asc,id.asc',
+            'limit': '1000',
+        })
+
+        review_lines: list[dict] = []
+        if active.get('submission_revision'):
+            review_lines = await query_rows('business_stocktake_review_lines', token, {
+                'select': 'line_id,is_selected,variance_classification,review_comment,reviewed_by,reviewed_at',
+                'business_id': f'eq.{business_id}',
+                'stocktake_id': f'eq.{active["id"]}',
+                'submission_revision': f'eq.{active["submission_revision"]}',
+                'order': 'line_id.asc',
+                'limit': '1000',
+            })
+        review_by_line = {row['line_id']: row for row in review_lines}
+
+        if observations:
+            reconciliation_cases = await query_rows('business_stocktake_reconciliation_cases', token, {
+                'select': 'id,observation_id,case_status,observed_quantity,evidence,created_by,created_at,resolved_by,resolved_at',
+                'business_id': f'eq.{business_id}',
+                'stocktake_id': f'eq.{active["id"]}',
+                'order': 'created_at.asc,id.asc',
+                'limit': '1000',
+            })
+        cases_by_observation = {row['observation_id']: row for row in reconciliation_cases}
+
+        product_ids = list(dict.fromkeys(
+            [row['product_id'] for row in lines] + [row['product_id'] for row in observations]
+        ))
+        variants: list[dict] = []
+        needs_variants = bool(observations) or any(row.get('variant_id') for row in lines)
+        if product_ids and needs_variants:
+            variants = await query_rows('business_product_variants', token, {
+                'select': 'id,product_id,variant_number,variant_code,option_values,inventory_item_id,lifecycle_status',
+                'business_id': f'eq.{business_id}',
+                'product_id': 'in.(' + ','.join(product_ids) + ')',
+                'lifecycle_status': 'eq.active',
+                'order': 'product_id.asc,id.asc',
+                'limit': '5000',
+            })
+        products = []
+        if product_ids:
             products = await query_rows('business_products', token, {
-                'select': 'id,sku,product_name,base_unit,inventory_item_id,is_active',
+                'select': 'id,sku,product_name,base_unit,inventory_tracking_mode,track_stock,inventory_item_id,is_active',
                 'business_id': f'eq.{business_id}',
-                'id': product_filter,
-                'limit': '500',
+                'id': 'in.(' + ','.join(product_ids) + ')',
+                'limit': '1000',
             })
+        products_by_id = {row['id']: row for row in products}
+
+        location_ids = list(dict.fromkeys(
+            [row['location_id'] for row in lines if row.get('location_id')]
+            + [row['location_id'] for row in observations if row.get('location_id')]
+        ))
+        items_by_location: dict[str, set[str]] = {}
+        for row in lines:
+            if row.get('location_id') and row.get('inventory_item_id'):
+                items_by_location.setdefault(row['location_id'], set()).add(row['inventory_item_id'])
+        for row in observations:
+            if row.get('location_id'):
+                for variant in variants:
+                    if variant['product_id'] == row['product_id'] and variant.get('inventory_item_id'):
+                        items_by_location.setdefault(row['location_id'], set()).add(variant['inventory_item_id'])
+
+        location_balances: dict[tuple[str, str], dict] = {}
+        for location_id, item_ids_at_location in items_by_location.items():
+            if not item_ids_at_location:
+                continue
+            balances = await query_rows('business_stock_location_balances', token, {
+                'select': 'location_id,inventory_item_id,quantity_on_hand,stock_revision',
+                'business_id': f'eq.{business_id}',
+                'location_id': f'eq.{location_id}',
+                'inventory_item_id': 'in.(' + ','.join(sorted(item_ids_at_location)) + ')',
+                'limit': str(len(item_ids_at_location)),
+            })
+            for balance in balances:
+                location_balances[(balance['location_id'], balance['inventory_item_id'])] = balance
+
+        item_ids = list(dict.fromkeys(
+            [row['inventory_item_id'] for row in lines if row.get('inventory_item_id')]
+            + [variant['inventory_item_id'] for variant in variants if variant.get('inventory_item_id')]
+        ))
+        global_revisions: dict[str, int] = {}
+        if item_ids:
             stocks = await query_rows('business_stock_control', token, {
-                'select': 'inventory_item_id,quantity_on_hand,stock_unit,stock_revision',
+                'select': 'inventory_item_id,stock_revision',
                 'business_id': f'eq.{business_id}',
-                'inventory_item_id': item_filter,
-                'limit': '500',
+                'inventory_item_id': 'in.(' + ','.join(dict.fromkeys(item_ids)) + ')',
+                'limit': '1000',
             })
-            products_by_id = {row['id']: row for row in products}
-            stock_by_item = {row['inventory_item_id']: row for row in stocks}
-            for line in lines:
-                line['product'] = products_by_id.get(line['product_id'])
-                current = stock_by_item.get(line['inventory_item_id'], {})
-                current_revision = int(current.get('stock_revision', 0))
-                baseline_revision = line.get('baseline_revision')
-                line['current_quantity'] = current.get('quantity_on_hand', '0.000')
-                line['current_revision'] = current_revision
-                line['stock_changed_after_count'] = (
-                    baseline_revision is not None and current_revision != int(baseline_revision)
-                )
-                line['movement_count_since_count'] = (
-                    max(0, current_revision - int(baseline_revision))
-                    if baseline_revision is not None else 0
-                )
-                line['variance'] = (
-                    str(Decimal(line['counted_quantity']) - Decimal(line['baseline_quantity']))
-                    if line.get('counted_quantity') is not None else None
-                )
+            global_revisions = {row['inventory_item_id']: int(row.get('stock_revision') or 0) for row in stocks}
+
+        locations = []
+        if location_ids:
+            locations = await query_rows('business_stock_locations', token, {
+                'select': 'id,name,is_default,is_active',
+                'business_id': f'eq.{business_id}',
+                'id': 'in.(' + ','.join(location_ids) + ')',
+                'limit': '200',
+            })
+        locations_by_id = {row['id']: row for row in locations}
+        variants_by_id = {row['id']: row for row in variants}
+
+        for line in lines:
+            line['product'] = products_by_id.get(line['product_id'])
+            line['variant'] = variants_by_id.get(line.get('variant_id'))
+            line['location'] = locations_by_id.get(line.get('location_id'))
+            current = location_balances.get((line.get('location_id'), line['inventory_item_id']), {})
+            current_location_revision = int(current.get('stock_revision') or 0)
+            current_global_revision = global_revisions.get(line['inventory_item_id'], 0)
+            baseline_location_revision = line.get('baseline_location_revision')
+            baseline_global_revision = line.get('baseline_revision')
+            line['current_quantity'] = current.get('quantity_on_hand', '0.000')
+            line['current_location_revision'] = current_location_revision
+            line['current_revision'] = current_global_revision
+            line['stock_changed_after_count'] = (
+                (baseline_global_revision is not None and current_global_revision != int(baseline_global_revision))
+                or (baseline_location_revision is not None and current_location_revision != int(baseline_location_revision))
+            )
+            line['movement_count_since_count'] = (
+                max(0, current_global_revision - int(baseline_global_revision))
+                if baseline_global_revision is not None else 0
+            )
+            line['location_revision_delta'] = (
+                max(0, current_location_revision - int(baseline_location_revision))
+                if baseline_location_revision is not None else 0
+            )
+            line['variance'] = (
+                str(Decimal(line['counted_quantity']) - Decimal(line['baseline_quantity']))
+                if line.get('counted_quantity') is not None and line.get('baseline_quantity') is not None else None
+            )
+            line['review'] = review_by_line.get(line['id'])
+
+        variants_by_product: dict[str, list[dict]] = {}
+        for variant in variants:
+            variants_by_product.setdefault(variant['product_id'], []).append(variant)
+        for observation in observations:
+            observation['product'] = products_by_id.get(observation['product_id'])
+            observation['location'] = locations_by_id.get(observation.get('location_id'))
+            observation['reconciliation_case'] = cases_by_observation.get(observation['id'])
+            baseline_snapshot = observation.get('baseline_revision_snapshot') or {}
+            current_variant_balances = []
+            current_total = Decimal('0')
+            revision_evidence_changed = False
+            for variant in variants_by_product.get(observation['product_id'], []):
+                item_id = variant.get('inventory_item_id')
+                if not item_id:
+                    continue
+                current = location_balances.get((observation['location_id'], item_id), {})
+                quantity = Decimal(current.get('quantity_on_hand') or '0')
+                current_total += quantity
+                current_location_revision = int(current.get('stock_revision') or 0)
+                current_global_revision = global_revisions.get(item_id, 0)
+                baseline = baseline_snapshot.get(variant['id'], {})
+                if baseline and (
+                    current_location_revision != int(baseline.get('location_revision', 0))
+                    or current_global_revision != int(baseline.get('global_revision', 0))
+                ):
+                    revision_evidence_changed = True
+                current_variant_balances.append({
+                    'variant_id': variant['id'],
+                    'variant_code': variant['variant_code'],
+                    'inventory_item_id': item_id,
+                    'location_id': observation['location_id'],
+                    'quantity_on_hand': str(quantity),
+                    'location_revision': current_location_revision,
+                    'global_revision': current_global_revision,
+                    'baseline': baseline or None,
+                })
+            observation['current_variant_balances'] = current_variant_balances
+            observation['current_quantity'] = str(current_total)
+            observation['revision_evidence_changed'] = revision_evidence_changed
+            observation['variance'] = (
+                str(Decimal(observation['counted_quantity']) - Decimal(observation['expected_quantity']))
+                if observation.get('counted_quantity') is not None else None
+            )
+
     return {
-        'active': ({**active, 'lines': lines} if active else None),
+        'active': ({**active, 'lines': lines, 'observations': observations} if active else None),
         'history': headers,
         'limit': 20,
     }
