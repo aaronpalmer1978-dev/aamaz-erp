@@ -2,7 +2,12 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { buildProductImportCandidates, parseCsv } from '../src/lib/csv.ts'
 import { calculateDemoCosting, calculateDemoViabilityCosting } from '../src/lib/demoCosting.ts'
-import { currentDemoPrice, listDemoPrices, listDemoProducts, listDemoProductTemplates, listDemoRates, resetDemoStore, saveDemoPrice, saveDemoProduct, saveDemoProductTemplate, saveDemoRate, setDemoProductActive, updateDemoProductTemplate } from '../src/lib/demoStore.ts'
+import { archiveDemoProductTemplate, currentDemoPrice, listDemoPrices, listDemoProducts, listDemoProductTemplates, listDemoRates, resetDemoStore, saveDemoPrice, saveDemoProduct, saveDemoProductTemplate, saveDemoRate, setDemoProductActive, updateDemoProductTemplate } from '../src/lib/demoStore.ts'
+
+function localToday() {
+  const date = new Date()
+  return new Date(date.getTime() - date.getTimezoneOffset() * 60_000).toISOString().slice(0, 10)
+}
 
 test('product CSV parser handles BOM, quoted commas, escaped quotes and CRLF', () => {
   const rows = parseCsv('\uFEFFSKU,Product Name,Category\r\nA-1,"Dragon, red","Figurines"\r\nA-2,"He said ""hello""",Other\r\n')
@@ -38,7 +43,7 @@ test('product CSV preview maps known fields and flags existing and repeated SKUs
 test('batch cost reconciles exact synthetic PLA, printer power, labour and per-unit packaging', () => {
   const estimate = calculateDemoCosting({
     product_id: '30000000-0000-0000-0000-000000000001',
-    estimate_date: '2026-11-09', units_per_batch: 10,
+    estimate_date: localToday(), units_per_batch: 10,
     material_lines: [{ rate_key: 'material.pla', grams_per_batch: '250' }],
     print_minutes_per_batch: '180', setup_labour_minutes_per_batch: '10', labour_minutes_per_unit: '2',
     other_cost_lines: [{ description: 'Packaging', amount: '0.55', basis: 'per_unit' }],
@@ -69,7 +74,7 @@ test('manual GST-free price keeps GST at zero and does not apply a suggestion', 
 
 test('TPL viability estimate calculates before a product exists and persists in the synthetic store', () => {
   const estimate = calculateDemoViabilityCosting({
-    estimate_date: '2026-11-09', units_per_batch: 4,
+    estimate_date: localToday(), units_per_batch: 4,
     material_lines: [{ rate_key: 'material.pla', grams_per_batch: '100' }],
     print_minutes_per_batch: '120', setup_labour_minutes_per_batch: '0', labour_minutes_per_unit: '0',
     other_cost_lines: [{ description: 'Hardware', amount: '1.25', basis: 'per_batch' }],
@@ -96,6 +101,9 @@ test('TPL viability estimate calculates before a product exists and persists in 
   assert.equal(replay.template.id, created.template.id)
   assert.throws(() => saveDemoProductTemplate({ ...input, expected_rrp: '2.00' }), /different TPL estimate/i)
   assert.equal(listDemoProductTemplates()[0].expected_rrp, estimate.price_inclusive)
+  assert.equal(listDemoProductTemplates({ query: 'synthetic spider' })[0].id, created.template.id)
+  assert.equal(listDemoProductTemplates({ query: 'TPL-1' })[0].id, created.template.id)
+  assert.equal(listDemoProductTemplates({ query: 'no matching template' }).length, 0)
   const revised = updateDemoProductTemplate(created.template.id, {
     ...input, expected_rrp: '8.00', reason: 'Changed batch yield',
     costing_snapshot: { ...snapshot, units_per_batch: 5 },
@@ -105,6 +113,13 @@ test('TPL viability estimate calculates before a product exists and persists in 
   assert.equal(revised.revision_history.length, 1)
   assert.equal(revised.revision_history[0].before.expected_rrp, estimate.price_inclusive)
   assert.equal(revised.revision_history[0].reason, 'Changed batch yield')
+  const archived = archiveDemoProductTemplate(created.template.id, 'No longer evaluating this concept')
+  assert.equal(archived.lifecycle_status, 'archived')
+  assert.equal(archived.last_change_reason, 'No longer evaluating this concept')
+  assert.equal(listDemoProductTemplates().length, 0)
+  assert.equal(listDemoProductTemplates({ includeArchived: true })[0].id, created.template.id)
+  assert.throws(() => updateDemoProductTemplate(created.template.id, { ...input, reason: 'Attempt edit' }), /Draft TPL estimate was not found/)
+  assert.throws(() => archiveDemoProductTemplate(created.template.id, 'Again'), /Draft TPL estimate was not found/)
   assert.equal(listDemoProducts().some(product => product.product_name === 'Synthetic spider'), false)
 })
 

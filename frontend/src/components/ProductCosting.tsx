@@ -1,9 +1,9 @@
 import { useEffect, useState, type FormEvent } from 'react'
-import { Calculator, CheckCircle2, Plus, Save, Trash2 } from 'lucide-react'
+import { Archive, Calculator, CheckCircle2, Plus, Save, Trash2 } from 'lucide-react'
 import { supabase } from '../lib/supabase'
 import { calculateDemoCosting, calculateDemoViabilityCosting } from '../lib/demoCosting'
 import {
-  currentDemoPrice, listDemoPrices, listDemoProducts, listDemoProductTemplates,
+  archiveDemoProductTemplate, currentDemoPrice, listDemoPrices, listDemoProducts, listDemoProductTemplates,
   saveDemoPrice, saveDemoProductTemplate, updateDemoProductTemplate,
   type DemoPrice, type DemoProductTemplate,
 } from '../lib/demoStore'
@@ -98,13 +98,14 @@ function initialForm(): FormState {
   }
 }
 
-async function request<T>(path: string, body?: unknown, writeMethod: 'POST' | 'PATCH' = 'POST'): Promise<T> {
+async function request<T>(path: string, body?: unknown, writeMethod: 'POST' | 'PATCH' = 'POST', signal?: AbortSignal): Promise<T> {
   const method = body ? writeMethod : 'GET'
   if (DEMO_MODE) return demoRequest<T>(path, body, method)
   const { data, error } = await supabase.auth.getSession()
   if (error || !data.session?.access_token) throw new Error('Your session has expired. Please sign in again.')
   const response = await fetch(API_BASE + path, {
     method,
+    signal,
     headers: {
       Authorization: `Bearer ${data.session.access_token}`,
       ...(body ? { 'Content-Type': 'application/json' } : {}),
@@ -118,7 +119,8 @@ async function request<T>(path: string, body?: unknown, writeMethod: 'POST' | 'P
 
 function demoRequest<T>(path: string, body?: unknown, method = 'POST'): T {
   if (path.includes('/product-templates?')) {
-    return { templates: listDemoProductTemplates() } as T
+    const query = new URLSearchParams(path.split('?')[1] ?? '')
+    return { templates: listDemoProductTemplates({ includeArchived: query.get('include_archived') === 'true', query: query.get('q') ?? '' }) } as T
   }
   if (path.endsWith('/product-templates') && body && typeof body === 'object') {
     return saveDemoProductTemplate(body as Parameters<typeof saveDemoProductTemplate>[0]) as T
@@ -127,6 +129,11 @@ function demoRequest<T>(path: string, body?: unknown, method = 'POST'): T {
     const templateId = path.split('/product-templates/')[1]?.split('/')[0]
     if (!templateId) throw new Error('TPL estimate was not found.')
     return { template: updateDemoProductTemplate(templateId, body as Parameters<typeof updateDemoProductTemplate>[1]) } as T
+  }
+  if (path.includes('/product-templates/') && body && typeof body === 'object' && path.endsWith('/archive')) {
+    const templateId = path.split('/product-templates/')[1]?.split('/')[0]
+    if (!templateId) throw new Error('TPL estimate was not found.')
+    return { template: archiveDemoProductTemplate(templateId, String((body as { reason?: unknown }).reason ?? '')) } as T
   }
   if (path.includes('/products?')) {
     const query = new URLSearchParams(path.split('?')[1] ?? '')
@@ -185,6 +192,14 @@ export default function ProductCosting({ business }: { business: BusinessContext
   const [editingTemplateId, setEditingTemplateId] = useState<string | null>(null)
   const [templateReason, setTemplateReason] = useState('')
   const [templates, setTemplates] = useState<ProductTemplateSummary[]>(DEMO_MODE ? listDemoProductTemplates() : [])
+  const [includeArchivedTemplates, setIncludeArchivedTemplates] = useState(false)
+  const [templateQuery, setTemplateQuery] = useState('')
+  const [templateReload, setTemplateReload] = useState(0)
+  const [templateListError, setTemplateListError] = useState('')
+  const [loadedTemplateKey, setLoadedTemplateKey] = useState<string | null>(null)
+  const [archivingTemplateId, setArchivingTemplateId] = useState<string | null>(null)
+  const [archiveReason, setArchiveReason] = useState('')
+  const [archivingTemplate, setArchivingTemplate] = useState(false)
   const [productQuery, setProductQuery] = useState('')
   const [loadingProducts, setLoadingProducts] = useState(true)
   const [busy, setBusy] = useState(false)
@@ -203,6 +218,9 @@ export default function ProductCosting({ business }: { business: BusinessContext
   const [templateError, setTemplateError] = useState('')
   const [templateIdempotencyKey, setTemplateIdempotencyKey] = useState<string | null>(null)
   const root = `/api/business/${encodeURIComponent(business.id)}`
+  const normalizedTemplateQuery = templateQuery.trim()
+  const templateQueryKey = `${root}|${includeArchivedTemplates}|${normalizedTemplateQuery}|${templateReload}`
+  const loadingTemplates = loadedTemplateKey !== templateQueryKey
 
   useEffect(() => {
     let current = true
@@ -227,12 +245,26 @@ export default function ProductCosting({ business }: { business: BusinessContext
   }, [productQuery, root])
 
   useEffect(() => {
-    let current = true
-    void request<ProductTemplatesResponse>(`${root}/product-templates?limit=50`)
-      .then(result => { if (current) setTemplates(result.templates) })
-      .catch(caught => { if (current) setTemplateError(caught instanceof Error ? caught.message : 'Unable to load saved TPL estimates.') })
-    return () => { current = false }
-  }, [root])
+    const controller = new AbortController()
+    const timer = window.setTimeout(() => {
+      const query = new URLSearchParams({ limit: '50', include_archived: String(includeArchivedTemplates) })
+      if (normalizedTemplateQuery) query.set('q', normalizedTemplateQuery)
+      void request<ProductTemplatesResponse>(`${root}/product-templates?${query}`, undefined, 'POST', controller.signal)
+        .then(result => {
+          if (controller.signal.aborted) return
+          setTemplates(result.templates)
+          setTemplateListError('')
+          setLoadedTemplateKey(templateQueryKey)
+        })
+        .catch(caught => {
+          if (controller.signal.aborted || (caught instanceof DOMException && caught.name === 'AbortError')) return
+          setTemplates([])
+          setTemplateListError(caught instanceof Error ? caught.message : 'Unable to load saved TPL estimates.')
+          setLoadedTemplateKey(templateQueryKey)
+        })
+    }, 180)
+    return () => { window.clearTimeout(timer); controller.abort() }
+  }, [root, includeArchivedTemplates, normalizedTemplateQuery, templateQueryKey])
 
   useEffect(() => {
     let current = true
@@ -350,6 +382,29 @@ export default function ProductCosting({ business }: { business: BusinessContext
       setTemplateError(caught instanceof Error ? caught.message : 'Unable to save the TPL estimate.')
     } finally {
       setSavingTemplate(false)
+    }
+  }
+
+  async function archiveTemplate(template: ProductTemplateSummary) {
+    if (template.lifecycle_status !== 'draft' || archiveReason.trim().length < 3) return
+    setArchivingTemplate(true)
+    setTemplateError('')
+    setTemplateMessage('')
+    try {
+      await request<{ template: ProductTemplateSummary }>(
+        `${root}/product-templates/${encodeURIComponent(template.id)}/archive`,
+        { reason: archiveReason.trim() },
+      )
+      setTemplates(current => includeArchivedTemplates
+        ? current.map(row => row.id === template.id ? { ...row, lifecycle_status: 'archived' } : row)
+        : current.filter(row => row.id !== template.id))
+      setTemplateMessage(`${template.template_code} archived. Its history is retained; no product or stock was created.`)
+      setArchivingTemplateId(null)
+      setArchiveReason('')
+    } catch (caught) {
+      setTemplateError(caught instanceof Error ? caught.message : 'Unable to archive this TPL estimate.')
+    } finally {
+      setArchivingTemplate(false)
     }
   }
 
@@ -495,12 +550,15 @@ export default function ProductCosting({ business }: { business: BusinessContext
             </div>)}
           </div>}
           {mode === 'tpl' && <div className="costing-price-history">
-            <h3>Saved TPL viability estimates</h3>
-            {templates.length === 0 ? <p className="costing-muted">No TPL estimates saved yet.</p> : templates.map(template => (
+            <div className="costing-section-heading"><h3>Saved TPL viability estimates</h3><label className="costing-archived-toggle"><input type="checkbox" checked={includeArchivedTemplates} onChange={event => setIncludeArchivedTemplates(event.target.checked)} />Include archived</label></div>
+            <label className="costing-template-search">Search template code or name<input value={templateQuery} maxLength={80} onChange={event => setTemplateQuery(event.target.value)} /></label>
+          {loadingTemplates ? <p className="costing-muted" role="status">Loading TPL estimates…</p> : templateListError ? <p className="costing-muted" role="alert">{templateListError} <button className="costing-template-open" type="button" onClick={() => setTemplateReload(value => value + 1)}>Retry TPL search</button></p> : templates.length === 0 ? <p className="costing-muted" role="status">{templateQuery.trim() ? 'No matching TPL estimates found.' : 'No TPL estimates saved yet.'}</p> : templates.map(template => (
               <div className="costing-price-history-row costing-template-row" key={template.id}>
                 <strong>{template.template_code} · {template.template_name}</strong>
                 <span>Expected RRP {amount(template.expected_rrp)} · {template.lifecycle_status}</span>
-                <button className="costing-template-open" type="button" onClick={() => reopenTemplate(template)}>Reopen estimate</button>
+                <div className="costing-template-actions"><button className="costing-template-open" type="button" disabled={template.lifecycle_status !== 'draft'} onClick={() => reopenTemplate(template)}>Reopen estimate</button>
+                  {template.lifecycle_status === 'draft' && <button className="costing-template-archive" type="button" onClick={() => { setArchivingTemplateId(template.id); setArchiveReason(''); setTemplateError('') }}><Archive size={14} />Archive</button>}</div>
+                {archivingTemplateId === template.id && <div className="costing-template-archive-panel"><label>Archive reason<input maxLength={500} minLength={3} value={archiveReason} onChange={event => setArchiveReason(event.target.value)} /></label><button className="costing-template-open" type="button" disabled={archivingTemplate || archiveReason.trim().length < 3} onClick={() => void archiveTemplate(template)}>{archivingTemplate ? 'Archiving…' : 'Confirm archive'}</button><button className="costing-template-open" type="button" disabled={archivingTemplate} onClick={() => setArchivingTemplateId(null)}>Cancel</button></div>}
               </div>
             ))}
           </div>}

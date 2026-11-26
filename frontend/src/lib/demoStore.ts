@@ -267,6 +267,18 @@ export function updateDemoProductTemplate(templateId: string, input: {
   return updated
 }
 
+export function archiveDemoProductTemplate(templateId: string, reason: string): DemoProductTemplate {
+  const state = getState()
+  const existing = state.productTemplates.find(template => template.id === templateId)
+  const normalizedReason = reason.trim()
+  if (!existing || existing.lifecycle_status !== 'draft') throw new Error('Draft TPL estimate was not found.')
+  if (normalizedReason.length < 3 || normalizedReason.length > 500) throw new Error('Enter an archive reason between 3 and 500 characters.')
+  const archived = { ...existing, lifecycle_status: 'archived' as const, last_change_reason: normalizedReason, updated_at: now() }
+  state.productTemplates = state.productTemplates.map(template => templateId === template.id ? archived : template)
+  saveState(state)
+  return archived
+}
+
 export function saveDemoProduct(input: Partial<DemoProduct> & Pick<DemoProduct, 'sku' | 'product_name'>, productId?: string): DemoProduct {
   const state = getState()
   const sku = input.sku.trim().toUpperCase()
