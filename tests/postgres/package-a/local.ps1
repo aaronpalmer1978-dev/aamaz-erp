@@ -113,7 +113,7 @@ function Apply-Migrations([string] $Database, [System.IO.FileInfo[]] $Files) {
         $hash = (Get-FileHash -LiteralPath $file.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
         $safeName = $file.Name
         if ($safeName -notmatch '^20\d{10}_[a-z0-9_]+\.sql$') { Stop-Safely "Unexpected migration filename: $safeName" }
-        $existing = ([string](& $Psql --no-psqlrc -X -w -A -t -v ON_ERROR_STOP=1 -h $ExpectedHost -p $ExpectedPort -U $ExpectedUser -d $Database -c "SELECT sha256 FROM public.marketnexa_local_migration_log WHERE filename='$safeName';")).Trim()
+        $existing = ([string]::Join('', @(& $Psql --no-psqlrc -X -w -A -t -v ON_ERROR_STOP=1 -h $ExpectedHost -p $ExpectedPort -U $ExpectedUser -d $Database -c "SELECT sha256 FROM public.marketnexa_local_migration_log WHERE filename='$safeName';"))).Trim()
         if ($LASTEXITCODE -ne 0) { Stop-Safely "Could not read migration ledger for $Database." }
         if ($existing) {
             if ($existing -ne $hash) { Stop-Safely "Previously applied migration content changed: $safeName" }

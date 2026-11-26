@@ -22,9 +22,9 @@
 
 ### C8 smoke-check correction — migration ledger empty-row handling
 
-C8's separate local Windows PostgreSQL 17.12 smoke check reported that the first migration-ledger query returns no output on an empty ledger; PowerShell 7 then attempted `.Trim()` on `$null` before applying migration 001. C8 reports the fresh synthetic database was created, but no migration file ran. C8 owns and preserves that database set; C1 did not start or modify it.
+C8's separate local Windows PostgreSQL 17.12 smoke checks reported that the first migration-ledger query returns no output on an empty ledger; PowerShell 7 attempted `.Trim()` on `$null` before applying migration 001. The initial `[string]` cast did not fix PowerShell's empty native-process pipeline behavior; C8's next isolated attempt stopped at the same lookup. C8 reports its partial synthetic test sets are preserved and no migration file ran. C8 owns those sets; C1 did not start or modify them.
 
-The harness now casts the ledger lookup output to `[string]` before trimming, so an empty result correctly follows the first-apply path while nonempty SHA-256 rows retain the existing changed-migration guard. This only changes PowerShell output handling; it does not change migration order, SQL, target guards or database semantics. A new isolated replay and migration run remain C8's responsibility. The script was syntax-checked and its empty-output conversion was smoke-tested without connecting to PostgreSQL.
+The harness now joins the captured output array with `[string]::Join('', @(...))` before trimming. This safely normalizes no rows to empty text and preserves a single returned SHA-256 unchanged. It only changes PowerShell output handling; migration order, SQL, target guards and database semantics are unchanged. C8 owns the next isolated replay and migration run. C1 syntax-checked the script and smoke-tested empty/single-row native process output without connecting to PostgreSQL.
 
 ## Current assignment — PR #103 Package A / C5 Stocktake HTTP contract
 
