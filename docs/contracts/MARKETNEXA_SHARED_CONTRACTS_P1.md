@@ -1,8 +1,8 @@
 # MarketNexa Shared Contracts — P1 Combined Baseline
 
 **Status:** Source-pinned technical contract for the Package A/C5 integration candidate; it records approved behavior and does not claim production readiness.
-**Combined source base:** C1/C5 integration commit `733800c19c79ef7f2ff620faa24052ac9d677e83`; its parent is PR #97 `13f7ef42071bf478106a77586fb6e54abffff4b9`, and it integrates C5 PR #99 `029c8b460c2d69512d67f8ca31fee1dc9e60f644`. PR #97 includes PR #40 `ba978b8486d4979a4a5e5c064649b9a7fd150f75` and PR #38 `9af44240f5363214e6b500c80258bedb58d8b23b` (PR #32/#33 lineage). The current Package A code correction is commit `cc50037217599565cd8382df783c806b642a3c96` atop PR #103's prior head `0ef0d888dfe0ce96a13c9db15685ae717f08c8e8`; the exact final branch/PR head and C6 review SHA must be recorded in the handover/Issue #34 after publication.
-**Migration boundary:** Includes proposed migration 050 for the approved role-parity correction; migration 049 remains excluded. Independent disposable real-PostgreSQL replay through 050 remains required before connected stock-effect acceptance.
+**Combined source base:** C1/C5 integration commit `733800c19c79ef7f2ff620faa24052ac9d677e83`; its parent is PR #97 `13f7ef42071bf478106a77586fb6e54abffff4b9`, and it integrates C5 PR #99 `029c8b460c2d69512d67f8ca31fee1dc9e60f644`. PR #97 includes PR #40 `ba978b8486d4979a4a5e5c064649b9a7fd150f75` and PR #38 `9af44240f5363214e6b500c80258bedb58d8b23b` (PR #32/#33 lineage). Later Package A adapter, response-validation and stale-snapshot corrections are tracked on PR #103; migration 051 adds the forward stale-snapshot guard. The exact current PR head and C6 review SHA are recorded in the handover and Issue #34.
+**Migration boundary:** Includes migration 050 for the approved role-parity correction and forward migration 051 for the approved stale-snapshot contract; migration 049 remains excluded. Independent disposable real-PostgreSQL replay through 051 remains required before connected stock-effect acceptance.
 **Use:** C5 may use the adapter below as the sole Stocktake HTTP interface. This is not production or hosted-use approval and does not authorize additional posting workflows.
 
 ## 1. Identity and security boundary
@@ -109,7 +109,7 @@ HTTP error mapping: `42501`→403, `P0002`→404, `23514`/`22023`→422, `23505`
 
 Legacy-shaped create/count/review/post/close/cancel routes retain their source-pinned legacy gates, including Admin-only legacy review/post/close/cancel. They are not the V2 adapter. V2 defines no close/cancel operation; use `review` with `return` for recount and explicit `post` only after authorized review. Do not invent a substitute route. Location and template reads are included as selection/read-model dependencies; location management, transfer APIs and template mutation remain outside this adapter.
 
-C6's early synthetic checkpoint is scoped, not full QA. Disposable real-PostgreSQL replay through migration 050, API/RPC permission parity, tenant/location isolation and connected local acceptance remain outstanding prerequisites. PGlite and mocked API forwarding do not satisfy these gates. No hosted/production use or connected stock-effect acceptance is implied.
+C6's early synthetic checkpoint is scoped, not full QA. C8's PostgreSQL replay passed through 050 but acceptance exposed the V2 stale-snapshot gap, now corrected by migration 051. Disposable real-PostgreSQL replay through 051, API/RPC permission parity, tenant/location isolation and connected local acceptance remain outstanding prerequisites. PGlite and mocked API forwarding do not satisfy these gates. No hosted/production use or connected stock-effect acceptance is implied.
 
 ## 5. POS and operational transaction boundary
 
@@ -143,5 +143,5 @@ C6's early synthetic checkpoint is scoped, not full QA. Disposable real-PostgreS
 - Inventory API: `backend/inventory.py`; order API: `backend/sales.py`; market API: `backend/market_events.py`.
 - Canonical physical identity: `supabase/migrations/202611090037_shared_physical_inventory_identity.sql`.
 - Locations/transfers/reservations: migrations `202611100038` and `202611100039`.
-- Stocktake workflow and fixes: migrations `202611100040` through `202611100043` and `202611160044` through `202611160048`; proposed Owner/Admin creation gate: `202611260050_stocktake_create_owner_admin_gate.sql`.
+- Stocktake workflow and fixes: migrations `202611100040` through `202611100043` and `202611160044` through `202611160048`; Owner/Admin creation gate: `202611260050_stocktake_create_owner_admin_gate.sql`; stale revision guard: `202611260051_stocktake_v2_stale_snapshot_guard.sql`.
 - Master-data compatibility test: `tests/database/master-data-pagination.test.mjs`; database regression manifest in `tests/database/package.json`.

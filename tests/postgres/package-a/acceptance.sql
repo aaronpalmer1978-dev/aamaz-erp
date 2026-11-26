@@ -134,8 +134,8 @@ END $$;
 RESET ROLE;
 \echo PASS authorized Staff count/submit; Staff review/post denied; idempotency conflict rejected
 
--- A concurrent operational adjustment makes the count stale. The failed
--- approval must be atomic; Owner returns it for recount, then Admin reviews.
+-- An operational adjustment after submission makes the count stale. Approval
+-- must fail atomically; Owner returns it for recount, then Admin reviews.
 SET ROLE authenticated;
 SELECT set_config('request.jwt.claim.sub','91000000-0000-4000-8000-000000000001',false);
 SELECT public.aamaz_record_inventory_adjustment(

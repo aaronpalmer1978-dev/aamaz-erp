@@ -166,13 +166,13 @@ try {
     [business, correction2Id, correction2Line, 5, 'correction-two-first-count']);
   await asUser('authenticated', staff,'SELECT public.aamaz_submit_stocktake_v2($1,$2,$3)',
     [business, correction2Id, 'correction-two-submit-one']);
-  await asUser('authenticated', owner,
-    'SELECT public.aamaz_record_inventory_adjustment($1,$2,$3,$4,$5,$6)',
-    [business, product, 1, 'Synthetic movement after correction count', 'correction-stale-race', null]);
-  const movementsBeforeStalePost = (await db.query(`SELECT count(*)::int n FROM public.business_stock_movements WHERE business_id=$1`, [business])).rows[0].n;
   await asUser('authenticated', admin,
     'SELECT public.aamaz_review_stocktake_v2($1,$2,$3,$4,NULL,$5)',
     [business, correction2Id, 'approve', 'Synthetic correction count awaiting recount.', 'correction-two-review-one']);
+  await asUser('authenticated', owner,
+    'SELECT public.aamaz_record_inventory_adjustment($1,$2,$3,$4,$5,$6)',
+    [business, product, 1, 'Synthetic movement after correction review', 'correction-stale-race', null]);
+  const movementsBeforeStalePost = (await db.query(`SELECT count(*)::int n FROM public.business_stock_movements WHERE business_id=$1`, [business])).rows[0].n;
   await expectError('stale correction posting is rejected without another stock movement', 'authenticated', admin,
     'SELECT public.aamaz_post_stocktake_v2($1,$2,$3)', '40001', [business, correction2Id, 'correction-two-post-stale']);
   check('stale correction leaves current balance and original correction linkage unchanged',

@@ -97,8 +97,8 @@ CREATE TABLE IF NOT EXISTS public.marketnexa_local_migration_log (
 function Get-ApprovedMigrations {
     $resolved = (Resolve-Path $MigrationDirectory).Path
     $files = @(Get-ChildItem -LiteralPath $resolved -File -Filter '*.sql' | Sort-Object Name)
-    if (-not $files -or $files[-1].Name -ne '202611260050_stocktake_create_owner_admin_gate.sql') {
-        Stop-Safely 'Migration 050 is not the final migration in this checkout.'
+    if (-not $files -or $files[-1].Name -ne '202611260051_stocktake_v2_stale_snapshot_guard.sql') {
+        Stop-Safely 'Migration 051 is not the final migration in this checkout.'
     }
     if (@($files | Where-Object Name -Match '0049_').Count -ne 0) {
         Stop-Safely 'Migration 049 is present; the approved replay must exclude it.'
@@ -205,20 +205,20 @@ switch ($Action) {
         Write-Output 'PASS synthetic migration-037 fail-closed preflight, rollback, and trigger preservation.'
         & $Psql --no-psqlrc -X -w -v ON_ERROR_STOP=1 -h $ExpectedHost -p $ExpectedPort -U $ExpectedUser -d $UpgradeDatabase -c "BEGIN; ALTER TABLE public.business_stock_control DISABLE TRIGGER USER; UPDATE public.business_stock_control SET stock_unit='each' WHERE business_id='90000000-0000-4000-8000-000000000001' AND product_id='93000000-0000-4000-8000-000000000001'; ALTER TABLE public.business_stock_control ENABLE TRIGGER USER; COMMIT;" | Out-Null
         if ($LASTEXITCODE -ne 0) { Stop-Safely 'Could not repair only the synthetic fixture and restore its trigger.' }
-        Apply-Migrations $UpgradeDatabase @($files | Where-Object Name -Match '0037_|0038_|0039_|004[0-8]_|0050_')
+        Apply-Migrations $UpgradeDatabase @($files | Where-Object Name -Match '0037_|0038_|0039_|004[0-8]_|005[01]_')
         $preserved = (& $Psql --no-psqlrc -X -w -A -t -v ON_ERROR_STOP=1 -h $ExpectedHost -p $ExpectedPort -U $ExpectedUser -d $UpgradeDatabase -c "SELECT (s.movement->>'id' = m.id::text)::int || '|' || ((s.movement->>'quantity_delta')::numeric = m.quantity_delta)::int || '|' || ((s.movement->>'quantity_before')::numeric = m.quantity_before)::int || '|' || ((s.movement->>'quantity_after')::numeric = m.quantity_after)::int || '|' || (s.movement->>'idempotency_key' = m.idempotency_key)::int || '|' || (s.audit_record=(SELECT to_jsonb(a) FROM public.business_audit_events a WHERE a.business_id=m.business_id AND a.entity_type='stock_movement' AND a.entity_id=m.id AND a.action='synthetic_legacy_opening'))::int FROM public.marketnexa_synthetic_legacy_snapshot s JOIN public.business_stock_movements m ON m.id='94000000-0000-4000-8000-000000000001';").Trim()
         if ($LASTEXITCODE -ne 0 -or $preserved -ne '1|1|1|1|1|1') { Stop-Safely 'Legacy movement quantities, identity, idempotency or original audit row changed during upgrade.' }
         $trigger = (& $Psql --no-psqlrc -X -w -A -t -v ON_ERROR_STOP=1 -h $ExpectedHost -p $ExpectedPort -U $ExpectedUser -d $UpgradeDatabase -c "SELECT count(*) FROM pg_trigger WHERE tgrelid='public.business_stock_movements'::regclass AND tgname IN ('trg_business_stock_movements_immutable','business_stock_movements_immutable') AND NOT tgisinternal;").Trim()
         if ($LASTEXITCODE -ne 0 -or [int]$trigger -lt 1) { Stop-Safely 'Immutable movement trigger was not restored by the migration chain.' }
-        Write-Output 'PASS synthetic populated upgrade through migration 050; migration 049 excluded.'
+        Write-Output 'PASS synthetic populated upgrade through migration 051; migration 049 excluded.'
         Write-Output 'PASS legacy movement snapshot and audit history preserved; immutable trigger present.'
     }
     'Test' {
         $ram = Get-CimInstance Win32_OperatingSystem
         if ($ram.FreePhysicalMemory -lt 1536MB / 1KB) { Stop-Safely 'Less than 1.5 GiB host RAM is available; wait before running acceptance tests.' }
         Assert-DatabaseIdentity $UpgradeDatabase | Write-Output
-        $applied050 = (& $Psql --no-psqlrc -X -w -A -t -v ON_ERROR_STOP=1 -h $ExpectedHost -p $ExpectedPort -U $ExpectedUser -d $UpgradeDatabase -c "SELECT count(*) FROM public.marketnexa_local_migration_log WHERE filename='202611260050_stocktake_create_owner_admin_gate.sql';").Trim()
-        if ($LASTEXITCODE -ne 0 -or $applied050 -ne '1') { Stop-Safely 'Migration 050 is not recorded on the populated upgrade database.' }
+        $applied051 = (& $Psql --no-psqlrc -X -w -A -t -v ON_ERROR_STOP=1 -h $ExpectedHost -p $ExpectedPort -U $ExpectedUser -d $UpgradeDatabase -c "SELECT count(*) FROM public.marketnexa_local_migration_log WHERE filename='202611260051_stocktake_v2_stale_snapshot_guard.sql';").Trim()
+        if ($LASTEXITCODE -ne 0 -or $applied051 -ne '1') { Stop-Safely 'Migration 051 is not recorded on the populated upgrade database.' }
         Set-LocalPgEnvironment $UpgradeDatabase
         & $Psql --no-psqlrc -X -w -v ON_ERROR_STOP=1 -h $ExpectedHost -p $ExpectedPort -U $ExpectedUser -d $UpgradeDatabase -f (Join-Path $PSScriptRoot 'acceptance.sql')
         if ($LASTEXITCODE -ne 0) { Stop-Safely 'Synthetic PostgreSQL role/tenant/stale-count acceptance failed.' }

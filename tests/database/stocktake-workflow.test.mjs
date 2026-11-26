@@ -330,6 +330,32 @@ try {
   check('Admin rejection is audited as a terminal no-post decision', rejectStatus === 'rejected'
     && movementsAfterReject === movementsBeforeReject);
 
+  const globalStaleTake = await asUser('authenticated', ownerB,
+    'SELECT public.aamaz_create_stocktake_v2($1,$2,$3,$4::uuid[],$5::uuid[],$6) AS result',
+    [businessB, 'full', null, [productB], null, 'stocktake-global-stale-001']);
+  const globalStaleId = globalStaleTake.rows[0].result.stocktake_id;
+  const globalStaleLine = (await db.query(`SELECT id FROM public.business_stocktake_lines
+    WHERE business_id=$1 AND stocktake_id=$2`, [businessB, globalStaleId])).rows[0].id;
+  await asUser('authenticated', ownerB,
+    'SELECT public.aamaz_save_stocktake_count_v2($1,$2,$3,NULL,$4,$5)',
+    [businessB, globalStaleId, globalStaleLine, 1, 'global-stale-count-001']);
+  await asUser('authenticated', ownerB,
+    'SELECT public.aamaz_submit_stocktake_v2($1,$2,$3)', [businessB, globalStaleId, 'global-stale-submit-001']);
+  await asUser('authenticated', ownerB,
+    'SELECT public.aamaz_record_inventory_adjustment($1,$2,$3,$4,$5)',
+    [businessB, productB, 1, 'Synthetic global stock change after count', 'global-stale-adjustment-001']);
+  const globalMovementsBeforeReview = (await db.query(
+    'SELECT count(*)::int AS n FROM public.business_stock_movements WHERE business_id=$1', [businessB])).rows[0].n;
+  await expectError('review rejects a count after the tenant-wide stock revision changes', 'authenticated', ownerB,
+    'SELECT public.aamaz_review_stocktake_v2($1,$2,$3,$4,NULL,$5)', '40001',
+    [businessB, globalStaleId, 'approve', 'Stale count must be repeated.', 'global-stale-review-001']);
+  const globalStaleStatus = (await db.query(
+    'SELECT status FROM public.business_stocktakes WHERE business_id=$1 AND id=$2', [businessB, globalStaleId])).rows[0].status;
+  const globalMovementsAfterReview = (await db.query(
+    'SELECT count(*)::int AS n FROM public.business_stock_movements WHERE business_id=$1', [businessB])).rows[0].n;
+  check('global stale-review conflict preserves submitted status and the adjustment only',
+    globalStaleStatus === 'submitted' && globalMovementsAfterReview === globalMovementsBeforeReview);
+
   const staleTake = await asUser('authenticated', ownerA,
     'SELECT public.aamaz_create_stocktake_v2($1,$2,$3,$4::uuid[],$5::uuid[],$6) AS result',
     [businessA, 'full', null, [productA], null, 'stocktake-stale-post-001']);
@@ -346,12 +372,12 @@ try {
   }
   await asUser('authenticated', staffA,
     'SELECT public.aamaz_submit_stocktake_v2($1,$2,$3)', [businessA, staleId, 'stale-submit-001']);
-  await asUser('authenticated', ownerA,
-    'SELECT public.aamaz_record_variant_inventory_adjustment($1,$2,$3,NULL,$4,$5,$6)',
-    [businessA, productA, variantA, 1, 'Synthetic movement after submitted count', 'stale-count-race-movement']);
   await asUser('authenticated', adminA,
     'SELECT public.aamaz_review_stocktake_v2($1,$2,$3,$4,NULL,$5)',
     [businessA, staleId, 'approve', 'Count was complete when submitted.', 'stale-count-review-001']);
+  await asUser('authenticated', ownerA,
+    'SELECT public.aamaz_record_variant_inventory_adjustment($1,$2,$3,NULL,$4,$5,$6)',
+    [businessA, productA, variantA, 1, 'Synthetic movement after review before posting', 'stale-count-race-movement']);
   const movementsBeforeStalePost = (await db.query('SELECT count(*)::int AS n FROM public.business_stock_movements WHERE business_id=$1', [businessA])).rows[0].n;
   await expectError('posting rejects a physical count whose location balance changed after capture', 'authenticated', adminA,
     'SELECT public.aamaz_post_stocktake_v2($1,$2,$3)', '40001', [businessA, staleId, 'stale-count-post-001']);
