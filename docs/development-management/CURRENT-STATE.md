@@ -13,6 +13,14 @@ The Owner approved section ownership and consolidated QA within existing P1–P5
 
 Developers test continuously and fix defects within their approved boundaries. Stage 2 connected work waits for the applicable adapter, role-parity and contract gates. Existing Owner approval, independent QA, migration, financial integrity, merge, deployment, release and hosted/live gates apply. Stage 3 activation, new business rules and expanded shared contracts require separate authorization.
 
+### Owner implementation direction for the section model — 26 November 2026 (Perth)
+
+The Owner confirmed section ownership, continuous implementation and developer testing within P1–P5, section-level independent QA, mandatory early risk and dependency checkpoints, batched corrections and preservation of Windows worktrees and existing source and evidence. Prepare complete next-section approval packets and group decisions that actually block the section. Keep an eligible functional fallback per lane where possible. Consolidate status and recheck only affected evidence. Reuse applicable independent QA with its exact reviewed commit and scope.
+
+Owner-reported Windows reasoning settings are C1 and C6 High, C2–C5 and C7 Light. These are existing session settings.
+
+Next approval packets are proposed only: connected Stage 2 adapter and Inventory (C1/C5); connected master data, catalogue and procurement preparation plus separately gated Stage 3 Services/POS (C2/C4 with C1/C5); connected Support (C3/C1). Keep durable posting, financial policies and later delivery stages at their existing gates. Migration 049 remains excluded, with proposal-only authority for its reported audit finding. No functional expansion, merge, deployment or hosted/live access is authorized by this decision.
+
 ## P1–P5 first development cycle — 26 November 2026 (Perth)
 
 Git refs and commit contents were verified. GitHub denied Issue #34 and review API access from this session. C6 outcomes below are Owner-supplied unless separately confirmed from the live review by the lane owner.
