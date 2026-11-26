@@ -152,3 +152,5 @@ Use the blueprint for review and printing. The canonical registers and Issue #34
 [serviceapproval]: https://github.com/aaronpalmer1978-dev/aamaz-erp/pull/49#issuecomment-7183391707
 [cdrapproval]: https://github.com/aaronpalmer1978-dev/aamaz-erp/issues/34#issuecomment-7183421189
 [so02]: https://github.com/aaronpalmer1978-dev/aamaz-erp/issues/34#issuecomment-7183453601
+
+[Phase 1 · AAMAZ Operational ERP](./PHASE_1_OPERATIONAL_ERP.md) is the primary development programme for Shared Core and Modules 1–3. It contains the function progress register, proposed Codex launch sequence, workflow acceptance and pilot readiness.
