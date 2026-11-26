@@ -1,0 +1,8 @@
+.synthetic-inventory-workbench { min-width: 0; }
+.synthetic-workbench-heading { margin-bottom: 14px; }
+.synthetic-workbench-heading h2 { margin: 3px 0; font-size: 24px; }
+.synthetic-workbench-heading p:last-child { max-width: 760px; color: #62778b; }
+.synthetic-workbench-tabs { display: flex; gap: 4px; margin-bottom: 14px; border-bottom: 1px solid #dbe4eb; }
+.synthetic-workbench-tabs button { padding: 10px 14px; border: 0; border-bottom: 3px solid transparent; background: transparent; color: #36546c; font: inherit; font-weight: 650; cursor: pointer; }
+.synthetic-workbench-tabs button[aria-selected="true"] { border-bottom-color: #17699b; color: #14537d; }
+.synthetic-workbench-tabs button:focus-visible { outline: 3px solid #70b9e5; outline-offset: 2px; }
