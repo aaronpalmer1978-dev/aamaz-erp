@@ -5,7 +5,7 @@ from uuid import UUID
 
 import httpx
 from fastapi import APIRouter, Depends, HTTPException, Query
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
 
 from auth import get_current_business, get_current_user, get_settings, require_business_role
 from users import query_rows
@@ -36,7 +36,7 @@ class SupplierCreate(BaseModel):
     supplier_name: str = Field(min_length=1, max_length=160)
     website: str | None = Field(default=None, max_length=500)
     contact_name: str | None = Field(default=None, max_length=160)
-    email: str | None = Field(default=None, max_length=254)
+    email: EmailStr | None = Field(default=None, max_length=254)
     phone: str | None = Field(default=None, max_length=40)
 
     _clean_required = field_validator('supplier_name', mode='before')(clean_required_text)
@@ -52,7 +52,7 @@ class SupplierUpdate(BaseModel):
     supplier_name: str | None = Field(default=None, min_length=1, max_length=160)
     website: str | None = Field(default=None, max_length=500)
     contact_name: str | None = Field(default=None, max_length=160)
-    email: str | None = Field(default=None, max_length=254)
+    email: EmailStr | None = Field(default=None, max_length=254)
     phone: str | None = Field(default=None, max_length=40)
     is_active: bool | None = None
 
@@ -133,9 +133,11 @@ async def list_suppliers(
     business: Annotated[dict, Depends(get_current_business)],
     q: Annotated[str | None, Query(max_length=80)] = None,
     include_inactive: bool = False,
+    limit: Annotated[int, Query(ge=1, le=500)] = 100,
+    offset: Annotated[int, Query(ge=0)] = 0,
 ):
     require_supplier_owner(business_id, business)
-    params = {'order': 'supplier_name.asc', 'limit': '100'}
+    params = {'order': 'supplier_name.asc,id.asc', 'limit': str(limit + 1), 'offset': str(offset)}
     if not include_inactive:
         params['is_active'] = 'eq.true'
     if q and q.strip():
@@ -146,7 +148,12 @@ async def list_suppliers(
                 f'legacy_supplier_id.ilike.*{term}*)'
             )
     rows = await supplier_request('GET', business_id, user['access_token'], params=params)
-    return {'suppliers': rows, 'limit': 100}
+    return {
+        'suppliers': rows[:limit],
+        'limit': limit,
+        'offset': offset,
+        'has_more': len(rows) > limit,
+    }
 
 
 @router.post('/suppliers', status_code=201)
