@@ -1,8 +1,59 @@
 # MarketNexa C1 Handover — P1 Baseline and Migration 049 Proposal
 
 **Updated:** 26 November 2026 (Perth)
-**P1 branch:** `codex/p1-combined-through-048`
-**Current source:** PR #97; combined application baseline through 048, with a proposed Package A role-parity correction and forward migration 050 in this draft update.
+**Current update status:** Package A read-contract correction implemented and committed locally; independent PostgreSQL replay is blocked by the local Podman memory-controller limitation described below. This current update supersedes earlier status paragraphs in this file where they conflict; previous test and QA rows remain historical evidence.
+
+## Current assignment — PR #103 Package A / C5 Stocktake HTTP contract
+
+**Worktree:** `C:\Users\aaron\.codex\worktrees\c1-package-a-c5-combined\aamaz-erp`
+**Branch:** `codex/c1-package-a-c5-combined`
+**PR #103 baseline at start:** `0ef0d888dfe0ce96a13c9db15685ae717f08c8e8`
+**Package A read-contract correction commit:** `cc50037217599565cd8382df783c806b642a3c96`
+**Migration boundary:** existing ordered migrations through 048 plus 050; migration 049 is absent/excluded and remains proposal-only. No migration was changed by this update.
+
+### C5 discrepancies reconciled against Issue #34 comment `#7183509710`
+
+1. **Read model:** `GET /stocktakes` now returns both physical lines and aggregate observations, with location and variant identities, baseline/current balances and revisions, stale indicators, reservation baselines, current-submission review classifications/comments and reconciliation cases. It includes correction metadata on history headers. Database RPCs remain authoritative for all stale checks and writes.
+2. **Location source:** added tenant-filtered, view-permission-gated `GET /locations`; read-only; returns location/default/active metadata. RPC validation remains authoritative for inactive and foreign locations.
+3. **Template source:** added tenant-filtered, view-permission-gated `GET /stocktake-templates`; read-only; returns each template and its immutable revision metadata for custom workflow selection.
+4. **Correction history:** history read includes correction-to-original and original-to-linked-corrections references with reason/requester/time, bounded by the current 20-header history window. This is not a full audit export.
+5. **Review text/classifications:** surfaces the persisted line `variance_classification` and `review_comment` for the current submission revision plus the stocktake-level comment. It does not invent a separate variance-explanation field or imply older review revisions are in this response.
+
+The response shape, limits, authorization boundary and technical details are pinned in `docs/contracts/MARKETNEXA_SHARED_CONTRACTS_P1.md`. C5 remains the Inventory owner; these shared routes/read models are C1-owned. No new write route or permission policy was added. Location and template reads use the authenticated caller token and tenant filters, with existing RLS still authoritative.
+
+### Current verification
+
+- `py -3 -m pytest -q` — **315 passed**.
+- `npm test` in `tests/database` — **713 summarized PGlite assertions passed across 22 scripts**. This is sequential PostgreSQL-WASM evidence, not independent-session PostgreSQL concurrency.
+- Frontend `npm run build` — **passed**.
+- Frontend `npm run lint` — **exit 0, 9 existing warnings**.
+- Frontend tests — master-data 2/2, opening stock 16/16, stocktakes 28/28, barcode 7/7. Demo 5/7; two synthetic PLA rate failures remain. Both demo source files are byte-identical to PR #103 baseline (`demoCosting.ts` SHA-256 `8ecba5044f6942d677a946d49ebe8a165fa2fa9b`; test SHA-256 `95f8bffb8594d3f8b98ee4fd7635dce03e53d85b`), so this is a pre-existing, unrelated failure and was not edited.
+- `git diff --check`, Python compilation and PowerShell parsing — passed.
+- No actual PostgreSQL migration, API/RLS authorization, connected browser, or real concurrency test is claimed.
+
+### PostgreSQL replay blocker and preserved state
+
+The dedicated synthetic PostgreSQL 17 harness is in `tests/postgres/package-a/`. The attempted container start failed with `crun: open memory.max for writing: No such file or directory`. Read-only `podman info` confirmed cgroup v2 with no delegated memory controller (`v2|[]`), so the harness now fails closed instead of omitting its configured 1280 MiB container cap. The initially created dedicated container remains in `Created` state with only its separate named volume; `127.0.0.1:55437` binding was verified. No database server started, no database/schema was created, no migration ran, and no synthetic SQL ran. Do not remove or recreate the container/volume, relax the resource cap, or alter the Podman machine to bypass this guard.
+
+Available host RAM fell to **1.20 GiB**, below the harness's 1.5 GiB SQL-test threshold. A separate read-only connection attempt to the native PostgreSQL 17.12 service (`127.0.0.1:5432`, database `postgres`) failed because no password was supplied; no credential was inspected, changed or printed. The native service and `marketnexa_stage2_test` were not modified. **Real PostgreSQL migration replay, role parity, rollback, idempotency and multi-session concurrency remain unverified.**
+
+### Files in the current Package A correction
+
+- Modified: `backend/inventory.py`, `tests/test_inventory.py`, `docs/contracts/MARKETNEXA_SHARED_CONTRACTS_P1.md`.
+- Added: `tests/postgres/package-a/README.md`, `acceptance.sql`, `bootstrap.sql`, `concurrency.py`, `legacy-036.sql`, `local.ps1`.
+- No migration, frontend application file, credential, live-data file, or unrelated worktree was changed.
+
+### Remaining gates and next actions
+
+1. Publish the exact reviewed branch head, then ask C6 for an exact-head source/contract/security review. Do not characterize that as full Package A or QA-06 acceptance while PostgreSQL replay/concurrency is blocked.
+2. Give C5 the pinned HTTP route/read-model contract from the shared-contract document; C5 may implement its owned UI against these documented responses but must not duplicate C1 backend routes.
+3. Resume disposable PG replay only after a local runtime with an enforceable memory cap and sufficient available RAM is available; rerun migrations through 050 excluding 049, populated legacy upgrade, permission/tenant/location checks, rollback/idempotency and independent-session concurrency.
+4. Connected Auth/PostgREST/browser acceptance, hosted validation, merge, deployment and production stock effects remain out of scope.
+
+---
+
+**Historical P1 branch at prior snapshot:** `codex/p1-combined-through-048`
+**Historical source state at prior snapshot:** PR #97; combined application baseline through 048, with a proposed Package A role-parity correction and forward migration 050 in that draft update.
 **Migration 049:** excluded; proposal-only. No implementation authorization.
 
 ## Executive summary
@@ -31,7 +82,7 @@ The bounded migration 049 audit-bypass proposal is published separately as draft
 - Combined P1 suite before the PR #84 overlay: Python 303 passed; frontend master-data 2/2; barcode 7/7; build passed; lint exited 0 with 9 existing warnings; `npm audit` reported 0 vulnerabilities; database suite 22 scripts passed through 048.
 - Demo suite: 5/7; the same two synthetic PLA-rate fixture failures reproduced on unchanged PR #40 and are not caused by P1.
 
-## Verification still outstanding
+## Earlier verification record (superseded where noted in the current update above)
 
 - Real local PostgreSQL upgrade and multi-session concurrency remain blocked because the existing password file does not match the new disposable database. `marketnexa_p1_combined_048_test` is separate and remains empty; `marketnexa_stage2_test` was not modified. Do not edit credentials or retry on another database without the correct safe credential setup.
 - Connected local FastAPI/Auth/PostgREST/RLS and cross-tenant testing remains outstanding.
@@ -48,7 +99,7 @@ The bounded migration 049 audit-bypass proposal is published separately as draft
 - This consolidated handover.
 - PR #83 correction: `MARKETNEXA_CODEX_HANDOVER.md` in its isolated PR #83 worktree only.
 
-## Next steps
+## Earlier next-step plan (superseded where noted in the current update above)
 
 1. Request C6 exact-head QA of the Package A role correction and migration 050. Do not proceed with connected stock-effect acceptance until the database authorization path is cleared.
 2. C2 reviews catalogue ownership; C4/C5 review their contract sections; record outcomes on Issue #34 without editing their worktrees.

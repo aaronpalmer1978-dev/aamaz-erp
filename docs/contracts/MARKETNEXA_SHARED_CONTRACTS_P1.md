@@ -1,7 +1,7 @@
 # MarketNexa Shared Contracts — P1 Combined Baseline
 
 **Status:** Source-pinned technical contract for the Package A/C5 integration candidate; it records approved behavior and does not claim production readiness.
-**Combined source base:** C1/C5 integration commit `733800c19c79ef7f2ff620faa24052ac9d677e83`; its parent is PR #97 `13f7ef42071bf478106a77586fb6e54abffff4b9`, and it integrates C5 PR #99 `029c8b460c2d69512d67f8ca31fee1dc9e60f644`. PR #97 includes PR #40 `ba978b8486d4979a4a5e5c064649b9a7fd150f75` and PR #38 `9af44240f5363214e6b500c80258bedb58d8b23b` (PR #32/#33 lineage). The final candidate PR head and C6 review SHA are recorded on Issue #34 when published.
+**Combined source base:** C1/C5 integration commit `733800c19c79ef7f2ff620faa24052ac9d677e83`; its parent is PR #97 `13f7ef42071bf478106a77586fb6e54abffff4b9`, and it integrates C5 PR #99 `029c8b460c2d69512d67f8ca31fee1dc9e60f644`. PR #97 includes PR #40 `ba978b8486d4979a4a5e5c064649b9a7fd150f75` and PR #38 `9af44240f5363214e6b500c80258bedb58d8b23b` (PR #32/#33 lineage). The current Package A code correction is commit `cc50037217599565cd8382df783c806b642a3c96` atop PR #103's prior head `0ef0d888dfe0ce96a13c9db15685ae717f08c8e8`; the exact final branch/PR head and C6 review SHA must be recorded in the handover/Issue #34 after publication.
 **Migration boundary:** Includes proposed migration 050 for the approved role-parity correction; migration 049 remains excluded. Independent disposable real-PostgreSQL replay through 050 remains required before connected stock-effect acceptance.
 **Use:** C5 may use the adapter below as the sole Stocktake HTTP interface. This is not production or hosted-use approval and does not authorize additional posting workflows.
 
@@ -58,11 +58,23 @@ The cited database migrations also define atomic location, transfer, reservation
 ### Reads
 
 - `GET /products` returns active tracked products (maximum 500) with product UUID, SKU, name, `track_stock`, canonical `inventory_item_id` and active state. Requires `inventory_products` view.
-- `GET /stocktakes` returns `{active, history, limit: 20}`. Records expose status, lines/observations, physical inventory identity, counted/opening/baseline/current quantities and revisions, variance/stale indicators and movements since count. Requires `inventory_products` view.
+- `GET /locations` returns tenant-scoped stock locations (maximum 200), including active/default flags. `GET /stocktake-templates` returns tenant-scoped templates (maximum 200) with their immutable revisions (maximum 1,000); both require `inventory_products` view. The create RPC remains authoritative for rejecting inactive or cross-tenant locations and template revisions.
+- `GET /stocktakes` returns `{active, history, limit: 20}`. History headers expose workflow type, template revision, submission/status timestamps, scope snapshots and correction linkage. The active record includes physical lines and aggregate observations, selected locations, current location balance and both global/location revision evidence, variance, stale indicators, reservation baseline, reconciliation case, physical variant identity/options, active aggregate variant balances, and the review classification/comment for the current submission revision. Header metadata includes a correction's reason and its linked corrections. This is read-only advisory evidence; the database RPC rechecks revisions and reservations before any posting. Requires `inventory_products` view.
+- Historical stocktake rows remain in `history`; `active` is the newest row in the current migration's open-status set (`draft`, `counting`, `submitted`, `under_review`, `reviewed`, `returned`, `approved`, `posted`). The API does not synthesize a per-line variance explanation: approved V2 review stores the review comment on selected `business_stocktake_review_lines`, and the global `business_stocktakes.review_comment` is the overall review comment.
+
+### C5 discrepancy reconciliation — Issue #34 comment `#7183509710`
+
+1. **Observation/read model:** `GET /stocktakes` now returns both physical `lines` and aggregate `observations`. Lines include product/variant identity, location, baseline and current quantities, global and location revisions, reservation baseline, variance, stale indicator and the current submission's review line (`variance_classification` and `review_comment`). Aggregate observations include their captured expected/count quantities and revision snapshot, current per-variant balances for the selected location, a `revision_evidence_changed` advisory flag and any reconciliation case. RPCs remain authoritative for stale checks and posting.
+2. **Location source:** `GET /locations` returns `{locations, limit}` from the caller's tenant-scoped PostgREST/RLS view and requires `inventory_products` view. It includes active and default flags; inactive-location rejection remains a database/RPC responsibility. It does not create or modify locations.
+3. **Custom template source:** `GET /stocktake-templates` returns `{templates, limit}`. Each template includes its name/description and immutable `revisions` list (scope, reason, revision number and creator/time). This is read-only; custom create still submits an existing `template_revision_id`, and the RPC validates tenant, archive and active-location/product scope.
+4. **Correction history:** History headers expose a correction's `original_stocktake_id`, `reason`, requester and timestamp where the stocktake is itself a correction, plus the listed linked corrections for original headers. The result is bounded by the existing 20-header history window; it is not a substitute for a complete audit export.
+5. **Comments/classifications:** The API exposes the persisted `variance_classification` and `review_comment` per line for the current submission revision, plus the stocktake-level `review_comment`. It does not add or infer a separate variance-explanation field, nor does it expose older review revisions through this read response; immutable database/audit history remains the source for those revisions.
+
+These are read-contract additions only. They do not authorize C5 to implement C1-owned backend routes, change review policy, or add a stock writer. All reads use the authenticated caller token, explicit `business_id` filters and the existing RLS boundary.
 
 ### V2 writes
 
-Every V2 write requires an idempotency key. Preserve the RPC response `stocktake_id` and `status`; clients must not infer a stock posting from draft creation, count, submission, review or correction-draft responses.
+Every V2 write requires an idempotency key. Each route validates the minimum JSON shape returned by its specific database RPC. In particular, `aamaz_save_stocktake_count_v2` returns `stocktake_id`, `line_id`, `observation_id` and `replayed` (it does not return a status); replay responses may omit operation-specific counts/revision fields. Clients must not infer a stock posting from draft creation, count, submission, review or correction-draft responses.
 
 | Operation | Request shape | Authorization |
 |---|---|---|
@@ -79,7 +91,7 @@ HTTP error mapping: `42501`→403, `P0002`→404, `23514`/`22023`→422, `23505`
 
 ### Legacy compatibility and limits
 
-Legacy-shaped create/count/review/post/close/cancel routes retain their source-pinned legacy gates, including Admin-only legacy review/post/close/cancel. They are not the V2 adapter. V2 defines no close/cancel operation; use `review` with `return` for recount and explicit `post` only after authorized review. Do not invent a substitute route. Template and location/transfer APIs are outside this adapter.
+Legacy-shaped create/count/review/post/close/cancel routes retain their source-pinned legacy gates, including Admin-only legacy review/post/close/cancel. They are not the V2 adapter. V2 defines no close/cancel operation; use `review` with `return` for recount and explicit `post` only after authorized review. Do not invent a substitute route. Location and template reads are included as selection/read-model dependencies; location management, transfer APIs and template mutation remain outside this adapter.
 
 C6's early synthetic checkpoint is scoped, not full QA. Disposable real-PostgreSQL replay through migration 050, API/RPC permission parity, tenant/location isolation and connected local acceptance remain outstanding prerequisites. PGlite and mocked API forwarding do not satisfy these gates. No hosted/production use or connected stock-effect acceptance is implied.
 
