@@ -4,7 +4,7 @@
 
 ## Current queue
 
-One non-duplicate request is Awaiting Owner for the exact emergency-extension caps identified in the PR #39 reconciliation recap. It does not reopen the recapped extension flow or D-13 subscription lifecycle. Existing D-series matters remain in `docs/requirements/DECISIONS_REQUIRED.md`; Support SO-series matters remain in the Support Operations decision queue and are indexed in [OPEN_DECISIONS_AND_BLOCKERS.md](outstanding-decisions/OPEN_DECISIONS_AND_BLOCKERS.md). Link those records; do not create a second request for the same policy.
+One request remains Awaiting Owner for the exact emergency-extension caps identified in the PR #39 reconciliation recap. The prior Package A stocktake-session authority request is now assigned `CDR-20261126-001` and Approved against the existing request and Owner evidence below; it is not reopened. Neither item reopens the recapped extension flow or D-13 subscription lifecycle. Existing D-series matters remain in `docs/requirements/DECISIONS_REQUIRED.md`; Support SO-series matters remain in the Support Operations decision queue and are indexed in [OPEN_DECISIONS_AND_BLOCKERS.md](outstanding-decisions/OPEN_DECISIONS_AND_BLOCKERS.md). Link those records; do not create a second request for the same policy.
 
 ### CDR-20261117-001 — Emergency offline-extension caps
 
@@ -23,6 +23,24 @@ One non-duplicate request is Awaiting Owner for the exact emergency-extension ca
 - **Owner decision / approval date / evidence:** Pending.
 - **Final status:** Awaiting Owner.
 - **Implementation references:** None. Track implementation and QA links here after separate authorization and delivery.
+
+### CDR-20261126-001 — Stocktake-session creation authority (existing request; resolved)
+
+- **Requesting Codex / affected modules:** Codex 7 coordination; Codex 1 Core/API/database; Codex 5 Inventory / Stock Control.
+- **Description of the decision:** Whether D-18's tenant-configurable stocktake-entry grant includes creating Full/Quick/Custom sessions, or whether session creation is Owner/Admin-only while authorized Staff count and submit existing sessions. This entry formalizes the already-existing request at Issue #34 comment #7182967103; it is not a second request.
+- **Existing approved rules checked:** D-18 permits configurable stocktake-entry and submit grants, and Owner/Admin retain approval/post authority, but did not settle session-creation authority. The request identified the source mismatch between legacy FastAPI and the v2 creation RPC. Preserve all other membership, module/action, location, RLS, audit and idempotency controls.
+- **Why the decision was necessary:** The V2 create API and database RPC needed one policy-authorized role rule before connected Package A acceptance.
+- **Options:**
+  - A — Owner/Admin create; authorized Staff count and submit after an authorized session exists; Owner/Admin review, approve, post and create linked corrections. **Approved.**
+  - B — Session creation follows the tenant-configurable `inventory_products.create` grant, including Staff when granted. Not selected.
+- **Owner-selected option:** A. The prior recommendation field is superseded by the explicit Owner approval below; no new policy recommendation is being made.
+- **Development blocked:** No longer blocked by a business-policy question. Connected Inventory acceptance remains conditionally blocked by independent disposable PostgreSQL replay through migration 050, API/direct RPC-RLS parity, tenant/location, audit-rollback and idempotent-retry evidence, and exact-head C6 acceptance.
+- **Safe work that can continue:** C1/C5 source integration, non-posting UI, contract validation and synthetic tests; no hosted/production use or persistent stock effects before the remaining gates.
+- **Priority / date raised (Perth):** High / 26 November 2026.
+- **Review target date (optional):** None.
+- **Owner decision / approval date / evidence:** Option A approved 26 November 2026 (Perth), Issue #34 comment #7182999526, in response to the existing request #7182967103. C6 reconciliation: Issue #34 comment #7183096535.
+- **Final status:** Approved.
+- **Implementation references:** PR #97 head `13f7ef42071bf478106a77586fb6e54abffff4b9`, migration `202611260050_stocktake_create_owner_admin_gate.sql`; C1/C5 integration candidate PR #103 (exact head recorded in Issue #34). This status records policy approval only; it is not independent QA-06, migration deployment, merge, hosted access or release approval.
 
 ## Linked existing unresolved decisions (canonical records; not duplicate CDRs)
 
