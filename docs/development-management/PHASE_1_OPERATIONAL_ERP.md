@@ -32,7 +32,7 @@ Use Shared Core and Mods 1–3 to complete an integrated AAMAZ operational ERP, 
 | I04 | Variant physical stock and tracking-mode changes | I02 I08 I09 | Design | Verify no duplicate stock, correct availability, controlled conversion and aggregate discrepancy hold | [D-34 AAMAZ new-item tracking and existing-stock conversion approved](https://github.com/aaronpalmer1978-dev/aamaz-erp/issues/34#issuecomment-7185038203); technical contract and authorization pending |
 | I05 | Units, supplier packs and conversion | I02 C07 | Partial | Verify valid dimensions, exact quantities and immutable mappings | D-41 |
 | I06 | Costing, pricing and VAR inheritance | C07 I02 I05 | Partial | Verify dates, true yield, base/override, history and estimated costs separate from valuation | D-24/35/38 |
-| I07 | Recipe/BOM versions, process configurations | I02 I03 I05 | Partial | Verify inherited recipe, overrides, version pinning and configuration split | D-26/35/36/40 |
+| I07 | Recipe/BOM versions, process configurations | I02 I03 I05 | Partial | Verify inherited recipe, overrides, version pinning and configuration split | D-26/35/36/40 · [D-26/D-35 parent-change re-review approved](https://github.com/aaronpalmer1978-dev/aamaz-erp/issues/34#issuecomment-7187496571) |
 | I08 | Canonical stock identity, balances and ledger | I02 I05 C11 | Partial | Verify one physical balance, quantity/event linkage, concurrency, rollback and no negative stock | — |
 | I09 | Locations, requests, transfers and approvals | I08 C04 | Partial | Verify Owner/Admin authority, authorized Staff requests, atomic transfer and no revenue | D-30 settled |
 | I10 | Opening stock draft, import, review and activation | C09 I08 I09 | Mock | Verify opening reconciliation, no duplicate posting, role checks and rollback before activation | Separate posting scope; D-05 for valuation |
@@ -93,6 +93,8 @@ These are proposed launch instructions for Development Management to distribute.
 - [PR #106 independent retest PASS (scoped mocked UI)](https://github.com/aaronpalmer1978-dev/aamaz-erp/pull/106#issuecomment-7185031685) at `2b258058`: invalid identities fail closed; Stocktake 47/47, Opening Stock 16/16 and barcode 7/7. Connected contract and acceptance remain open.
 
 ## Decisions Review handover
+
+[C9 transition](https://github.com/aaronpalmer1978-dev/aamaz-erp/issues/34#issuecomment-7187496571): C9 coordinates technical packages, claims and dependencies. Owner Decisions Review maintains the Blueprint and records business requirements and explicit approvals in the existing GitHub records.
 
 Prioritize **D-24/26/35** inheritance and approval, **Core action-level defaults** once the review matrix is ready, **D-07** transaction exceptions after professional inputs are identified, and **D-36/37/40** process and equipment authority before Mod 3 execution. Collect D-32 import facts before rehearsal. Do not reopen Option A, PERM-01–05, Services price states or other settled rules. Both [D-34 AAMAZ policy choices](https://github.com/aaronpalmer1978-dev/aamaz-erp/issues/34#issuecomment-7185038203) are recorded. Existing-stock conversion requires physical recount, resolution of affected reservations and discrepancies, and Owner/Admin approval. Keep formal accounting, taxation and legal decisions with the qualified reviewer and existing Owner gate. This is the copyable handover for the Decisions Review chat.
 
