@@ -170,6 +170,46 @@ test('submission requires every target counted and review/post fail on stale or 
   assert.equal(canSubmitRecord({ ...record, status: 'draft' }, [{ ...targets[0], stale: true }], {}), false, 'stale target requires recount')
 })
 
+test('malformed stocktake inventory identities fail closed without throwing or enabling actions', () => {
+  const base = { id: 'take-bad', status: 'draft', created_at: '2026-11-26T00:00:00Z' }
+  const malformedRecords = [
+    { ...base, lines: [null] },
+    { ...base, lines: [{ id: 'missing-item', product_id: 'p1', location_id: 'loc-1', counted_quantity: '1' }] },
+    { ...base, lines: [{ id: 'null-item', inventory_item_id: null, location_id: 'loc-1', counted_quantity: '1' }] },
+    { ...base, lines: [{ id: 'wrong-item-type', inventory_item_id: 42, location_id: 'loc-1', counted_quantity: '1' }] },
+    { ...base, lines: [{ id: 'wrong-location-type', inventory_item_id: 'item-1', location_id: {}, counted_quantity: '1' }] },
+    { ...base, observations: [null] },
+    { ...base, observations: [{ id: 'missing-observation-item', location_id: 'loc-1', counted_quantity: '1' }] },
+  ]
+
+  for (const malformed of malformedRecords) {
+    const targets = stocktakeTargets(malformed)
+    assert.doesNotThrow(() => locationScopeIsValid(targets))
+    assert.equal(locationScopeIsValid(targets), false)
+    assert.equal(canSubmitRecord({ ...malformed, status: 'draft' }, targets, {}), false)
+    assert.equal(canReviewRecord({ ...malformed, status: 'submitted' }, targets, {}), false)
+    assert.equal(canPostRecord({ ...malformed, status: 'reviewed' }, targets), false)
+  }
+  for (const targets of [null, [null], [{}], [{ locationId: 'loc-1', itemId: null }], [{ locationId: {}, itemId: 'item-1' }]]) {
+    assert.equal(locationScopeIsValid(targets), false)
+  }
+})
+
+test('malformed inventory identity keeps connected mutations closed and sends no request', async () => {
+  let requests = 0
+  const api = createStocktakeAdapter({
+    businessId, getAccessToken: async () => 'synthetic-token', writesEnabled: false,
+    fetchImpl: async () => { requests += 1; return response({}) },
+  })
+  const targets = stocktakeTargets({ id: 'take-bad', status: 'draft', created_at: '2026-11-26T00:00:00Z', lines: [null] })
+  assert.equal(locationScopeIsValid(targets), false)
+  assert.equal(api.writesEnabled, false)
+  await assert.rejects(api.submit('take-bad', 'synthetic-key'), /gated pending C6/)
+  await assert.rejects(api.review('take-bad', 'approve', '', 'synthetic-key'), /gated pending C6/)
+  await assert.rejects(api.post('take-bad', 'synthetic-key'), /gated pending C6/)
+  assert.equal(requests, 0)
+})
+
 test('location-scoped display uses current balance and exact movement count when supplied', () => {
   const [target] = stocktakeTargets({ id: 'take-1', status: 'draft', created_at: '2026-11-26T00:00:00Z', lines: [
     { id: 'line-1', stocktake_id: 'take-1', product_id: 'p1', inventory_item_id: 'item-1', location_id: 'loc-1', counted_quantity: '4', baseline_quantity: '3', current_quantity: '7', baseline_revision: 2, current_revision: 6, stock_changed_after_count: true, movement_count_since_count: 4, variance: '1', variance_explanation: 'Over baseline' },

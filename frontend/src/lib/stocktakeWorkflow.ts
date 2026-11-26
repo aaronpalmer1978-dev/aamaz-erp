@@ -72,12 +72,18 @@ export type CountTarget = {
 }
 
 export function stocktakeTargets(record: StocktakeRecord): CountTarget[] {
-  const lines: CountTarget[] = (record.lines ?? []).map((line: StocktakeLine) => ({
+  // Treat API payloads as runtime data: a nullable/malformed nested row must
+  // become an invalid target that fails closed, rather than crashing render.
+  const lineRows: unknown[] = Array.isArray(record?.lines) ? record.lines : []
+  const observationRows: unknown[] = Array.isArray(record?.observations) ? record.observations : []
+  const lines: CountTarget[] = lineRows.map((candidate: unknown) => {
+    const line = (candidate && typeof candidate === 'object' ? candidate : {}) as StocktakeLine
+    return {
     id: line.id,
     kind: 'line',
-    locationId: line.location_id ?? '',
-    itemId: line.inventory_item_id,
-    label: line.product?.sku ? `${line.product.sku} · ${line.product.product_name}` : line.product_id,
+    locationId: typeof line.location_id === 'string' ? line.location_id : '',
+    itemId: typeof line.inventory_item_id === 'string' ? line.inventory_item_id : '',
+    label: line.product?.sku ? `${line.product.sku} · ${line.product.product_name}` : (typeof line.product_id === 'string' ? line.product_id : ''),
     unit: line.stock_unit ?? line.product?.base_unit ?? '—',
     countedQuantity: line.counted_quantity,
     baselineQuantity: line.baseline_quantity,
@@ -86,13 +92,16 @@ export function stocktakeTargets(record: StocktakeRecord): CountTarget[] {
     varianceExplanation: line.variance_explanation ?? null,
     stale: line.stock_changed_after_count === true,
     movementCount: line.movement_count_since_count ?? 0,
-  }))
-  const observations: CountTarget[] = (record.observations ?? []).map((observation: StocktakeObservation) => ({
+    }
+  })
+  const observations: CountTarget[] = observationRows.map((candidate: unknown) => {
+    const observation = (candidate && typeof candidate === 'object' ? candidate : {}) as StocktakeObservation
+    return {
     id: observation.id,
     kind: 'observation',
-    locationId: observation.location_id,
-    itemId: observation.inventory_item_id,
-    label: observation.item_name ?? observation.inventory_item_id,
+    locationId: typeof observation.location_id === 'string' ? observation.location_id : '',
+    itemId: typeof observation.inventory_item_id === 'string' ? observation.inventory_item_id : '',
+    label: typeof observation.item_name === 'string' ? observation.item_name : (typeof observation.inventory_item_id === 'string' ? observation.inventory_item_id : ''),
     unit: observation.stock_unit ?? '—',
     countedQuantity: observation.counted_quantity,
     baselineQuantity: observation.baseline_quantity,
@@ -101,7 +110,8 @@ export function stocktakeTargets(record: StocktakeRecord): CountTarget[] {
     varianceExplanation: observation.variance_explanation ?? null,
     stale: observation.stock_changed_after_count === true,
     movementCount: observation.movement_count_since_count ?? (observation.stock_changed_after_count ? 1 : 0),
-  }))
+    }
+  })
   return [...lines, ...observations]
 }
 
@@ -123,8 +133,13 @@ export function targetKey(target: Pick<CountTarget, 'kind' | 'id'>): string {
   return `${target.kind}:${target.id}`
 }
 
-export function locationScopeIsValid(targets: CountTarget[]): boolean {
-  return targets.length > 0 && targets.every(target => target.locationId.length > 0 && target.itemId.length > 0)
+export function locationScopeIsValid(targets: unknown): boolean {
+  return Array.isArray(targets) && targets.length > 0 && targets.every(target => {
+    if (!target || typeof target !== 'object') return false
+    const row = target as Partial<CountTarget>
+    return typeof row.locationId === 'string' && row.locationId.trim().length > 0
+      && typeof row.itemId === 'string' && row.itemId.trim().length > 0
+  })
 }
 
 export function canReviewRecord(record: StocktakeRecord, targets: CountTarget[], pendingInputs: Record<string, string>): boolean {
