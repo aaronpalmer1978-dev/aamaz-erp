@@ -5,6 +5,17 @@
 **Board source:** [`codex/marketnexa-coordination-baseline`](https://github.com/aaronpalmer1978-dev/aamaz-erp/tree/codex/marketnexa-coordination-baseline), draft PR [#35](https://github.com/aaronpalmer1978-dev/aamaz-erp/pull/35)
 **Use:** Coordination snapshot for the separate authoritative GitHub issues and PRs. This board does not authorize work, change business rules, or make unpublished local changes available to other sessions.
 
+## Owner approval — Connected section Packages A and B — 26 November 2026 (Perth)
+
+The Owner approved bounded local synthetic implementation of both packages in the existing Windows sections, starting only after the applicable shared baseline, security, role-parity and contract checkpoints pass.
+
+- **A — C1 and C5, Connected Stage 2 Inventory.** Complete the stocktake HTTP adapter and connect counting, Staff submission, stale-review return and recount, Owner/Admin approval and linked correction history under existing policy. Use disposable PostgreSQL for eligible stocktake effects. Independently verify tenant/location isolation, API/database role parity, atomic audit and rollback, and exactly one authorized stock effect on retry.
+- **B — C1 and C2, Connected Master Data and Procurement.** Complete connected product/template and supplier catalogue maintenance through a reviewable procurement draft using existing permissions and unit mappings. Independently verify tenant isolation, pagination, retry behavior and draft-only effects. Coordinate shared product paths with C1 before editing.
+
+Continue authorized section work, developer testing and in-scope fixes without individual approvals. C6 consolidates exact-head section acceptance with earlier checks for security, migrations, shared contracts or persistent effects. Preserve existing code, Windows worktrees, approvals and applicable QA evidence. Return genuinely new policy or unresolved shared-contract expansion as one grouped Owner decision.
+
+Migration 049 stays separate and proposal-only. Opening-stock posting and valuation, new unit-conversion rules, approved purchasing transactions, receipts, supplier bills, Stage 3, hosted/live operations, merges, deployments and releases remain outside this approval.
+
 ## Owner decision — Section-based development adopted across C1–C7
 
 The Owner approved section ownership and consolidated QA within existing P1–P5 authority for the existing Windows Codex sessions. Retain existing assignments, worktrees, exact source heads and scoped QA evidence. Reuse current review threads. Continue approved independent work while another slice is blocked or awaiting QA.
