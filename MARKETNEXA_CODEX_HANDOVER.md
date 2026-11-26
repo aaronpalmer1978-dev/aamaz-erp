@@ -20,6 +20,12 @@
 
 **Status:** ready to publish for independent C6 exact-head retest. This does not close C6 QA, clear migration/connected acceptance, or authorize inventory stock effects. Migration 049 remains excluded.
 
+### C8 smoke-check correction — migration ledger empty-row handling
+
+C8's separate local Windows PostgreSQL 17.12 smoke check reported that the first migration-ledger query returns no output on an empty ledger; PowerShell 7 then attempted `.Trim()` on `$null` before applying migration 001. C8 reports the fresh synthetic database was created, but no migration file ran. C8 owns and preserves that database set; C1 did not start or modify it.
+
+The harness now casts the ledger lookup output to `[string]` before trimming, so an empty result correctly follows the first-apply path while nonempty SHA-256 rows retain the existing changed-migration guard. This only changes PowerShell output handling; it does not change migration order, SQL, target guards or database semantics. A new isolated replay and migration run remain C8's responsibility. The script was syntax-checked and its empty-output conversion was smoke-tested without connecting to PostgreSQL.
+
 ## Current assignment — PR #103 Package A / C5 Stocktake HTTP contract
 
 **Worktree:** `C:\Users\aaron\.codex\worktrees\c1-package-a-c5-combined\aamaz-erp`
