@@ -21,6 +21,10 @@ Git refs and commit contents were verified. GitHub denied Issue #34 and review A
 
 The 049 provenance gate is now **candidate published, historical application identity unverified**. Older missing-source statements are historical. Source recovery does not establish acceptance, authorize a correction, or extend replay coverage beyond 048.
 
+### Owner decision — Migration 049 proposal only, 26 November 2026 (Perth)
+
+The Owner selected **Prepare the proposal**. Under the existing C1-MIG-01 assignment, C1 can document affected writers, compatibility risks and independent acceptance checks for the PR #91 audit-coverage finding. Return one bounded proposal for a later Owner implementation decision. Migration 049 remains excluded, historical SQL byte identity remains unverified, and P1 continues through 048 independently.
+
 ## Owner approval — Development Productivity Reset — 26 November 2026 (Perth)
 
 The Owner approved P1–P5 for bounded local synthetic application development in the existing Windows Codex 1–7 environment. The approval includes implementation within package boundaries, local testing, in-scope defect correction and retesting, draft PR publication under existing permissions, C6 independent QA intake and retesting, and C7 queue, dependency and file ownership coordination.
