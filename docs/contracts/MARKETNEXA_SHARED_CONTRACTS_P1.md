@@ -1,9 +1,9 @@
 # MarketNexa Shared Contracts — P1 Combined Baseline
 
-**Status:** Source-pinned technical snapshot for owner review; not a new business-policy approval or production-readiness claim.
-**Verified source:** PR #97 combined commit `a7cb4eb1d91c3c9ac9c63acc4a7754dbe9729178`, based on PR #40 `ba978b8486d4979a4a5e5c064649b9a7fd150f75` and incorporating PR #38 `9af44240f5363214e6b500c80258bedb58d8b23b` (PR #32/#33 lineage).
-**Migration boundary:** Verified source baseline through 048. The role-parity correction proposes forward migration 050; migration 049 remains excluded.
-**Use:** C2–C5 may use the verified interfaces below as inspection and integration baselines. Any extension, policy change or write-path integration still requires the relevant Owner/contract approval.
+**Status:** Source-pinned technical contract for the Package A/C5 integration candidate; it records approved behavior and does not claim production readiness.
+**Combined source base:** C1/C5 integration commit `733800c19c79ef7f2ff620faa24052ac9d677e83`; its parent is PR #97 `13f7ef42071bf478106a77586fb6e54abffff4b9`, and it integrates C5 PR #99 `029c8b460c2d69512d67f8ca31fee1dc9e60f644`. PR #97 includes PR #40 `ba978b8486d4979a4a5e5c064649b9a7fd150f75` and PR #38 `9af44240f5363214e6b500c80258bedb58d8b23b` (PR #32/#33 lineage). The final candidate PR head and C6 review SHA are recorded on Issue #34 when published.
+**Migration boundary:** Includes proposed migration 050 for the approved role-parity correction; migration 049 remains excluded. Independent disposable real-PostgreSQL replay through 050 remains required before connected stock-effect acceptance.
+**Use:** C5 may use the adapter below as the sole Stocktake HTTP interface. This is not production or hosted-use approval and does not authorize additional posting workflows.
 
 ## 1. Identity and security boundary
 
@@ -49,31 +49,39 @@ These are current code contracts, not a universal authorization policy for all f
 
 The cited database migrations also define atomic location, transfer, reservation, tracking-mode-conversion and correction RPCs. The combined FastAPI source does **not** expose a complete location/transfer/conversion/correction API for all those functions. Do not build another module against inferred route names or call database RPCs directly from a client; a reviewed API adapter/contract is still required.
 
-## 4. Stocktake contract
+## 4. Stocktake HTTP adapter contract (Package A / C5)
 
-The compatibility API remains under `/api/business/{business_id}/inventory`. The proposed Package A head exposes the legacy v1 routes and the v2 workflow separately:
+**Pinned sources:** Combined C1/C5 base `733800c19c79ef7f2ff620faa24052ac9d677e83`, including PR #97 `13f7ef42071bf478106a77586fb6e54abffff4b9` and PR #99 `029c8b460c2d69512d67f8ca31fee1dc9e60f644`. The PR #99 Stocktakes UI remains an explicitly browser-local, synthetic, non-posting workbench; it does not yet call this HTTP adapter. This section pins the backend interface for connected integration. The final PR head and C6 review SHA are recorded on Issue #34. Migration 049 is excluded.
 
-- `GET /stocktakes` — active draft/reviewed/posted record plus recent history and line/baseline/current revision data.
-- Legacy `POST /stocktakes`, `POST /stocktakes/{stocktake_id}/lines/{line_id}/count`, `/review`, `/post`, `/close`, `/cancel` — compatibility RPC calls retain their legacy request shape and existing role gates.
-- V2 `POST /stocktakes` — set `workflow_version: 2`, `workflow_type` (`full`, `quick`, `custom`), and the applicable product/location/template scope.
-- V2 `POST /stocktakes/{stocktake_id}/lines/{line_id}/count` and `/observations/{observation_id}/count` — set `workflow_version: 2`; pass exact decimal quantity or null plus an idempotency key.
-- V2 `POST /stocktakes/{stocktake_id}/submit` — submit captured counts using an idempotency key.
-- V2 `POST /stocktakes/{stocktake_id}/review` — set `workflow_version: 2`, decision (`approve`, `return`, `reject`), optional comment/classifications and idempotency key.
-- V2 `POST /stocktakes/{stocktake_id}/post` — set `workflow_version: 2` and idempotency key.
-- `POST /stocktakes/{stocktake_id}/corrections` — create a linked correction with a reason and idempotency key.
+**Base path:** `/api/business/{business_id}/inventory`. Use the existing bearer-token flow. FastAPI validates active membership and forwards the caller JWT to PostgREST. RLS and restricted RPCs remain authoritative. Direct table writes are prohibited.
 
-The compatibility routes retain their source-pinned legacy role behavior (including legacy Admin-only review/post/close/cancel). The v2 rules are:
+### Reads
 
-| V2 operation | API gate | Database/RPC gate |
+- `GET /products` returns active tracked products (maximum 500) with product UUID, SKU, name, `track_stock`, canonical `inventory_item_id` and active state. Requires `inventory_products` view.
+- `GET /stocktakes` returns `{active, history, limit: 20}`. Records expose status, lines/observations, physical inventory identity, counted/opening/baseline/current quantities and revisions, variance/stale indicators and movements since count. Requires `inventory_products` view.
+
+### V2 writes
+
+Every V2 write requires an idempotency key. Preserve the RPC response `stocktake_id` and `status`; clients must not infer a stock posting from draft creation, count, submission, review or correction-draft responses.
+
+| Operation | Request shape | Authorization |
 |---|---|---|
-| Create | Owner/Admin business role plus inventory view and `create` action | Migration 050 wrapper requires active Owner/Admin membership plus inventory view and `create` action before delegating to the retained implementation. The renamed implementation is not executable by `anon` or `authenticated`. |
-| Count and submit | Active business membership plus inventory view and `create` action; Staff may act when authorised | `aamaz_stocktake_actor(...,'create',false)` requires the same active membership, module view and action access. |
-| Review and post | Owner/Admin business role plus inventory view and `approve` action | V2 RPCs call `aamaz_stocktake_actor(...,'approve',true)`, which requires active Owner/Admin membership and the same module action. |
-| Linked correction | Owner/Admin business role plus inventory view and `approve` action | Correction RPC requires active Owner/Admin membership and `approve` action. |
+| `POST /stocktakes` | `workflow_version: 2`; `workflow_type: full\|quick\|custom`; trimmed `idempotency_key` (1–100); unique `product_ids` (max 500), `location_ids` (max 100); optional `template_revision_id` only for custom (required for custom). | Owner/Admin business role + `inventory_products` view + `create`. Migration 050 wrapper checks active Owner/Admin membership and the same view/action before delegation; retained implementation is not executable by `anon`/`authenticated`. |
+| `POST /stocktakes/{id}/lines/{line_id}/count` and `/observations/{observation_id}/count` | V2 records require `workflow_version: 2`; finite nonnegative decimal `counted_quantity` with at most 3 fractional digits or `null`; idempotency key (1–110). | Active member + view/create; authorized Staff may count. API and `aamaz_stocktake_actor(...,'create',false)` apply the same module/action check. |
+| `POST /stocktakes/{id}/submit` | Idempotency key (1–110). | Active member + view/create; authorized Staff may submit. |
+| `POST /stocktakes/{id}/review` | `workflow_version: 2`; `decision: approve\|return\|reject`; optional comment (max 500), classifications (max 500), key (1–110). `selected_line_ids` is not accepted for V2. | Owner/Admin + view/approve at API and RPC. `return` requests recount. |
+| `POST /stocktakes/{id}/post` | `workflow_version: 2`; idempotency key. | Owner/Admin + view/approve at API and RPC. Still blocked while inventory posting is disabled. |
+| `POST /stocktakes/{id}/corrections` | Reason length 3–500; idempotency key length 1–80. | Owner/Admin + view/approve at API and RPC. Creates a linked correction draft only; no immediate posting. |
 
-This is role/action parity, not permission bypass: module grants, active tenant membership, location scope, RPC validation and RLS remain required. The new migration 050 is a proposed correction in this draft source, not an independently accepted or deployed migration. The database workflow in migrations 042–048 provides versioned templates, immutable event/count evidence, stale-review return, posted corrections, posting idempotency/serialization and correction lock ordering. The proposed v2 adapter exposes count, submit, review, post and linked correction; template and location/transfer APIs remain outside this route set. API unit tests use mocked RPC forwarding and do not constitute connected Auth/PostgREST acceptance.
+Option A is approved in Issue #34 comment #7182999526 and reconciled by C6 in #7183096535: Owner/Admin create; authorized Staff count and submit; Owner/Admin review, approve, post and create linked corrections. Membership, module/action grants, location scope, RLS, RPC validation, audit and idempotency remain required at both API and database layers.
 
-The HTTP stocktake interface is the approved adapter for consumers. Direct table mutation is not an acceptable substitute for an RPC workflow.
+HTTP error mapping: `42501`→403, `P0002`→404, `23514`/`22023`→422, `23505`/`55000`/`40001`→409. A `40001` stale conflict requires a new physical count before review/post. Invalid RPC response or transport failure is 503; request validation is 422.
+
+### Legacy compatibility and limits
+
+Legacy-shaped create/count/review/post/close/cancel routes retain their source-pinned legacy gates, including Admin-only legacy review/post/close/cancel. They are not the V2 adapter. V2 defines no close/cancel operation; use `review` with `return` for recount and explicit `post` only after authorized review. Do not invent a substitute route. Template and location/transfer APIs are outside this adapter.
+
+C6's early synthetic checkpoint is scoped, not full QA. Disposable real-PostgreSQL replay through migration 050, API/RPC permission parity, tenant/location isolation and connected local acceptance remain outstanding prerequisites. PGlite and mocked API forwarding do not satisfy these gates. No hosted/production use or connected stock-effect acceptance is implied.
 
 ## 5. POS and operational transaction boundary
 
