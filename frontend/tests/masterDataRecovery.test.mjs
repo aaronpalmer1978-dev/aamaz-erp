@@ -41,5 +41,6 @@ test('TPL search uses the existing query contract and cancels superseded reads',
   assert.ok(costingSource.includes('controller.signal'))
   assert.ok(costingSource.includes('controller.abort()'))
   assert.ok(costingSource.includes("role=\"status\">Loading TPL estimates…</p>"))
+  assert.ok(costingSource.includes("role=\"status\">{templateQuery.trim() ? 'No matching TPL estimates found.' : 'No TPL estimates saved yet.'}</p>"))
   assert.ok(costingSource.includes('Retry TPL search'))
 })
