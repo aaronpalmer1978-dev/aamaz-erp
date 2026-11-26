@@ -46,6 +46,10 @@ Verify own-ticket visibility and explicit Admin access, deny cross-tenant access
 
 The pilot will use agreed Australia/Perth support hours with a named primary and backup contact. Tickets received outside those hours wait until the next staffed window. Agree the exact coverage hours, contacts and acknowledgement/update targets before making external commitments. [SO-01 Owner approval](https://github.com/aaronpalmer1978-dev/aamaz-erp/issues/34#issuecomment-7183549959)
 
+## Ticket closure and routine updates
+
+A pilot ticket closes on customer confirmation or manual Support review. There is no automatic idle closure or fixed reopen deadline. Routine updates appear in the app, with optional brief email alerts. Customers sign in to see ticket details. Acceptance must cover both closure routes, reopen handling, email preferences and omission of ticket details from email. [SO-08 Owner approval](https://github.com/aaronpalmer1978-dev/aamaz-erp/issues/34#issuecomment-7183592494)
+
 ## Remaining questionnaire sections
 
 | Decision | Blueprint location |
@@ -53,6 +57,5 @@ The pilot will use agreed Australia/Perth support hours with a named primary and
 | SO-01 operational details, SO-06, SO-09 | Exact coverage details, pilot terms and service commitments |
 | SO-04, SO-05 | Retention, holds, providers and hosting |
 | SO-07, SO-10 | Incident authority and account recovery |
-| SO-08 | Notifications and closure/reopen rules |
 
 [Canonical Support decisions](https://github.com/aaronpalmer1978-dev/aamaz-erp/blob/59a279c9dd78df5648d1caec2ff98132e83621c0/docs/support-operations/DECISIONS_REQUIRED.md)
