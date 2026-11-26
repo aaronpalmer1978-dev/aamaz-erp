@@ -78,7 +78,10 @@ try {
     'SELECT public.aamaz_record_inventory_adjustment($1,$2,$3,$4,$5,$6)',
     [business, product, 5, 'Synthetic opening quantity', 'correction-opening', null]);
 
-  const original = await asUser('authenticated', staff,
+  await expectError('Staff cannot create a v2 stocktake even with explicit count permission', 'authenticated', staff,
+    'SELECT public.aamaz_create_stocktake_v2($1,$2,NULL,$3::uuid[],NULL,$4)', '42501',
+    [business, 'full', [product], 'correction-staff-create-denied']);
+  const original = await asUser('authenticated', owner,
     'SELECT public.aamaz_create_stocktake_v2($1,$2,NULL,$3::uuid[],NULL,$4) AS result',
     [business, 'full', [product], 'correction-original-create']);
   const originalId = original.rows[0].result.stocktake_id;

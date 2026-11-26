@@ -298,6 +298,307 @@ def test_duplicate_product_selection_is_rejected_before_database_call(monkeypatc
     assert calls == []
 
 
+def test_v2_stocktake_creation_is_owner_admin_only_and_forwards_scope(monkeypatch):
+    set_context('owner')
+    permission_rows(monkeypatch)
+    captured = {}
+
+    async def capture_rpc(name, token, payload):
+        captured.update(name=name, token=token, payload=payload)
+        return {'stocktake_id': OTHER, 'status': 'draft', 'line_count': 1, 'replayed': False}
+
+    monkeypatch.setattr(inventory, 'stocktake_rpc', capture_rpc)
+    with TestClient(__import__('main').app) as client:
+        response = client.request('POST',f'/api/business/{BUSINESS}/inventory/stocktakes', json={
+            'workflow_version': 2,
+            'workflow_type': 'full',
+            'product_ids': [OTHER],
+            'location_ids': [BUSINESS],
+            'idempotency_key': 'workflow-create-001',
+        })
+    assert response.status_code == 201
+    assert captured == {
+        'name': 'aamaz_create_stocktake_v2',
+        'token': 'test-token',
+        'payload': {
+            'p_business_id': BUSINESS,
+            'p_stocktake_type': 'full',
+            'p_template_revision_id': None,
+            'p_product_ids': [OTHER],
+            'p_location_ids': [BUSINESS],
+            'p_idempotency_key': 'workflow-create-001',
+        },
+    }
+
+    set_context('staff')
+    permission_rows(monkeypatch, [{
+        'module_key': 'inventory_products', 'can_view': True, 'can_create': True,
+    }])
+    calls = []
+
+    async def unexpected(*args, **kwargs):
+        calls.append(args)
+        raise AssertionError('Staff stocktake creation must be denied before the RPC')
+
+    monkeypatch.setattr(inventory, 'stocktake_rpc', unexpected)
+    with TestClient(__import__('main').app) as client:
+        response = client.request('POST',f'/api/business/{BUSINESS}/inventory/stocktakes', json={
+            'workflow_version': 2,
+            'workflow_type': 'full',
+            'product_ids': [OTHER],
+            'idempotency_key': 'staff-create-denied',
+        })
+    assert response.status_code == 403
+    assert calls == []
+
+
+def test_admin_with_create_permission_can_create_v2_stocktake(monkeypatch):
+    set_context('admin')
+    permission_rows(monkeypatch, [{
+        'module_key': 'inventory_products', 'can_view': True, 'can_create': True,
+    }])
+    captured = {}
+
+    async def capture_rpc(name, token, payload):
+        captured.update(name=name, token=token, payload=payload)
+        return {'stocktake_id': OTHER, 'status': 'draft', 'line_count': 1, 'replayed': False}
+
+    monkeypatch.setattr(inventory, 'stocktake_rpc', capture_rpc)
+    with TestClient(__import__('main').app) as client:
+        response = client.request('POST', f'/api/business/{BUSINESS}/inventory/stocktakes', json={
+            'workflow_version': 2,
+            'workflow_type': 'full',
+            'product_ids': [OTHER],
+            'idempotency_key': 'admin-create-v2',
+        })
+    assert response.status_code == 201
+    assert captured['name'] == 'aamaz_create_stocktake_v2'
+    assert captured['payload']['p_idempotency_key'] == 'admin-create-v2'
+
+
+def test_authorized_staff_count_uses_v2_rpc_and_caller_token(monkeypatch):
+    set_context('staff')
+    permission_rows(monkeypatch, [{
+        'module_key': 'inventory_products', 'can_view': True, 'can_create': True,
+    }])
+    captured = {}
+
+    async def capture_rpc(name, token, payload):
+        captured.update(name=name, token=token, payload=payload)
+        return {'stocktake_id': OTHER, 'status': 'counting', 'replayed': False}
+
+    monkeypatch.setattr(inventory, 'stocktake_rpc', capture_rpc)
+    with TestClient(__import__('main').app) as client:
+        response = client.request('POST',
+            f'/api/business/{BUSINESS}/inventory/stocktakes/{OTHER}/lines/{BUSINESS}/count',
+            json={'workflow_version': 2, 'counted_quantity': '3.250', 'idempotency_key': 'staff-count-001'},
+        )
+    assert response.status_code == 200
+    assert captured == {
+        'name': 'aamaz_save_stocktake_count_v2',
+        'token': 'test-token',
+        'payload': {
+            'p_business_id': BUSINESS,
+            'p_stocktake_id': OTHER,
+            'p_line_id': BUSINESS,
+            'p_observation_id': None,
+            'p_counted_quantity': '3.250',
+            'p_idempotency_key': 'staff-count-001',
+        },
+    }
+
+
+def test_staff_without_create_grant_cannot_count_or_submit(monkeypatch):
+    set_context('staff')
+    permission_rows(monkeypatch, [{'module_key': 'inventory_products', 'can_view': True, 'can_create': False}])
+    calls = []
+
+    async def unexpected(*args, **kwargs):
+        calls.append(args)
+        raise AssertionError('Unpermissioned stocktake action reached the database')
+
+    monkeypatch.setattr(inventory, 'stocktake_rpc', unexpected)
+    with TestClient(__import__('main').app) as client:
+        count = client.request('POST',
+            f'/api/business/{BUSINESS}/inventory/stocktakes/{OTHER}/lines/{OTHER}/count',
+            json={'workflow_version': 2, 'counted_quantity': '1', 'idempotency_key': 'staff-no-create-count'},
+        )
+        submit = client.request('POST',
+            f'/api/business/{BUSINESS}/inventory/stocktakes/{OTHER}/submit',
+            json={'idempotency_key': 'staff-no-create-submit'},
+        )
+    assert count.status_code == 403
+    assert submit.status_code == 403
+    assert calls == []
+
+
+def test_authorized_staff_can_submit_with_create_permission(monkeypatch):
+    set_context('staff')
+    permission_rows(monkeypatch, [{
+        'module_key': 'inventory_products', 'can_view': True, 'can_create': True,
+    }])
+    captured = {}
+
+    async def capture_rpc(name, token, payload):
+        captured.update(name=name, token=token, payload=payload)
+        return {'stocktake_id': OTHER, 'status': 'submitted', 'replayed': False}
+
+    monkeypatch.setattr(inventory, 'stocktake_rpc', capture_rpc)
+    with TestClient(__import__('main').app) as client:
+        response = client.request('POST',
+            f'/api/business/{BUSINESS}/inventory/stocktakes/{OTHER}/submit',
+            json={'idempotency_key': 'staff-submit-001'},
+        )
+    assert response.status_code == 200
+    assert captured == {
+        'name': 'aamaz_submit_stocktake_v2',
+        'token': 'test-token',
+        'payload': {
+            'p_business_id': BUSINESS,
+            'p_stocktake_id': OTHER,
+            'p_idempotency_key': 'staff-submit-001',
+        },
+    }
+
+
+def test_owner_can_review_v2_but_staff_cannot_even_with_approve_override(monkeypatch):
+    set_context('owner')
+    permission_rows(monkeypatch)
+    captured = {}
+
+    async def capture_rpc(name, token, payload):
+        captured.update(name=name, token=token, payload=payload)
+        return {'stocktake_id': OTHER, 'status': 'reviewed', 'replayed': False}
+
+    monkeypatch.setattr(inventory, 'stocktake_rpc', capture_rpc)
+    with TestClient(__import__('main').app) as client:
+        response = client.request('POST',
+            f'/api/business/{BUSINESS}/inventory/stocktakes/{OTHER}/review',
+            json={
+                'workflow_version': 2,
+                'decision': 'approve',
+                'comment': 'Synthetic variance checked',
+                'idempotency_key': 'owner-review-v2',
+            },
+        )
+    assert response.status_code == 200
+    assert captured == {
+        'name': 'aamaz_review_stocktake_v2',
+        'token': 'test-token',
+        'payload': {
+            'p_business_id': BUSINESS,
+            'p_stocktake_id': OTHER,
+            'p_decision': 'approve',
+            'p_comment': 'Synthetic variance checked',
+            'p_classifications': None,
+            'p_idempotency_key': 'owner-review-v2',
+        },
+    }
+
+    set_context('staff')
+    permission_rows(monkeypatch, [{
+        'module_key': 'inventory_products', 'can_view': True, 'can_approve': True,
+    }])
+    calls = []
+
+    async def unexpected(*args, **kwargs):
+        calls.append(args)
+        raise AssertionError('Staff review must be denied before the RPC')
+
+    monkeypatch.setattr(inventory, 'stocktake_rpc', unexpected)
+    with TestClient(__import__('main').app) as client:
+        response = client.request('POST',
+            f'/api/business/{BUSINESS}/inventory/stocktakes/{OTHER}/review',
+            json={'workflow_version': 2, 'decision': 'approve', 'comment': 'Denied', 'idempotency_key': 'staff-review-v2'},
+        )
+    assert response.status_code == 403
+    assert calls == []
+
+
+def test_owner_can_post_v2_and_staff_cannot_post(monkeypatch):
+    set_context('owner')
+    permission_rows(monkeypatch)
+    captured = {}
+
+    async def capture_rpc(name, token, payload):
+        captured.update(name=name, token=token, payload=payload)
+        return {'stocktake_id': OTHER, 'status': 'posted', 'posted_lines': 1, 'replayed': False}
+
+    monkeypatch.setattr(inventory, 'stocktake_rpc', capture_rpc)
+    with TestClient(__import__('main').app) as client:
+        response = client.request('POST',
+            f'/api/business/{BUSINESS}/inventory/stocktakes/{OTHER}/post',
+            json={'workflow_version': 2, 'idempotency_key': 'owner-post-v2'},
+        )
+    assert response.status_code == 200
+    assert captured['name'] == 'aamaz_post_stocktake_v2'
+    assert captured['payload']['p_idempotency_key'] == 'owner-post-v2'
+
+    set_context('staff')
+    permission_rows(monkeypatch, [{
+        'module_key': 'inventory_products', 'can_view': True, 'can_approve': True,
+    }])
+    calls = []
+
+    async def unexpected(*args, **kwargs):
+        calls.append(args)
+        raise AssertionError('Staff posting must be denied before the RPC')
+
+    monkeypatch.setattr(inventory, 'stocktake_rpc', unexpected)
+    with TestClient(__import__('main').app) as client:
+        response = client.request('POST',
+            f'/api/business/{BUSINESS}/inventory/stocktakes/{OTHER}/post',
+            json={'workflow_version': 2, 'idempotency_key': 'staff-post-v2'},
+        )
+    assert response.status_code == 403
+    assert calls == []
+
+
+def test_owner_can_create_linked_correction_but_staff_cannot(monkeypatch):
+    set_context('owner')
+    permission_rows(monkeypatch)
+    captured = {}
+
+    async def capture_rpc(name, token, payload):
+        captured.update(name=name, token=token, payload=payload)
+        return {'stocktake_id': OTHER, 'status': 'draft', 'line_count': 1, 'replayed': False}
+
+    monkeypatch.setattr(inventory, 'stocktake_rpc', capture_rpc)
+    with TestClient(__import__('main').app) as client:
+        response = client.request('POST',
+            f'/api/business/{BUSINESS}/inventory/stocktakes/{OTHER}/corrections',
+            json={'reason': 'Verified correction', 'idempotency_key': 'owner-correction-001'},
+        )
+    assert response.status_code == 201
+    assert captured == {
+        'name': 'aamaz_create_stocktake_correction',
+        'token': 'test-token',
+        'payload': {
+            'p_business_id': BUSINESS,
+            'p_original_stocktake_id': OTHER,
+            'p_reason': 'Verified correction',
+            'p_idempotency_key': 'owner-correction-001',
+        },
+    }
+
+    set_context('staff')
+    permission_rows(monkeypatch, [{'module_key': 'inventory_products', 'can_view': True, 'can_approve': True}])
+    calls = []
+
+    async def unexpected(*args, **kwargs):
+        calls.append(args)
+        raise AssertionError('Staff correction must be denied before the RPC')
+
+    monkeypatch.setattr(inventory, 'stocktake_rpc', unexpected)
+    with TestClient(__import__('main').app) as client:
+        response = client.request('POST',
+            f'/api/business/{BUSINESS}/inventory/stocktakes/{OTHER}/corrections',
+            json={'reason': 'Attempted by staff', 'idempotency_key': 'staff-correction-denied'},
+        )
+    assert response.status_code == 403
+    assert calls == []
+
+
 def test_count_api_preserves_blank_and_zero_and_uses_user_token(monkeypatch):
     set_context('owner')
     permission_rows(monkeypatch)

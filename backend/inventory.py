@@ -1,11 +1,11 @@
 """Business-scoped stock reads and default-off inventory adjustments."""
 from decimal import Decimal
-from typing import Annotated
+from typing import Annotated, Literal
 from uuid import UUID
 
 import httpx
 from fastapi import APIRouter, Depends, HTTPException
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from auth import get_current_business, get_current_user, get_settings, require_business_role
 from users import query_rows, require_module_action, require_module_view
@@ -104,14 +104,18 @@ async def post_adjustment(business_id: UUID, token: str, request: InventoryAdjus
 
 class StocktakeCreate(BaseModel):
     model_config = ConfigDict(extra='forbid')
-    product_ids: list[UUID] = Field(min_length=1, max_length=500)
+    workflow_version: Literal[2] | None = None
+    workflow_type: Literal['full', 'quick', 'custom'] | None = None
+    template_revision_id: UUID | None = None
+    product_ids: list[UUID] | None = Field(default=None, max_length=500)
+    location_ids: list[UUID] | None = Field(default=None, max_length=100)
     idempotency_key: str = Field(min_length=1, max_length=100)
 
-    @field_validator('product_ids')
+    @field_validator('product_ids', 'location_ids')
     @classmethod
-    def unique_products(cls, value: list[UUID]) -> list[UUID]:
-        if len(value) != len(set(value)):
-            raise ValueError('Each product may be selected once')
+    def unique_selection(cls, value: list[UUID] | None) -> list[UUID] | None:
+        if value is not None and len(value) != len(set(value)):
+            raise ValueError('Each selected item may be included once')
         return value
 
     @field_validator('idempotency_key', mode='before')
@@ -119,11 +123,27 @@ class StocktakeCreate(BaseModel):
     def trim_key(cls, value):
         return value.strip() if isinstance(value, str) else value
 
+    @model_validator(mode='after')
+    def validate_workflow_shape(self):
+        if self.workflow_version == 2:
+            if self.workflow_type is None:
+                raise ValueError('Workflow type is required for a version 2 stocktake')
+            if self.workflow_type == 'custom' and self.template_revision_id is None:
+                raise ValueError('Custom stocktakes require a template revision')
+            if self.workflow_type != 'custom' and self.template_revision_id is not None:
+                raise ValueError('Only custom stocktakes may reference a template revision')
+        elif self.workflow_type is not None or self.template_revision_id is not None or self.location_ids is not None:
+            raise ValueError('Workflow options require workflow_version 2')
+        elif self.product_ids is None or not self.product_ids:
+            raise ValueError('At least one product is required for a legacy stocktake')
+        return self
+
 
 class StocktakeCount(BaseModel):
     model_config = ConfigDict(extra='forbid')
     counted_quantity: Decimal | None
     idempotency_key: str = Field(min_length=1, max_length=110)
+    workflow_version: Literal[2] | None = None
 
     @field_validator('counted_quantity')
     @classmethod
@@ -142,13 +162,17 @@ class StocktakeCount(BaseModel):
 
 class StocktakeReview(BaseModel):
     model_config = ConfigDict(extra='forbid')
-    selected_line_ids: list[UUID] = Field(min_length=1, max_length=500)
+    selected_line_ids: list[UUID] | None = Field(default=None, min_length=1, max_length=500)
+    workflow_version: Literal[2] | None = None
+    decision: Literal['approve', 'return', 'reject'] | None = None
+    comment: str | None = Field(default=None, max_length=500)
+    classifications: list[dict] | None = Field(default=None, max_length=500)
     idempotency_key: str = Field(min_length=1, max_length=110)
 
     @field_validator('selected_line_ids')
     @classmethod
-    def unique_lines(cls, value: list[UUID]) -> list[UUID]:
-        if len(value) != len(set(value)):
+    def unique_lines(cls, value: list[UUID] | None) -> list[UUID] | None:
+        if value is not None and len(value) != len(set(value)):
             raise ValueError('Each stocktake line may be selected once')
         return value
 
@@ -157,10 +181,25 @@ class StocktakeReview(BaseModel):
     def trim_key(cls, value):
         return value.strip() if isinstance(value, str) else value
 
+    @field_validator('comment', mode='before')
+    @classmethod
+    def trim_comment(cls, value):
+        return value.strip() if isinstance(value, str) else value
+
+    @model_validator(mode='after')
+    def validate_review_shape(self):
+        if self.workflow_version == 2:
+            if self.decision is None or self.selected_line_ids is not None:
+                raise ValueError('Version 2 review requires a decision and does not accept selected_line_ids')
+        elif self.selected_line_ids is None or self.decision is not None or self.classifications is not None:
+            raise ValueError('Legacy review requires selected_line_ids; workflow options require version 2')
+        return self
+
 
 class StocktakeAction(BaseModel):
     model_config = ConfigDict(extra='forbid')
     idempotency_key: str = Field(min_length=1, max_length=110)
+    workflow_version: Literal[2] | None = None
 
     @field_validator('idempotency_key', mode='before')
     @classmethod
@@ -174,6 +213,17 @@ class StocktakeCancel(StocktakeAction):
     @field_validator('reason', mode='before')
     @classmethod
     def trim_reason(cls, value):
+        return value.strip() if isinstance(value, str) else value
+
+
+class StocktakeCorrection(BaseModel):
+    model_config = ConfigDict(extra='forbid')
+    reason: str = Field(min_length=3, max_length=500)
+    idempotency_key: str = Field(min_length=1, max_length=80)
+
+    @field_validator('reason', 'idempotency_key', mode='before')
+    @classmethod
+    def trim_correction_text(cls, value):
         return value.strip() if isinstance(value, str) else value
 
 
@@ -261,8 +311,14 @@ async def link_physical_item(
     return result
 
 
-def require_stocktake_role(business_id: UUID, business: dict, *, admin_only: bool = False) -> dict:
-    roles = {'admin'} if admin_only else {'owner', 'admin'}
+def require_stocktake_role(
+    business_id: UUID,
+    business: dict,
+    *,
+    admin_only: bool = False,
+    allowed_roles: set[str] | None = None,
+) -> dict:
+    roles = allowed_roles if allowed_roles is not None else ({'admin'} if admin_only else {'owner', 'admin'})
     return require_business_role(str(business_id), roles, business)
 
 
@@ -483,9 +539,20 @@ async def create_stocktake(
     require_stocktake_role(business_id, business)
     await require_module_view(business_id, user, business, 'inventory_products')
     await require_module_action(business_id, user, business, 'inventory_products', 'create')
+    if request.workflow_version == 2:
+        return await stocktake_rpc('aamaz_create_stocktake_v2', user['access_token'], {
+            'p_business_id': str(business_id),
+            'p_stocktake_type': request.workflow_type,
+            'p_template_revision_id': (
+                str(request.template_revision_id) if request.template_revision_id else None
+            ),
+            'p_product_ids': [str(item) for item in request.product_ids] if request.product_ids else None,
+            'p_location_ids': [str(item) for item in request.location_ids] if request.location_ids else None,
+            'p_idempotency_key': request.idempotency_key,
+        })
     return await stocktake_rpc('aamaz_create_stocktake', user['access_token'], {
         'p_business_id': str(business_id),
-        'p_product_ids': [str(item) for item in request.product_ids],
+        'p_product_ids': [str(item) for item in request.product_ids or []],
         'p_idempotency_key': request.idempotency_key,
     })
 
@@ -499,9 +566,20 @@ async def save_stocktake_count(
     user: Annotated[dict, Depends(get_current_user)],
     business: Annotated[dict, Depends(get_current_business)],
 ):
-    require_stocktake_role(business_id, business)
     await require_module_view(business_id, user, business, 'inventory_products')
     await require_module_action(business_id, user, business, 'inventory_products', 'create')
+    if request.workflow_version == 2:
+        return await stocktake_rpc('aamaz_save_stocktake_count_v2', user['access_token'], {
+            'p_business_id': str(business_id),
+            'p_stocktake_id': str(stocktake_id),
+            'p_line_id': str(line_id),
+            'p_observation_id': None,
+            'p_counted_quantity': (
+                str(request.counted_quantity) if request.counted_quantity is not None else None
+            ),
+            'p_idempotency_key': request.idempotency_key,
+        })
+    require_stocktake_role(business_id, business)
     return await stocktake_rpc('aamaz_save_stocktake_count', user['access_token'], {
         'p_business_id': str(business_id),
         'p_stocktake_id': str(stocktake_id),
@@ -509,6 +587,48 @@ async def save_stocktake_count(
         'p_counted_quantity': (
             str(request.counted_quantity) if request.counted_quantity is not None else None
         ),
+        'p_idempotency_key': request.idempotency_key,
+    })
+
+
+@router.post('/stocktakes/{stocktake_id}/observations/{observation_id}/count')
+async def save_stocktake_observation_count(
+    business_id: UUID,
+    stocktake_id: UUID,
+    observation_id: UUID,
+    request: StocktakeCount,
+    user: Annotated[dict, Depends(get_current_user)],
+    business: Annotated[dict, Depends(get_current_business)],
+):
+    if request.workflow_version != 2:
+        raise HTTPException(status_code=422, detail='Aggregate observations require workflow_version 2')
+    await require_module_view(business_id, user, business, 'inventory_products')
+    await require_module_action(business_id, user, business, 'inventory_products', 'create')
+    return await stocktake_rpc('aamaz_save_stocktake_count_v2', user['access_token'], {
+        'p_business_id': str(business_id),
+        'p_stocktake_id': str(stocktake_id),
+        'p_line_id': None,
+        'p_observation_id': str(observation_id),
+        'p_counted_quantity': (
+            str(request.counted_quantity) if request.counted_quantity is not None else None
+        ),
+        'p_idempotency_key': request.idempotency_key,
+    })
+
+
+@router.post('/stocktakes/{stocktake_id}/submit')
+async def submit_stocktake(
+    business_id: UUID,
+    stocktake_id: UUID,
+    request: StocktakeAction,
+    user: Annotated[dict, Depends(get_current_user)],
+    business: Annotated[dict, Depends(get_current_business)],
+):
+    await require_module_view(business_id, user, business, 'inventory_products')
+    await require_module_action(business_id, user, business, 'inventory_products', 'create')
+    return await stocktake_rpc('aamaz_submit_stocktake_v2', user['access_token'], {
+        'p_business_id': str(business_id),
+        'p_stocktake_id': str(stocktake_id),
         'p_idempotency_key': request.idempotency_key,
     })
 
@@ -521,13 +641,25 @@ async def review_stocktake(
     user: Annotated[dict, Depends(get_current_user)],
     business: Annotated[dict, Depends(get_current_business)],
 ):
-    require_stocktake_role(business_id, business, admin_only=True)
+    if request.workflow_version == 2:
+        require_stocktake_role(business_id, business, allowed_roles={'owner', 'admin'})
+    else:
+        require_stocktake_role(business_id, business, admin_only=True)
     await require_module_view(business_id, user, business, 'inventory_products')
     await require_module_action(business_id, user, business, 'inventory_products', 'approve')
+    if request.workflow_version == 2:
+        return await stocktake_rpc('aamaz_review_stocktake_v2', user['access_token'], {
+            'p_business_id': str(business_id),
+            'p_stocktake_id': str(stocktake_id),
+            'p_decision': request.decision,
+            'p_comment': request.comment or '',
+            'p_classifications': request.classifications,
+            'p_idempotency_key': request.idempotency_key,
+        })
     return await stocktake_rpc('aamaz_review_stocktake', user['access_token'], {
         'p_business_id': str(business_id),
         'p_stocktake_id': str(stocktake_id),
-        'p_selected_line_ids': [str(item) for item in request.selected_line_ids],
+        'p_selected_line_ids': [str(item) for item in request.selected_line_ids or []],
         'p_idempotency_key': request.idempotency_key,
     })
 
@@ -540,12 +672,40 @@ async def post_stocktake(
     user: Annotated[dict, Depends(get_current_user)],
     business: Annotated[dict, Depends(get_current_business)],
 ):
-    require_stocktake_role(business_id, business, admin_only=True)
+    if request.workflow_version == 2:
+        require_stocktake_role(business_id, business, allowed_roles={'owner', 'admin'})
+    else:
+        require_stocktake_role(business_id, business, admin_only=True)
     await require_module_view(business_id, user, business, 'inventory_products')
     await require_module_action(business_id, user, business, 'inventory_products', 'approve')
+    if request.workflow_version == 2:
+        return await stocktake_rpc('aamaz_post_stocktake_v2', user['access_token'], {
+            'p_business_id': str(business_id),
+            'p_stocktake_id': str(stocktake_id),
+            'p_idempotency_key': request.idempotency_key,
+        })
     return await stocktake_rpc('aamaz_post_stocktake', user['access_token'], {
         'p_business_id': str(business_id),
         'p_stocktake_id': str(stocktake_id),
+        'p_idempotency_key': request.idempotency_key,
+    })
+
+
+@router.post('/stocktakes/{stocktake_id}/corrections', status_code=201)
+async def create_stocktake_correction(
+    business_id: UUID,
+    stocktake_id: UUID,
+    request: StocktakeCorrection,
+    user: Annotated[dict, Depends(get_current_user)],
+    business: Annotated[dict, Depends(get_current_business)],
+):
+    require_stocktake_role(business_id, business, allowed_roles={'owner', 'admin'})
+    await require_module_view(business_id, user, business, 'inventory_products')
+    await require_module_action(business_id, user, business, 'inventory_products', 'approve')
+    return await stocktake_rpc('aamaz_create_stocktake_correction', user['access_token'], {
+        'p_business_id': str(business_id),
+        'p_original_stocktake_id': str(stocktake_id),
+        'p_reason': request.reason,
         'p_idempotency_key': request.idempotency_key,
     })
 

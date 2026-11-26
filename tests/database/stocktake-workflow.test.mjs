@@ -134,8 +134,23 @@ try {
   await expectError('tenant cannot create a stocktake for another business', 'authenticated', ownerA,
     'SELECT public.aamaz_create_stocktake_v2($1,$2,$3,$4::uuid[],$5::uuid[],$6)', '42501',
     [businessB, 'full', null, [productB], null, 'cross-tenant-stocktake']);
+  await expectError('staff cannot create a stocktake even with explicit count permission', 'authenticated', staffA,
+    'SELECT public.aamaz_create_stocktake_v2($1,$2,$3,$4::uuid[],$5::uuid[],$6)', '42501',
+    [businessA, 'full', null, [productA], null, 'staff-create-stocktake-denied']);
+  await expectError('authenticated staff cannot call the retained unguarded implementation directly', 'authenticated', staffA,
+    'SELECT public.aamaz_create_stocktake_v2_unrestricted($1,$2,$3,$4::uuid[],$5::uuid[],$6)', '42501',
+    [businessA, 'full', null, [productA], null, 'staff-unrestricted-create-denied']);
 
-  const full = await asUser('authenticated', staffA,
+  const adminCreated = await asUser('authenticated', adminA,
+    'SELECT public.aamaz_create_stocktake_v2($1,$2,$3,$4::uuid[],$5::uuid[],$6) AS result',
+    [businessA, 'full', null, [productA], null, 'admin-stocktake-create-001']);
+  check('Admin can create a v2 stocktake through the guarded RPC',
+    adminCreated.rows[0].result.status === 'draft' && adminCreated.rows[0].result.replayed === false);
+  await asUser('authenticated', adminA,
+    'SELECT public.aamaz_cancel_stocktake_v2($1,$2,$3,$4)',
+    [businessA, adminCreated.rows[0].result.stocktake_id, 'Synthetic role-parity setup complete', 'admin-stocktake-create-cleanup']);
+
+  const full = await asUser('authenticated', ownerA,
     'SELECT public.aamaz_create_stocktake_v2($1,$2,$3,$4::uuid[],$5::uuid[],$6) AS result',
     [businessA, 'custom', revision1, null, null, 'stocktake-full-001']);
   const fullId = full.rows[0].result.stocktake_id;
@@ -201,7 +216,7 @@ try {
   check('a stocktake at one location leaves another location untouched', secondLocationAfterFull.rows[0].quantity_on_hand === '2.000');
   await asUser('authenticated', ownerA,
     'SELECT public.aamaz_close_stocktake($1,$2,$3)', [businessA, fullId, 'stocktake-close-full']);
-  const quick = await asUser('authenticated', staffA,
+  const quick = await asUser('authenticated', ownerA,
     'SELECT public.aamaz_create_stocktake_v2($1,$2,$3,$4::uuid[],$5::uuid[],$6) AS result',
     [businessA, 'quick', null, [productA], null, 'stocktake-quick-001']);
   const quickId = quick.rows[0].result.stocktake_id;
@@ -266,7 +281,7 @@ try {
   await asUser('authenticated', ownerA,
     'SELECT public.aamaz_close_stocktake($1,$2,$3)', [businessA, quickId, 'stocktake-close-quick']);
 
-  const fullAll = await asUser('authenticated', staffA,
+  const fullAll = await asUser('authenticated', ownerA,
     'SELECT public.aamaz_create_stocktake_v2($1,$2,$3,$4::uuid[],$5::uuid[],$6) AS result',
     [businessA, 'full', null, null, null, 'stocktake-full-all-001']);
   const fullAllId = fullAll.rows[0].result.stocktake_id;
@@ -295,7 +310,7 @@ try {
   await asUser('authenticated', ownerA,
     'SELECT public.aamaz_close_stocktake($1,$2,$3)', [businessA, fullAllId, 'full-all-close']);
 
-  const rejectTake = await asUser('authenticated', staffA,
+  const rejectTake = await asUser('authenticated', ownerA,
     'SELECT public.aamaz_create_stocktake_v2($1,$2,$3,$4::uuid[],$5::uuid[],$6) AS result',
     [businessA, 'quick', null, [productA], null, 'stocktake-reject-001']);
   const rejectId = rejectTake.rows[0].result.stocktake_id;
@@ -315,7 +330,7 @@ try {
   check('Admin rejection is audited as a terminal no-post decision', rejectStatus === 'rejected'
     && movementsAfterReject === movementsBeforeReject);
 
-  const staleTake = await asUser('authenticated', staffA,
+  const staleTake = await asUser('authenticated', ownerA,
     'SELECT public.aamaz_create_stocktake_v2($1,$2,$3,$4::uuid[],$5::uuid[],$6) AS result',
     [businessA, 'full', null, [productA], null, 'stocktake-stale-post-001']);
   const staleId = staleTake.rows[0].result.stocktake_id;

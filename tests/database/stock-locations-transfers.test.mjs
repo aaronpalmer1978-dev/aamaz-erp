@@ -88,6 +88,7 @@ try {
     stocktakeTemplatesMigration, stocktakeWorkflowRpcsMigration, stocktakeStaleReviewMigration,
     trackingModeConversionMigration, stocktakeCorrectionMigration,
     stocktakePostSerializationMigration, correctionLockOrderMigration,
+    '202611260050_stocktake_create_owner_admin_gate.sql',
   ].includes(name))) {
     await db.exec(await readFile(path.join(repo, 'supabase', 'migrations', migration), 'utf8'));
   }
