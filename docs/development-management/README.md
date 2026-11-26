@@ -19,3 +19,5 @@ Read in order:
 - Never equate local synthetic/PGlite testing with PostgreSQL concurrency, hosted Auth/PostgREST, integration or release acceptance.
 - This initial snapshot is **as of 2026-11-19** and is deliberately limited to verifiable records and user-reported workstream activation.
 - Update only through reviewable documentation changes. Never silently overwrite history.
+
+[Phase 1 · AAMAZ Operational ERP](./PHASE_1_OPERATIONAL_ERP.md) is the primary development programme for Shared Core and Modules 1–3. It contains the function progress register, proposed Codex launch sequence, workflow acceptance and pilot readiness.
