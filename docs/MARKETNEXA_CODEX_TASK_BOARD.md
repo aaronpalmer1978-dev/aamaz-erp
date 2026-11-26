@@ -5,6 +5,17 @@
 **Board source:** [`codex/marketnexa-coordination-baseline`](https://github.com/aaronpalmer1978-dev/aamaz-erp/tree/codex/marketnexa-coordination-baseline), draft PR [#35](https://github.com/aaronpalmer1978-dev/aamaz-erp/pull/35)
 **Use:** Coordination snapshot for the separate authoritative GitHub issues and PRs. This board does not authorize work, change business rules, or make unpublished local changes available to other sessions.
 
+## Owner decision — Section-based development adopted across C1–C7
+
+The Owner approved section ownership and consolidated QA within existing P1–P5 authority for the existing Windows Codex sessions. Retain existing assignments, worktrees, exact source heads and scoped QA evidence. Reuse current review threads. Continue approved independent work while another slice is blocked or awaiting QA.
+
+- C1 owns Core, platform security and combined integration through 048. Use PR #97 as the published combined reference. Continue C1-MIG-01 separately under proposal-only authority for the reported audit gap. Keep 049 excluded.
+- C2 owns product/customer/supplier and procurement preparation. C3 owns local synthetic Support and the operator workspace. C4 owns the product-only no-write Market POS and event-close workflow. C5 owns opening stock and the Stage 2 inventory and stocktake workflow.
+- C6 independently reviews the exact section head at completion. Require earlier checkpoints when changes affect security or tenant isolation, migrations or shared contracts, persistent stock or finances, or downstream work that relies on those changes. Batch compatible findings and corrections, then retest the affected behavior on the corrected head.
+- C7 maps existing claims into section rows, coordinates a single writer for shared paths, records material changes and batches genuine Owner decisions. Avoid duplicating work, reviews or status records.
+
+Developers test continuously and fix defects within their approved boundaries. Stage 2 connected work waits for the applicable adapter, role-parity and contract gates. Existing Owner approval, independent QA, migration, financial integrity, merge, deployment, release and hosted/live gates apply. Stage 3 activation, new business rules and expanded shared contracts require separate authorization.
+
 ## P1–P5 first development cycle — 26 November 2026 (Perth)
 
 Git refs and commit contents were verified. GitHub denied Issue #34 and review API access from this session. C6 outcomes below are Owner-supplied unless separately confirmed from the live review by the lane owner.
