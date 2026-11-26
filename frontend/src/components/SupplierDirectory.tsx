@@ -1,8 +1,11 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Archive, ClipboardList, Edit3, RotateCcw, Truck, X } from 'lucide-react'
 import type { BusinessContext } from './AuthGate'
 import { supabase } from '../lib/supabase'
 import { MASTER_DATA_PAGE_SIZE, buildMasterDataPageParams, nextPageOffset, pageNumber, previousPageOffset } from '../lib/masterDataPaging'
+import { scheduleDebouncedValue } from '../lib/debounce'
+import { useAccessibleDialog } from '../hooks/useAccessibleDialog'
+import { requiredTextError } from '../lib/masterDataValidation'
 import './SupplierDirectory.css'
 
 type Supplier = {
@@ -66,66 +69,107 @@ async function api<T>(path: string, method = 'GET', body?: unknown): Promise<T> 
 export default function SupplierDirectory({ business }: { business: BusinessContext }) {
   const [suppliers, setSuppliers] = useState<Supplier[]>([])
   const [query, setQuery] = useState('')
+  const [searchQuery, setSearchQuery] = useState('')
+  const [searchRevision, setSearchRevision] = useState(0)
+  const [searchPending, setSearchPending] = useState(false)
+  const cancelSearchTimer = useRef<(() => void) | null>(null)
   const [includeInactive, setIncludeInactive] = useState(false)
   const [pageOffset, setPageOffset] = useState(0)
   const [hasMore, setHasMore] = useState(false)
   const [loading, setLoading] = useState(true)
+  const [listError, setListError] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
   const [editingId, setEditingId] = useState('')
   const [form, setForm] = useState<FormValues>(emptyForm)
+  const [supplierNameError, setSupplierNameError] = useState('')
+  const supplierNameInputRef = useRef<HTMLInputElement>(null)
   const [auditSupplier, setAuditSupplier] = useState<Supplier | null>(null)
   const [events, setEvents] = useState<SupplierEvent[]>([])
   const [auditError, setAuditError] = useState('')
+  const [auditLoading, setAuditLoading] = useState(false)
+  const { dialogRef: auditDialogRef, initialFocusRef: auditCloseRef } = useAccessibleDialog(
+    auditSupplier !== null,
+    () => setAuditSupplier(null),
+  )
 
   const root = '/api/business/' + business.id
   const canManage = business.role === 'owner'
 
+  function updateSearch(value: string) {
+    setQuery(value)
+    setLoading(true)
+    setError('')
+    setSearchPending(true)
+    cancelSearchTimer.current?.()
+    cancelSearchTimer.current = scheduleDebouncedValue(value, 250, settledQuery => {
+      cancelSearchTimer.current = null
+      setSearchQuery(settledQuery)
+      setPageOffset(0)
+      setSearchRevision(revision => revision + 1)
+      setSearchPending(false)
+    })
+  }
+
+  useEffect(() => () => cancelSearchTimer.current?.(), [])
+
   const reload = useCallback(async () => {
+    setLoading(true)
     if (!canManage) {
       setSuppliers([])
       setLoading(false)
       return
     }
+    if (searchPending) {
+      setLoading(false)
+      return
+    }
     try {
-      const params = buildMasterDataPageParams(query, includeInactive, pageOffset)
+      const params = buildMasterDataPageParams(searchQuery, includeInactive, pageOffset)
       const suffix = params.size ? '?' + params.toString() : ''
       const result = await api<SupplierResponse>(root + '/suppliers' + suffix)
       setSuppliers(result.suppliers)
       setHasMore(result.has_more)
       setError('')
+      setListError('')
     } catch (caught) {
       setSuppliers([])
       setHasMore(false)
-      setError(caught instanceof Error ? caught.message : 'Unable to load suppliers')
+      const message = caught instanceof Error ? caught.message : 'Unable to load suppliers'
+      setError(message)
+      setListError(message)
     } finally {
       setLoading(false)
     }
-  }, [canManage, includeInactive, pageOffset, query, root])
+  }, [canManage, includeInactive, pageOffset, root, searchPending, searchQuery])
 
   useEffect(() => {
     let current = true
     if (!canManage) return () => { current = false }
-    const params = buildMasterDataPageParams(query, includeInactive, pageOffset)
+    if (searchPending) return () => { current = false }
+    const params = buildMasterDataPageParams(searchQuery, includeInactive, pageOffset)
     const suffix = params.size ? '?' + params.toString() : ''
     void api<SupplierResponse>(root + '/suppliers' + suffix)
       .then(result => {
-        if (current) { setSuppliers(result.suppliers); setHasMore(result.has_more); setError('') }
+        if (current) { setSuppliers(result.suppliers); setHasMore(result.has_more); setError(''); setListError('') }
       })
       .catch(caught => {
         if (current) {
           setSuppliers([])
           setHasMore(false)
-          setError(caught instanceof Error ? caught.message : 'Unable to load suppliers')
+          const message = caught instanceof Error ? caught.message : 'Unable to load suppliers'
+          setError(message)
+          setListError(message)
         }
       })
       .finally(() => { if (current) setLoading(false) })
     return () => { current = false }
-  }, [canManage, includeInactive, pageOffset, query, root])
+  }, [canManage, includeInactive, pageOffset, root, searchPending, searchQuery, searchRevision])
 
   async function refreshFromFirstPage() {
     setLoading(true)
+    setListError('')
     if (pageOffset !== 0) {
       setPageOffset(0)
       return
@@ -146,16 +190,25 @@ export default function SupplierDirectory({ business }: { business: BusinessCont
     })
     setNotice('')
     setError('')
+    setSupplierNameError('')
   }
 
   function cancelEdit() {
     setEditingId('')
     setForm(emptyForm())
+    setSupplierNameError('')
   }
 
   async function saveSupplier(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (!canManage || busy) return
+    const nameError = requiredTextError(form.supplier_name, 'Supplier name')
+    if (nameError) {
+      setSupplierNameError(nameError)
+      supplierNameInputRef.current?.focus()
+      return
+    }
+    setSupplierNameError('')
     setBusy(true)
     setError('')
     setNotice('')
@@ -206,11 +259,14 @@ export default function SupplierDirectory({ business }: { business: BusinessCont
     setAuditSupplier(supplier)
     setEvents([])
     setAuditError('')
+    setAuditLoading(true)
     try {
       const result = await api<AuditResponse>(root + '/suppliers/' + supplier.id + '/audit')
       setEvents(result.events)
     } catch (caught) {
       setAuditError(caught instanceof Error ? caught.message : 'Unable to load supplier history')
+    } finally {
+      setAuditLoading(false)
     }
   }
 
@@ -232,14 +288,14 @@ export default function SupplierDirectory({ business }: { business: BusinessCont
         <span className="sd-chip"><Truck size={16} /> Owner access only</span>
       </header>
 
-      {error && <div className="sd-message sd-error" role="alert">{error}</div>}
+      {error && <div className="sd-message sd-error" role="alert">{error}{listError && listError === error && <button className="sd-button sd-secondary" type="button" onClick={() => void reload()} disabled={loading || searchPending}>Retry supplier list</button>}</div>}
       {notice && <div className="sd-message sd-success" role="status">{notice}</div>}
 
       <section className="sd-panel" aria-labelledby="sd-form-title">
         <h3 id="sd-form-title">{editingId ? 'Edit supplier' : 'Add a supplier'}</h3>
         <form className="sd-form" onSubmit={saveSupplier}>
           <div className="sd-fields">
-            <label>Supplier name<input required maxLength={160} value={form.supplier_name} onChange={event => setForm({ ...form, supplier_name: event.target.value })} /></label>
+            <label>Supplier name<input ref={supplierNameInputRef} required maxLength={160} aria-invalid={Boolean(supplierNameError)} aria-describedby={supplierNameError ? 'sd-supplier-name-error' : undefined} value={form.supplier_name} onChange={event => { const value = event.target.value; setForm({ ...form, supplier_name: value }); if (value.trim()) setSupplierNameError('') }} />{supplierNameError && <span id="sd-supplier-name-error" className="sd-field-error">{supplierNameError}</span>}</label>
             <label>Source supplier ID<input maxLength={64} value={form.source_supplier_id} onChange={event => setForm({ ...form, source_supplier_id: event.target.value })} /></label>
             <label>Legacy supplier ID<input maxLength={64} value={form.legacy_supplier_id} onChange={event => setForm({ ...form, legacy_supplier_id: event.target.value })} /></label>
             <label>Website<input maxLength={500} value={form.website} onChange={event => setForm({ ...form, website: event.target.value })} /></label>
@@ -256,14 +312,14 @@ export default function SupplierDirectory({ business }: { business: BusinessCont
 
       <section className="sd-panel" aria-label="Supplier list">
         <div className="sd-toolbar">
-          <label className="sd-search">Search name or supplier ID<input value={query} onChange={event => { setLoading(true); setError(''); setPageOffset(0); setQuery(event.target.value) }} maxLength={80} /></label>
+          <label className="sd-search">Search name or supplier ID<input value={query} onChange={event => updateSearch(event.target.value)} maxLength={80} /></label>
           <label className="sd-toggle"><input type="checkbox" checked={includeInactive} onChange={event => { setLoading(true); setError(''); setPageOffset(0); setIncludeInactive(event.target.checked) }} /> Include inactive</label>
         </div>
-        <div className="sd-table-wrap">
+        <div className="sd-table-wrap" aria-busy={loading}>
           <table className="sd-table">
             <thead><tr><th>Supplier</th><th>Contact</th><th>State</th><th>Updated</th><th>Actions</th></tr></thead>
             <tbody>
-              {loading ? <tr><td colSpan={5}>Loading suppliers…</td></tr> : suppliers.map(supplier => (
+              {loading ? <tr><td colSpan={5}><span role="status">Loading suppliers…</span></td></tr> : suppliers.map(supplier => (
                 <tr key={supplier.id} className={!supplier.is_active ? 'sd-inactive' : ''}>
                   <td><strong>{supplier.supplier_name}</strong>{supplier.source_supplier_id && <small>ID: {supplier.source_supplier_id}</small>}{supplier.legacy_supplier_id && <small>Legacy ID: {supplier.legacy_supplier_id}</small>}{supplier.website && <small>{supplier.website}</small>}</td>
                   <td>{supplier.contact_name && <strong>{supplier.contact_name}</strong>}{supplier.email && <small>{supplier.email}</small>}{supplier.phone && <small>{supplier.phone}</small>}{!supplier.contact_name && !supplier.email && !supplier.phone && '—'}</td>
@@ -278,7 +334,7 @@ export default function SupplierDirectory({ business }: { business: BusinessCont
                   </td>
                 </tr>
               ))}
-              {!loading && suppliers.length === 0 && <tr><td colSpan={5}>No suppliers found.</td></tr>}
+              {!loading && suppliers.length === 0 && <tr><td colSpan={5}><span role="status">No suppliers found.</span></td></tr>}
             </tbody>
           </table>
         </div>
@@ -292,9 +348,9 @@ export default function SupplierDirectory({ business }: { business: BusinessCont
 
       {auditSupplier && (
         <div className="sd-modal-backdrop" role="presentation" onMouseDown={event => { if (event.target === event.currentTarget) setAuditSupplier(null) }}>
-          <section className="sd-modal" role="dialog" aria-modal="true" aria-labelledby="sd-audit-title">
-            <header><div><p className="sd-eyebrow">SUPPLIER HISTORY</p><h3 id="sd-audit-title">{auditSupplier.supplier_name}</h3></div><button type="button" className="sd-icon-button" onClick={() => setAuditSupplier(null)} aria-label="Close history"><X size={18} /></button></header>
-            {auditError ? <div className="sd-message sd-error" role="alert">{auditError}</div> : events.length ? <ol className="sd-events">
+          <section ref={auditDialogRef} className="sd-modal" role="dialog" aria-modal="true" aria-labelledby="sd-audit-title" tabIndex={-1}>
+            <header><div><p className="sd-eyebrow">SUPPLIER HISTORY</p><h3 id="sd-audit-title">{auditSupplier.supplier_name}</h3></div><button ref={auditCloseRef} type="button" className="sd-icon-button" onClick={() => setAuditSupplier(null)} aria-label="Close history"><X size={18} /></button></header>
+            {auditLoading ? <p className="sd-muted" role="status">Loading supplier history…</p> : auditError ? <div className="sd-message sd-error" role="alert">{auditError}<button className="sd-button sd-secondary" type="button" onClick={() => void showAudit(auditSupplier)}>Retry supplier history</button></div> : events.length ? <ol className="sd-events">
               {events.map(item => <li key={item.id}><strong>{item.action.replace('supplier_', '')}</strong><time>{new Date(item.created_at).toLocaleString()}</time><small>Changed: {item.details.changed_fields?.join(', ') || '—'}</small><small>Actor: {item.actor_user_id ?? 'Unavailable'}</small></li>)}
             </ol> : <p className="sd-muted">No history events found.</p>}
           </section>

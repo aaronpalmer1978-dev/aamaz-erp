@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import { ClipboardList, LoaderCircle, Plus, RefreshCw, X } from 'lucide-react'
 import type { BusinessContext } from './AuthGate'
 import { supabase } from '../lib/supabase'
+import { decimalProduct, isPositiveProcurementQuantity, saveDraftThenRefresh } from '../lib/procurementPlanDrafts'
 import './ProcurementPlanDrafts.css'
 
 type SupplierItem = {
@@ -39,20 +40,7 @@ type PlanResponse = { plan_drafts: PlanDraft[]; limit: number; offset: number; h
 const BASE = 'http://127.0.0.1:8000'
 const ITEM_PAGE_SIZE = 50
 const PLAN_PAGE_SIZE = 10
-const QUANTITY_INPUT = /^(?:0|[1-9][0-9]{0,11})(?:\.[0-9]{1,6})?$/
 const emptyLine = (): DraftLineInput => ({ client_id: crypto.randomUUID(), supplier_product_id: '', purchase_quantity: '1' })
-
-function decimalProduct(left: string, right: string) {
-  const [leftWhole, leftFraction = ''] = left.split('.')
-  const [rightWhole, rightFraction = ''] = right.split('.')
-  const value = BigInt(`${leftWhole}${leftFraction}`) * BigInt(`${rightWhole}${rightFraction}`)
-  const scale = leftFraction.length + rightFraction.length
-  if (scale === 0) return value.toString()
-  const digits = value.toString().padStart(scale + 1, '0')
-  const whole = digits.slice(0, -scale)
-  const fraction = digits.slice(-scale).replace(/0+$/, '')
-  return fraction ? `${whole}.${fraction}` : whole
-}
 
 async function api<T>(path: string, body?: Record<string, unknown>): Promise<T> {
   const { data, error } = await supabase.auth.getSession()
@@ -157,7 +145,7 @@ export default function ProcurementPlanDrafts({ business }: { business: Business
   async function createDraft(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (!canManage || saving || lines.length === 0 || lines.length > 100) return
-    if (lines.some(line => !itemById.has(line.supplier_product_id) || !QUANTITY_INPUT.test(line.purchase_quantity) || /^0(?:\.0{1,6})?$/.test(line.purchase_quantity))) {
+    if (lines.some(line => !itemById.has(line.supplier_product_id) || !isPositiveProcurementQuantity(line.purchase_quantity))) {
       setError('Choose an active supplier item and enter a positive quantity with up to six decimal places for every line.')
       return
     }
@@ -171,14 +159,18 @@ export default function ProcurementPlanDrafts({ business }: { business: Business
     try {
       const requestKey = idempotencyKey ?? crypto.randomUUID()
       setIdempotencyKey(requestKey)
-      const result = await api<{ plan_draft: { plan_draft_id: string; replayed: boolean } }>(`${root}/plans`, {
-        idempotency_key: requestKey,
-        lines: lines.map(line => ({ supplier_product_id: line.supplier_product_id, purchase_quantity: line.purchase_quantity })),
-      })
-      await loadPlans()
+      const outcome = await saveDraftThenRefresh(
+        () => api<{ plan_draft: { plan_draft_id: string; replayed: boolean } }>(`${root}/plans`, {
+          idempotency_key: requestKey,
+          lines: lines.map(line => ({ supplier_product_id: line.supplier_product_id, purchase_quantity: line.purchase_quantity })),
+        }),
+        () => loadPlans(),
+      )
       setLines([emptyLine()])
       setIdempotencyKey(null)
-      setNotice(result.plan_draft.replayed
+      setNotice(!outcome.refreshed
+        ? 'Procurement planning draft saved, but the saved draft list could not refresh. Use Refresh to reload it.'
+        : outcome.result.plan_draft.replayed
         ? 'This procurement plan was already saved. No duplicate was created.'
         : 'Procurement planning draft saved. No purchase order, stock, or money changed.')
     } catch (caught) {
@@ -255,7 +247,7 @@ export default function ProcurementPlanDrafts({ business }: { business: Business
               <div className="procurement-lines">
                 {lines.map((line, index) => {
                   const selected = itemById.get(line.supplier_product_id)
-                  const quantityValid = QUANTITY_INPUT.test(line.purchase_quantity) && !/^0(?:\.0{1,6})?$/.test(line.purchase_quantity)
+                  const quantityValid = isPositiveProcurementQuantity(line.purchase_quantity)
                   return <div className="procurement-line" key={line.client_id}>
                     <div className="procurement-line-header"><strong>Line {index + 1}</strong>{lines.length > 1 && <button className="procurement-remove" type="button" onClick={() => { setLines(current => current.filter(item => item.client_id !== line.client_id)); setIdempotencyKey(null) }} disabled={saving} aria-label={`Remove line ${index + 1}`}><X size={15} /> Remove</button>}</div>
                     <div className="procurement-fields">

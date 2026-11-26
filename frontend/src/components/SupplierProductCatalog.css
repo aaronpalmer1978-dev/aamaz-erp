@@ -24,6 +24,8 @@
 .spc-secondary { border-color: #cbd8e2; background: #fff; color: #476176; }
 .spc-panel-heading { margin-bottom: 13px; }
 .spc-panel-heading span { color: #718293; font-size: 12px; }
+.spc-load-error { display: flex; align-items: center; justify-content: space-between; gap: 12px; border: 1px solid #efb6b6; border-radius: 8px; background: #fff1f1; color: #992f2f; padding: 12px; font-size: 13px; }
+.spc-pagination { display: flex; align-items: center; justify-content: center; gap: 12px; margin-top: 14px; color: #64788a; font-size: 12px; }
 .spc-table-wrap { overflow-x: auto; }
 .spc-table { width: 100%; border-collapse: collapse; text-align: left; }
 .spc-table th { color: #5d7182; font-size: 11px; letter-spacing: .04em; text-transform: uppercase; }
@@ -39,4 +41,4 @@
 .spc-footnote { margin: 0; color: #758696; font-size: 11px; line-height: 1.5; }
 
 @media (max-width: 850px) { .spc-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-@media (max-width: 560px) { .spc-heading { align-items: flex-start; flex-direction: column; } .spc-fields { grid-template-columns: 1fr; } .spc-notes-field { grid-column: span 1; } .spc-table { min-width: 720px; } }
+@media (max-width: 560px) { .spc-heading { align-items: flex-start; flex-direction: column; } .spc-fields { grid-template-columns: 1fr; } .spc-notes-field { grid-column: span 1; } .spc-table { min-width: 720px; } .spc-load-error { align-items: flex-start; flex-direction: column; } .spc-pagination { flex-wrap: wrap; } }

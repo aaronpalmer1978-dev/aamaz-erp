@@ -183,6 +183,23 @@ try {
     `INSERT INTO public.business_supplier_products(
        business_id,supplier_id,product_id,purchase_unit,inventory_unit,units_per_purchase_unit
      ) VALUES ('${businessA}','${supplierA}','${productB}','box','each',10)`);
+  const firstCatalogPage = await asUser('authenticated', ownerA,
+    `SELECT id,product_id,purchase_unit FROM public.business_supplier_products
+     WHERE business_id=$1 ORDER BY supplier_id,product_id,purchase_unit,id LIMIT 1 OFFSET 0`,
+    [businessA]);
+  const secondCatalogPage = await asUser('authenticated', ownerA,
+    `SELECT id,product_id,purchase_unit FROM public.business_supplier_products
+     WHERE business_id=$1 ORDER BY supplier_id,product_id,purchase_unit,id LIMIT 1 OFFSET 1`,
+    [businessA]);
+  check('supplier catalogue order is stable across adjacent offset pages',
+    firstCatalogPage.rows.length === 1 && secondCatalogPage.rows.length === 1
+      && firstCatalogPage.rows[0].product_id === productA
+      && secondCatalogPage.rows[0].product_id === productB);
+  const foreignPage = await asUser('authenticated', ownerA,
+    `SELECT id FROM public.business_supplier_products
+     WHERE business_id=$1 ORDER BY supplier_id,product_id,purchase_unit,id LIMIT 1 OFFSET 0`,
+    [businessB]);
+  check('paged catalogue request remains tenant-scoped under RLS', foreignPage.rows.length === 0);
   await expectError('duplicate item/unit mapping is rejected instead of silently duplicating','authenticated',ownerA,
     `INSERT INTO public.business_supplier_products(
        business_id,supplier_id,product_id,purchase_unit,inventory_unit,units_per_purchase_unit

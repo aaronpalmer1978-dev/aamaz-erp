@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Archive, Edit3, Plus, RotateCcw, Save, X } from 'lucide-react'
 import type { BusinessContext } from './AuthGate'
 import { supabase } from '../lib/supabase'
@@ -23,7 +23,12 @@ type SupplierProduct = {
 }
 type SuppliersResponse = { suppliers: Supplier[] }
 type ProductsResponse = { products: Product[] }
-type SupplierProductsResponse = { supplier_products: SupplierProduct[]; limit: number }
+type SupplierProductsResponse = {
+  supplier_products: SupplierProduct[]
+  limit: number
+  offset: number
+  has_more: boolean
+}
 type FormValues = {
   supplier_id: string
   product_id: string
@@ -36,12 +41,13 @@ type FormValues = {
 }
 
 const BASE = 'http://127.0.0.1:8000'
+const SUPPLIER_PRODUCT_PAGE_SIZE = 50
 const emptyForm = (): FormValues => ({
   supplier_id: '', product_id: '', supplier_item_code: '', supplier_product_name: '',
   purchase_unit: '', inventory_unit: '', units_per_purchase_unit: '', notes: '',
 })
 
-async function api<T>(path: string, method = 'GET', body?: unknown): Promise<T> {
+async function api<T>(path: string, method = 'GET', body?: unknown, signal?: AbortSignal): Promise<T> {
   const { data, error } = await supabase.auth.getSession()
   if (error || !data.session) throw new Error('Your session has expired. Please sign in again.')
   const response = await fetch(BASE + path, {
@@ -50,6 +56,7 @@ async function api<T>(path: string, method = 'GET', body?: unknown): Promise<T> 
       Authorization: 'Bearer ' + data.session.access_token,
       ...(body ? { 'Content-Type': 'application/json' } : {}),
     },
+    ...(signal ? { signal } : {}),
     ...(body ? { body: JSON.stringify(body) } : {}),
   })
   const result = await response.json().catch(() => ({})) as { detail?: string }
@@ -62,61 +69,65 @@ export default function SupplierProductCatalog({ business }: { business: Busines
   const [products, setProducts] = useState<Product[]>([])
   const [rows, setRows] = useState<SupplierProduct[]>([])
   const [includeInactive, setIncludeInactive] = useState(false)
+  const [offset, setOffset] = useState(0)
+  const [hasMore, setHasMore] = useState(false)
   const [loading, setLoading] = useState(true)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  const [loadError, setLoadError] = useState('')
   const [notice, setNotice] = useState('')
   const [editingId, setEditingId] = useState('')
   const [form, setForm] = useState<FormValues>(emptyForm)
 
   const root = '/api/business/' + business.id
   const canManage = business.role === 'owner'
+  const loadController = useRef<AbortController | null>(null)
 
   const reload = useCallback(async () => {
     if (!canManage) return
+    loadController.current?.abort()
+    const controller = new AbortController()
+    loadController.current = controller
+    setLoading(true)
+    setLoadError('')
+    const params = new URLSearchParams({
+      limit: String(SUPPLIER_PRODUCT_PAGE_SIZE),
+      offset: String(offset),
+    })
+    if (includeInactive) params.set('include_inactive', 'true')
     try {
-      const suffix = includeInactive ? '?include_inactive=true' : ''
       const [supplierResult, productResult, mappingResult] = await Promise.all([
-        api<SuppliersResponse>(root + '/suppliers'),
-        api<ProductsResponse>(root + '/products'),
-        api<SupplierProductsResponse>(root + '/supplier-products' + suffix),
+        api<SuppliersResponse>(root + '/suppliers?limit=500', 'GET', undefined, controller.signal),
+        api<ProductsResponse>(root + '/products', 'GET', undefined, controller.signal),
+        api<SupplierProductsResponse>(root + '/supplier-products?' + params.toString(), 'GET', undefined, controller.signal),
       ])
+      if (controller.signal.aborted) return
       setSuppliers(supplierResult.suppliers)
       setProducts(productResult.products)
       setRows(mappingResult.supplier_products)
-      setError('')
+      setHasMore(mappingResult.has_more)
     } catch (caught) {
+      if (controller.signal.aborted) return
       setRows([])
-      setError(caught instanceof Error ? caught.message : 'Unable to load supplier product catalogue')
+      setHasMore(false)
+      setLoadError(caught instanceof Error ? caught.message : 'Unable to load supplier product catalogue')
     } finally {
-      setLoading(false)
+      if (loadController.current === controller) {
+        loadController.current = null
+        setLoading(false)
+      }
     }
-  }, [canManage, includeInactive, root])
+  }, [canManage, includeInactive, offset, root])
 
   useEffect(() => {
-    let active = true
-    if (!canManage) return () => { active = false }
-    const suffix = includeInactive ? '?include_inactive=true' : ''
-    Promise.all([
-      api<SuppliersResponse>(root + '/suppliers'),
-      api<ProductsResponse>(root + '/products'),
-      api<SupplierProductsResponse>(root + '/supplier-products' + suffix),
-    ])
-      .then(([supplierResult, productResult, mappingResult]) => {
-        if (!active) return
-        setSuppliers(supplierResult.suppliers)
-        setProducts(productResult.products)
-        setRows(mappingResult.supplier_products)
-        setError('')
-      })
-      .catch(caught => {
-        if (!active) return
-        setRows([])
-        setError(caught instanceof Error ? caught.message : 'Unable to load supplier product catalogue')
-      })
-      .finally(() => { if (active) setLoading(false) })
-    return () => { active = false }
-  }, [canManage, includeInactive, root])
+    const request = window.setTimeout(() => { void reload() }, 0)
+    return () => {
+      window.clearTimeout(request)
+      const controller = loadController.current
+      controller?.abort()
+      if (loadController.current === controller) loadController.current = null
+    }
+  }, [reload])
 
   function beginEdit(item: SupplierProduct) {
     setEditingId(item.id)
@@ -212,7 +223,7 @@ export default function SupplierProductCatalog({ business }: { business: Busines
           <h2 id="spc-title">Supplier product catalogue</h2>
           <p className="spc-muted">Link supplier item codes to AAMAZ products and record the pack conversion explicitly.</p>
         </div>
-        <label className="spc-toggle"><input type="checkbox" checked={includeInactive} onChange={event => { setLoading(true); setIncludeInactive(event.target.checked) }} /> Show inactive</label>
+        <label className="spc-toggle"><input type="checkbox" checked={includeInactive} onChange={event => { setLoading(true); setOffset(0); setIncludeInactive(event.target.checked) }} /> Show inactive</label>
       </header>
 
       <div className="spc-notice" role="note">
@@ -263,7 +274,12 @@ export default function SupplierProductCatalog({ business }: { business: Busines
 
       <div className="spc-panel">
         <div className="spc-panel-heading"><h3>Supplier item references</h3><span>{rows.length} shown</span></div>
-        {loading ? <p className="spc-muted" role="status">Loading supplier catalogue…</p> : rows.length === 0 ? (
+        {loading ? <p className="spc-muted" role="status">Loading supplier catalogue…</p> : loadError ? (
+          <div className="spc-load-error" role="alert">
+            <span>{loadError}</span>
+            <button className="spc-button spc-secondary" type="button" onClick={() => void reload()}>Retry loading supplier catalogue</button>
+          </div>
+        ) : rows.length === 0 ? (
           <div className="spc-empty">No supplier item references have been recorded.</div>
         ) : (
           <div className="spc-table-wrap"><table className="spc-table">
@@ -284,6 +300,11 @@ export default function SupplierProductCatalog({ business }: { business: Busines
             })}</tbody>
           </table></div>
         )}
+        {!loading && !loadError && (offset > 0 || hasMore) && <nav className="spc-pagination" aria-label="Supplier catalogue pages">
+          <button className="spc-icon-button" type="button" disabled={busy || offset === 0} onClick={() => { setLoading(true); setOffset(Math.max(0, offset - SUPPLIER_PRODUCT_PAGE_SIZE)) }}>Previous</button>
+          <span role="status">{rows.length ? `Showing ${offset + 1}–${offset + rows.length}${hasMore ? '+' : ''}` : 'No rows on this page'}</span>
+          <button className="spc-icon-button" type="button" disabled={busy || !hasMore} onClick={() => { setLoading(true); setOffset(offset + SUPPLIER_PRODUCT_PAGE_SIZE) }}>Next</button>
+        </nav>}
       </div>
       <p className="spc-footnote">This catalogue remains owner-managed, matching the existing supplier directory policy. Database audit history records each create, change, and status correction.</p>
     </section>

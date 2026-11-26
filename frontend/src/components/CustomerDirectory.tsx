@@ -1,8 +1,11 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Archive, ClipboardList, Edit3, RotateCcw, Users, X } from 'lucide-react'
 import type { BusinessContext } from './AuthGate'
 import { supabase } from '../lib/supabase'
 import { MASTER_DATA_PAGE_SIZE, buildMasterDataPageParams, nextPageOffset, pageNumber, previousPageOffset } from '../lib/masterDataPaging'
+import { scheduleDebouncedValue } from '../lib/debounce'
+import { useAccessibleDialog } from '../hooks/useAccessibleDialog'
+import { requiredTextError } from '../lib/masterDataValidation'
 import './CustomerDirectory.css'
 
 const CUSTOMER_TYPES = ['Individual', 'Business', 'Internal', 'Personal'] as const
@@ -79,64 +82,105 @@ async function api<T>(path: string, method = 'GET', body?: unknown): Promise<T> 
 export default function CustomerDirectory({ business }: { business: BusinessContext }) {
   const [customers, setCustomers] = useState<Customer[]>([])
   const [query, setQuery] = useState('')
+  const [searchQuery, setSearchQuery] = useState('')
+  const [searchRevision, setSearchRevision] = useState(0)
+  const [searchPending, setSearchPending] = useState(false)
+  const cancelSearchTimer = useRef<(() => void) | null>(null)
   const [includeInactive, setIncludeInactive] = useState(false)
   const [pageOffset, setPageOffset] = useState(0)
   const [hasMore, setHasMore] = useState(false)
   const [loading, setLoading] = useState(true)
+  const [listError, setListError] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
   const [editingId, setEditingId] = useState('')
   const [form, setForm] = useState<FormValues>(emptyForm)
+  const [customerNameError, setCustomerNameError] = useState('')
+  const customerNameInputRef = useRef<HTMLInputElement>(null)
   const [auditCustomer, setAuditCustomer] = useState<Customer | null>(null)
   const [events, setEvents] = useState<CustomerEvent[]>([])
   const [auditError, setAuditError] = useState('')
+  const [auditLoading, setAuditLoading] = useState(false)
+  const { dialogRef: auditDialogRef, initialFocusRef: auditCloseRef } = useAccessibleDialog(
+    auditCustomer !== null,
+    () => setAuditCustomer(null),
+  )
 
   const root = '/api/business/' + business.id
   const canManage = business.role === 'owner'
 
+  function updateSearch(value: string) {
+    setQuery(value)
+    setLoading(true)
+    setError('')
+    setSearchPending(true)
+    cancelSearchTimer.current?.()
+    cancelSearchTimer.current = scheduleDebouncedValue(value, 250, settledQuery => {
+      cancelSearchTimer.current = null
+      setSearchQuery(settledQuery)
+      setPageOffset(0)
+      setSearchRevision(revision => revision + 1)
+      setSearchPending(false)
+    })
+  }
+
+  useEffect(() => () => cancelSearchTimer.current?.(), [])
+
   const reload = useCallback(async () => {
+    setLoading(true)
     if (!canManage) {
       setCustomers([])
       setLoading(false)
       return
     }
+    if (searchPending) {
+      setLoading(false)
+      return
+    }
     try {
-      const params = buildMasterDataPageParams(query, includeInactive, pageOffset)
+      const params = buildMasterDataPageParams(searchQuery, includeInactive, pageOffset)
       const suffix = params.size ? '?' + params.toString() : ''
       const result = await api<CustomerResponse>(root + '/customers' + suffix)
       setCustomers(result.customers)
       setHasMore(result.has_more)
       setError('')
+      setListError('')
     } catch (caught) {
       setCustomers([])
       setHasMore(false)
-      setError(caught instanceof Error ? caught.message : 'Unable to load customers')
+      const message = caught instanceof Error ? caught.message : 'Unable to load customers'
+      setError(message)
+      setListError(message)
     } finally {
       setLoading(false)
     }
-  }, [canManage, includeInactive, pageOffset, query, root])
+  }, [canManage, includeInactive, pageOffset, root, searchPending, searchQuery])
 
   useEffect(() => {
     let current = true
     if (!canManage) return () => { current = false }
-    const params = buildMasterDataPageParams(query, includeInactive, pageOffset)
+    if (searchPending) return () => { current = false }
+    const params = buildMasterDataPageParams(searchQuery, includeInactive, pageOffset)
     const suffix = params.size ? '?' + params.toString() : ''
     void api<CustomerResponse>(root + '/customers' + suffix)
-      .then(result => { if (current) { setCustomers(result.customers); setHasMore(result.has_more); setError('') } })
+      .then(result => { if (current) { setCustomers(result.customers); setHasMore(result.has_more); setError(''); setListError('') } })
       .catch(caught => {
         if (current) {
           setCustomers([])
           setHasMore(false)
-          setError(caught instanceof Error ? caught.message : 'Unable to load customers')
+          const message = caught instanceof Error ? caught.message : 'Unable to load customers'
+          setError(message)
+          setListError(message)
         }
       })
       .finally(() => { if (current) setLoading(false) })
     return () => { current = false }
-  }, [canManage, includeInactive, pageOffset, query, root])
+  }, [canManage, includeInactive, pageOffset, root, searchPending, searchQuery, searchRevision])
 
   async function refreshFromFirstPage() {
     setLoading(true)
+    setListError('')
     if (pageOffset !== 0) {
       setPageOffset(0)
       return
@@ -163,16 +207,25 @@ export default function CustomerDirectory({ business }: { business: BusinessCont
     })
     setNotice('')
     setError('')
+    setCustomerNameError('')
   }
 
   function cancelEdit() {
     setEditingId('')
     setForm(emptyForm())
+    setCustomerNameError('')
   }
 
   async function saveCustomer(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (!canManage || busy) return
+    const nameError = requiredTextError(form.customer_name, 'Customer name')
+    if (nameError) {
+      setCustomerNameError(nameError)
+      customerNameInputRef.current?.focus()
+      return
+    }
+    setCustomerNameError('')
     setBusy(true)
     setError('')
     setNotice('')
@@ -229,11 +282,14 @@ export default function CustomerDirectory({ business }: { business: BusinessCont
     setAuditCustomer(customer)
     setEvents([])
     setAuditError('')
+    setAuditLoading(true)
     try {
       const result = await api<AuditResponse>(root + '/customers/' + customer.id + '/audit')
       setEvents(result.events)
     } catch (caught) {
       setAuditError(caught instanceof Error ? caught.message : 'Unable to load customer history')
+    } finally {
+      setAuditLoading(false)
     }
   }
 
@@ -255,7 +311,7 @@ export default function CustomerDirectory({ business }: { business: BusinessCont
         <span className="cd-chip"><Users size={16} /> Owner access only</span>
       </header>
 
-      {error && <div className="cd-message cd-error" role="alert">{error}</div>}
+      {error && <div className="cd-message cd-error" role="alert">{error}{listError && listError === error && <button className="cd-button cd-secondary" type="button" onClick={() => void reload()} disabled={loading || searchPending}>Retry customer list</button>}</div>}
       {notice && <div className="cd-message cd-success" role="status">{notice}</div>}
 
       <section className="cd-panel" aria-labelledby="cd-form-title">
@@ -263,7 +319,7 @@ export default function CustomerDirectory({ business }: { business: BusinessCont
         <form className="cd-form" onSubmit={saveCustomer}>
           <div className="cd-fields">
             <label>Customer type<select required value={form.customer_type} onChange={event => setForm({ ...form, customer_type: event.target.value as FormValues['customer_type'] })}><option value="">Select type</option>{CUSTOMER_TYPES.map(type => <option key={type} value={type}>{type}</option>)}</select></label>
-            <label>Customer name<input required maxLength={160} value={form.customer_name} onChange={event => setForm({ ...form, customer_name: event.target.value })} /></label>
+            <label>Customer name<input ref={customerNameInputRef} required maxLength={160} aria-invalid={Boolean(customerNameError)} aria-describedby={customerNameError ? 'cd-customer-name-error' : undefined} value={form.customer_name} onChange={event => { const value = event.target.value; setForm({ ...form, customer_name: value }); if (value.trim()) setCustomerNameError('') }} />{customerNameError && <span id="cd-customer-name-error" className="cd-field-error">{customerNameError}</span>}</label>
             <label>Business name<input maxLength={160} value={form.business_name} onChange={event => setForm({ ...form, business_name: event.target.value })} /></label>
             <label>Source customer ID<input maxLength={64} value={form.source_customer_id} onChange={event => setForm({ ...form, source_customer_id: event.target.value })} /></label>
             <label>Legacy customer ID<input maxLength={64} value={form.legacy_customer_id} onChange={event => setForm({ ...form, legacy_customer_id: event.target.value })} /></label>
@@ -285,14 +341,14 @@ export default function CustomerDirectory({ business }: { business: BusinessCont
 
       <section className="cd-panel" aria-label="Customer list">
         <div className="cd-toolbar">
-          <label className="cd-search">Search name or customer ID<input value={query} onChange={event => { setLoading(true); setError(''); setPageOffset(0); setQuery(event.target.value) }} maxLength={80} /></label>
+          <label className="cd-search">Search name or customer ID<input value={query} onChange={event => updateSearch(event.target.value)} maxLength={80} /></label>
           <label className="cd-toggle"><input type="checkbox" checked={includeInactive} onChange={event => { setLoading(true); setError(''); setPageOffset(0); setIncludeInactive(event.target.checked) }} /> Include inactive</label>
         </div>
-        <div className="cd-table-wrap">
+        <div className="cd-table-wrap" aria-busy={loading}>
           <table className="cd-table">
             <thead><tr><th>Customer</th><th>Contact</th><th>Address</th><th>State</th><th>Updated</th><th>Actions</th></tr></thead>
             <tbody>
-              {loading ? <tr><td colSpan={6}>Loading customers…</td></tr> : customers.map(customer => (
+              {loading ? <tr><td colSpan={6}><span role="status">Loading customers…</span></td></tr> : customers.map(customer => (
                 <tr key={customer.id} className={!customer.is_active ? 'cd-inactive' : ''}>
                   <td><strong>{customer.customer_name}</strong>{customer.business_name && <small>{customer.business_name}</small>}<small>{customer.customer_type}</small>{customer.source_customer_id && <small>ID: {customer.source_customer_id}</small>}{customer.legacy_customer_id && <small>Legacy ID: {customer.legacy_customer_id}</small>}</td>
                   <td>{customer.email && <strong>{customer.email}</strong>}{customer.phone && <small>{customer.phone}</small>}{!customer.email && !customer.phone && '—'}</td>
@@ -306,7 +362,7 @@ export default function CustomerDirectory({ business }: { business: BusinessCont
                   </td>
                 </tr>
               ))}
-              {!loading && customers.length === 0 && <tr><td colSpan={6}>No customers found.</td></tr>}
+              {!loading && customers.length === 0 && <tr><td colSpan={6}><span role="status">No customers found.</span></td></tr>}
             </tbody>
           </table>
         </div>
@@ -320,9 +376,9 @@ export default function CustomerDirectory({ business }: { business: BusinessCont
 
       {auditCustomer && (
         <div className="cd-modal-backdrop" role="presentation" onMouseDown={event => { if (event.target === event.currentTarget) setAuditCustomer(null) }}>
-          <section className="cd-modal" role="dialog" aria-modal="true" aria-labelledby="cd-audit-title">
-            <header><div><p className="cd-eyebrow">CUSTOMER HISTORY</p><h3 id="cd-audit-title">{auditCustomer.customer_name}</h3></div><button type="button" className="cd-icon-button" onClick={() => setAuditCustomer(null)} aria-label="Close history"><X size={18} /></button></header>
-            {auditError ? <div className="cd-message cd-error" role="alert">{auditError}</div> : events.length ? <ol className="cd-events">
+          <section ref={auditDialogRef} className="cd-modal" role="dialog" aria-modal="true" aria-labelledby="cd-audit-title" tabIndex={-1}>
+            <header><div><p className="cd-eyebrow">CUSTOMER HISTORY</p><h3 id="cd-audit-title">{auditCustomer.customer_name}</h3></div><button ref={auditCloseRef} type="button" className="cd-icon-button" onClick={() => setAuditCustomer(null)} aria-label="Close history"><X size={18} /></button></header>
+            {auditLoading ? <p className="cd-muted" role="status">Loading customer history…</p> : auditError ? <div className="cd-message cd-error" role="alert">{auditError}<button className="cd-button cd-secondary" type="button" onClick={() => void showAudit(auditCustomer)}>Retry customer history</button></div> : events.length ? <ol className="cd-events">
               {events.map(item => <li key={item.id}><strong>{item.action.replace('customer_', '')}</strong><time>{new Date(item.created_at).toLocaleString()}</time><small>Changed: {item.details.changed_fields?.join(', ') || '—'}</small><small>Actor: {item.actor_user_id ?? 'Unavailable'}</small></li>)}
             </ol> : <p className="cd-muted">No history events found.</p>}
           </section>
