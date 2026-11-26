@@ -2,7 +2,7 @@
 
 **Status:** Source-pinned technical snapshot for owner review; not a new business-policy approval or production-readiness claim.
 **Verified source:** PR #97 combined commit `a7cb4eb1d91c3c9ac9c63acc4a7754dbe9729178`, based on PR #40 `ba978b8486d4979a4a5e5c064649b9a7fd150f75` and incorporating PR #38 `9af44240f5363214e6b500c80258bedb58d8b23b` (PR #32/#33 lineage).
-**Migration boundary:** Ordered source migrations through 048. Migration 049 is excluded.
+**Migration boundary:** Verified source baseline through 048. The role-parity correction proposes forward migration 050; migration 049 remains excluded.
 **Use:** C2–C5 may use the verified interfaces below as inspection and integration baselines. Any extension, policy change or write-path integration still requires the relevant Owner/contract approval.
 
 ## 1. Identity and security boundary
@@ -51,15 +51,27 @@ The cited database migrations also define atomic location, transfer, reservation
 
 ## 4. Stocktake contract
 
-Current API routes under `/api/business/{business_id}/inventory` include:
+The compatibility API remains under `/api/business/{business_id}/inventory`. The proposed Package A head exposes the legacy v1 routes and the v2 workflow separately:
 
 - `GET /stocktakes` — active draft/reviewed/posted record plus recent history and line/baseline/current revision data.
-- `POST /stocktakes` — create using selected product UUIDs and an idempotency key.
-- `POST /stocktakes/{stocktake_id}/lines/{line_id}/count` — save a finite, nonnegative count to three decimal places with an idempotency key.
-- `POST /stocktakes/{stocktake_id}/review` — select lines for review.
-- `POST /stocktakes/{stocktake_id}/post`, `/close`, and `/cancel` — controlled state transitions.
+- Legacy `POST /stocktakes`, `POST /stocktakes/{stocktake_id}/lines/{line_id}/count`, `/review`, `/post`, `/close`, `/cancel` — compatibility RPC calls retain their legacy request shape and existing role gates.
+- V2 `POST /stocktakes` — set `workflow_version: 2`, `workflow_type` (`full`, `quick`, `custom`), and the applicable product/location/template scope.
+- V2 `POST /stocktakes/{stocktake_id}/lines/{line_id}/count` and `/observations/{observation_id}/count` — set `workflow_version: 2`; pass exact decimal quantity or null plus an idempotency key.
+- V2 `POST /stocktakes/{stocktake_id}/submit` — submit captured counts using an idempotency key.
+- V2 `POST /stocktakes/{stocktake_id}/review` — set `workflow_version: 2`, decision (`approve`, `return`, `reject`), optional comment/classifications and idempotency key.
+- V2 `POST /stocktakes/{stocktake_id}/post` — set `workflow_version: 2` and idempotency key.
+- `POST /stocktakes/{stocktake_id}/corrections` — create a linked correction with a reason and idempotency key.
 
-The Python routes forward to the compatibility database RPCs and reject invalid states/requests. The database workflow in migrations 042–048 provides versioned templates, immutable event/count evidence, stale-review return, posted corrections, posting idempotency/serialization and correction lock ordering. The current FastAPI/UI does **not** expose the database `submit`/recount/correction/template lifecycle or location/transfer endpoints; it is therefore only a partial adapter for the fuller migration workflow. **Current API role gates:** create/count use Owner/Admin; review/post/close/cancel use Admin only, all with the corresponding inventory action checks. The previously approved Stage 2 direction expects Staff to count/submit and Owner/Admin to approve and post; the current API/UI gates differ. Treat this as a verified integration defect/contract gap for C1/C5 to reconcile before connected acceptance; this document does not change the approved rule. Verify database role parity before relying on any role gate.
+The compatibility routes retain their source-pinned legacy role behavior (including legacy Admin-only review/post/close/cancel). The v2 rules are:
+
+| V2 operation | API gate | Database/RPC gate |
+|---|---|---|
+| Create | Owner/Admin business role plus inventory view and `create` action | Migration 050 wrapper requires active Owner/Admin membership plus inventory view and `create` action before delegating to the retained implementation. The renamed implementation is not executable by `anon` or `authenticated`. |
+| Count and submit | Active business membership plus inventory view and `create` action; Staff may act when authorised | `aamaz_stocktake_actor(...,'create',false)` requires the same active membership, module view and action access. |
+| Review and post | Owner/Admin business role plus inventory view and `approve` action | V2 RPCs call `aamaz_stocktake_actor(...,'approve',true)`, which requires active Owner/Admin membership and the same module action. |
+| Linked correction | Owner/Admin business role plus inventory view and `approve` action | Correction RPC requires active Owner/Admin membership and `approve` action. |
+
+This is role/action parity, not permission bypass: module grants, active tenant membership, location scope, RPC validation and RLS remain required. The new migration 050 is a proposed correction in this draft source, not an independently accepted or deployed migration. The database workflow in migrations 042–048 provides versioned templates, immutable event/count evidence, stale-review return, posted corrections, posting idempotency/serialization and correction lock ordering. The proposed v2 adapter exposes count, submit, review, post and linked correction; template and location/transfer APIs remain outside this route set. API unit tests use mocked RPC forwarding and do not constitute connected Auth/PostgREST acceptance.
 
 The HTTP stocktake interface is the approved adapter for consumers. Direct table mutation is not an acceptable substitute for an RPC workflow.
 
@@ -95,5 +107,5 @@ The HTTP stocktake interface is the approved adapter for consumers. Direct table
 - Inventory API: `backend/inventory.py`; order API: `backend/sales.py`; market API: `backend/market_events.py`.
 - Canonical physical identity: `supabase/migrations/202611090037_shared_physical_inventory_identity.sql`.
 - Locations/transfers/reservations: migrations `202611100038` and `202611100039`.
-- Stocktake workflow and fixes: migrations `202611100040` through `202611100043` and `202611160044` through `202611160048`.
+- Stocktake workflow and fixes: migrations `202611100040` through `202611100043` and `202611160044` through `202611160048`; proposed Owner/Admin creation gate: `202611260050_stocktake_create_owner_admin_gate.sql`.
 - Master-data compatibility test: `tests/database/master-data-pagination.test.mjs`; database regression manifest in `tests/database/package.json`.
