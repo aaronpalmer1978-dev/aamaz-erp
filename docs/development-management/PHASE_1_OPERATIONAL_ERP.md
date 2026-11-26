@@ -29,7 +29,7 @@ Use Shared Core and Mods 1–3 to complete an integrated AAMAZ operational ERP, 
 | I01 | TPL viability, costing and product promotion | C07 I05 I06 | Partial | Reconcile PR #101 and promotion HTTP contract; verify retry, snapshot and no stock effect | — |
 | I02 | Products, components, materials and archive | C04 C07 | Partial | Verify stable identifiers, pagination, archive/history and tenant scope | — |
 | I03 | Variant options and valid combinations | I02 I04 | Partial | Verify explicit usable combinations, ordering, uniqueness and no Cartesian generation | D-23 base settled; optional dictionaries |
-| I04 | Variant physical stock and tracking-mode changes | I02 I08 I09 | Design | Verify no duplicate stock, correct availability, controlled conversion and aggregate discrepancy hold | D-34 AAMAZ new-item answer in chat, GitHub recording pending; conversion open |
+| I04 | Variant physical stock and tracking-mode changes | I02 I08 I09 | Design | Verify no duplicate stock, correct availability, controlled conversion and aggregate discrepancy hold | [D-34 AAMAZ new-item tracking and existing-stock conversion approved](https://github.com/aaronpalmer1978-dev/aamaz-erp/issues/34#issuecomment-7185038203); technical contract and authorization pending |
 | I05 | Units, supplier packs and conversion | I02 C07 | Partial | Verify valid dimensions, exact quantities and immutable mappings | D-41 |
 | I06 | Costing, pricing and VAR inheritance | C07 I02 I05 | Partial | Verify dates, true yield, base/override, history and estimated costs separate from valuation | D-24/35/38 |
 | I07 | Recipe/BOM versions, process configurations | I02 I03 I05 | Partial | Verify inherited recipe, overrides, version pinning and configuration split | D-26/35/36/40 |
@@ -92,7 +92,7 @@ These are proposed launch instructions for Development Management to distribute.
 
 ## Decisions Review handover
 
-Prioritize **D-34 existing stock conversion**, then **D-24/26/35** inheritance and approval, **Core action-level defaults** once the review matrix is ready, **D-07** transaction exceptions after professional inputs are identified, and **D-36/37/40** process and equipment authority before Mod 3 execution. Collect D-32 import facts before rehearsal. Do not reopen Option A, PERM-01–05, Services price states or other settled rules. The previous AAMAZ D-34 new-product answer is held in chat after its GitHub write was rejected; it is not represented as a recorded approval in the register. Keep formal accounting, taxation and legal decisions with the qualified reviewer and existing Owner gate. This is the copyable handover for the Decisions Review chat.
+Prioritize **D-24/26/35** inheritance and approval, **Core action-level defaults** once the review matrix is ready, **D-07** transaction exceptions after professional inputs are identified, and **D-36/37/40** process and equipment authority before Mod 3 execution. Collect D-32 import facts before rehearsal. Do not reopen Option A, PERM-01–05, Services price states or other settled rules. Both [D-34 AAMAZ policy choices](https://github.com/aaronpalmer1978-dev/aamaz-erp/issues/34#issuecomment-7185038203) are recorded. Existing-stock conversion requires physical recount, resolution of affected reservations and discrepancies, and Owner/Admin approval. Keep formal accounting, taxation and legal decisions with the qualified reviewer and existing Owner gate. This is the copyable handover for the Decisions Review chat.
 
 ## Cross-module acceptance suites
 
