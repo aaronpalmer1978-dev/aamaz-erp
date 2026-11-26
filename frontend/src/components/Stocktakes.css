@@ -22,6 +22,7 @@
 }
 
 .stocktake-heading h3 { margin: 5px 0; color: #143b58; }
+.stocktake-header-actions { display: flex; align-items: center; gap: 8px; }
 .stocktake-heading p,
 .stocktake-create-heading p,
 .stocktake-instructions { margin: 4px 0 0; color: #64788a; font-size: 13px; }
@@ -53,8 +54,17 @@
 .stocktake-note { border-left: 4px solid #d38b48; background: #fff8ed; color: #67491f; }
 .stocktake-error { background: #fff0f0; color: #922e2e; }
 .stocktake-stale-note { background: #fff0e9; color: #873e25; }
+.stocktake-success { margin: 14px 20px 0; padding: 11px 14px; border-radius: 6px; background: #eaf7ef; color: #176444; font-size: 13px; }
 
 .stocktake-create { padding: 18px 20px; }
+.stocktake-create-fields { display: flex; flex-wrap: wrap; gap: 12px; margin: 12px 0; }
+.stocktake-create-fields label, .stocktake-review-box label { display: grid; gap: 5px; color: #526b80; font-size: 12px; }
+.stocktake-create-fields select, .stocktake-review-box input, .stocktake-review-box textarea { min-height: 38px; max-width: 420px; padding: 8px 9px; border: 1px solid #cbd8e1; border-radius: 6px; font: inherit; }
+.stocktake-picker { display: flex; flex-wrap: wrap; gap: 8px 14px; margin: 12px 0; padding: 12px; border: 1px solid #e2e9ee; border-radius: 7px; }
+.stocktake-picker legend { padding: 0 5px; color: #496276; font-weight: 700; font-size: 12px; }
+.stocktake-picker label { display: flex; align-items: center; gap: 6px; color: #30485b; font-size: 13px; }
+.stocktake-picker input { accent-color: #2779a5; }
+.stocktake-picker > p { margin: 0; color: #64788a; font-size: 13px; }
 .stocktake-create-heading { align-items: flex-start; margin-bottom: 12px; }
 .stocktake-create-heading input {
   width: min(280px, 40%);
@@ -99,6 +109,8 @@
 .stocktake-table td { padding: 10px 11px; border-top: 1px solid #edf1f4; color: #30485b; vertical-align: middle; }
 .stocktake-table td small { display: block; margin-top: 3px; color: #718494; }
 .stocktake-table td input[type='number'] { width: 112px; padding: 7px; border: 1px solid #cbd8e1; border-radius: 5px; }
+.stocktake-table td input[aria-invalid='true'] { border-color: #a53535; }
+.stocktake-inline-error { max-width: 230px; color: #922e2e !important; }
 .stocktake-table .stocktake-stale td { background: #fffaf6; }
 .stocktake-table .stocktake-stale td:nth-child(6) { color: #873e25; }
 .stocktake-actions { padding: 14px 20px; color: #64788a; font-size: 12px; }
@@ -118,10 +130,19 @@
 .stocktake-history summary { cursor: pointer; font-weight: 700; }
 .stocktake-history ul { display: grid; gap: 7px; margin: 10px 0 0; padding: 0; list-style: none; }
 .stocktake-history li { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.stocktake-review-box { margin: 12px 20px; padding: 14px; border: 1px solid #dce5ec; border-radius: 8px; background: #fbfcfd; color: #37576d; }
+.stocktake-review-box h4 { margin: 0 0 6px; }
+.stocktake-review-box p { font-size: 13px; }
+.stocktake-review-box textarea { display: block; width: min(100%, 640px); min-height: 70px; resize: vertical; }
+.stocktake-review-box > button, .stocktake-review-box button { padding: 9px 13px; border: 1px solid #1c668f; border-radius: 6px; background: #236f99; color: #fff; font-weight: 700; cursor: pointer; }
+.stocktake-review-box button.stocktake-secondary { border-color: #cbd8e1; background: white; color: #315267; }
+.stocktake-review-box button:disabled { opacity: .5; cursor: not-allowed; }
+.stocktake-audit-note { padding: 0 20px 14px; color: #718494; font-size: 11px; }
 
 @media (max-width: 720px) {
   .stocktake-heading,
   .stocktake-create-heading,
   .stocktake-actions { align-items: flex-start; flex-direction: column; }
   .stocktake-create-heading input { width: 100%; }
+  .stocktake-header-actions { width: 100%; justify-content: space-between; }
 }

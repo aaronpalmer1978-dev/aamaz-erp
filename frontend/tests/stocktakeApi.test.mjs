@@ -1,0 +1,199 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { createStocktakeAdapter, StocktakeApiError } from '../src/lib/stocktakeApi.ts'
+import {
+  allTargetsCounted, canPostRecord, canReviewRecord, canSubmitRecord, getStocktakeCapabilities,
+  IdempotencyKeyCache, locationScopeIsValid, optionsForTenant, stocktakeTargets, validateStocktakeCount,
+} from '../src/lib/stocktakeWorkflow.ts'
+
+const businessId = 'tenant-a'
+const response = (body, status = 200) => ({ ok: status >= 200 && status < 300, status, json: async () => body })
+function fixture(overrides = {}) {
+  const requests = []
+  const api = createStocktakeAdapter({
+    businessId,
+    getAccessToken: async () => 'synthetic-token',
+    baseUrl: 'http://local.test',
+    writesEnabled: true,
+    fetchImpl: async (url, init = {}) => {
+      requests.push({ url: String(url), init })
+      return response({ stocktake_id: 'take-1', status: 'draft' })
+    },
+    ...overrides,
+  })
+  return { api, requests }
+}
+
+test('read paths use the tenant-scoped inventory adapter and bearer token', async () => {
+  const { api, requests } = fixture()
+  await api.listProducts()
+  await api.listStocktakes()
+  await api.getStatus()
+  assert.deepEqual(requests.map(row => row.url), [
+    'http://local.test/api/business/tenant-a/inventory/products',
+    'http://local.test/api/business/tenant-a/inventory/stocktakes',
+    'http://local.test/api/business/tenant-a/inventory/status',
+  ])
+  assert.equal(requests[0].init.headers.Authorization, 'Bearer synthetic-token')
+})
+
+test('mutations default closed and send no request', async () => {
+  let requests = 0
+  const api = createStocktakeAdapter({
+    businessId, getAccessToken: async () => 'synthetic-token', writesEnabled: false,
+    fetchImpl: async () => { requests += 1; return response({}) },
+  })
+  const mutations = [
+    () => api.create({ workflowType: 'full', productIds: ['p1'], locationIds: ['loc1'], idempotencyKey: 'key-1' }),
+    () => api.saveLineCount('take-1', 'line-1', '1', 'line-key'),
+    () => api.saveObservationCount('take-1', 'obs-1', '1', 'obs-key'),
+    () => api.submit('take-1', 'submit-key'),
+    () => api.review('take-1', 'approve', '', 'review-key'),
+    () => api.post('take-1', 'post-key'),
+    () => api.createCorrection('take-1', 'approved synthetic reason', 'correction-key'),
+  ]
+  for (const mutation of mutations) await assert.rejects(mutation(), /gated pending C6/)
+  assert.equal(requests, 0)
+})
+
+test('create posts the pinned V2 request, selected tenant products, locations and idempotency key', async () => {
+  const { api, requests } = fixture()
+  await api.create({ workflowType: 'quick', productIds: ['p1', 'p2'], locationIds: ['l1', 'l2'], idempotencyKey: 'create-1' })
+  assert.equal(requests[0].url, 'http://local.test/api/business/tenant-a/inventory/stocktakes')
+  assert.equal(requests[0].init.method, 'POST')
+  assert.deepEqual(JSON.parse(requests[0].init.body), {
+    workflow_version: 2, workflow_type: 'quick', product_ids: ['p1', 'p2'], location_ids: ['l1', 'l2'], idempotency_key: 'create-1',
+  })
+})
+
+test('create requires unique tenant-scoped selections and a revision for custom mode', async () => {
+  const { api, requests } = fixture()
+  assert.throws(() => api.create({ workflowType: 'full', productIds: ['p1', 'p1'], locationIds: ['l1'], idempotencyKey: 'k' }), /unique tracked products/)
+  assert.throws(() => api.create({ workflowType: 'quick', productIds: ['p1'], locationIds: [], idempotencyKey: 'k' }), /location-scoped/)
+  assert.throws(() => api.create({ workflowType: 'custom', productIds: ['p1'], locationIds: ['l1'], idempotencyKey: 'k' }), /template revision/)
+  assert.equal(requests.length, 0)
+})
+
+test('custom create references the supplied pinned template revision only', async () => {
+  const { api, requests } = fixture()
+  await api.create({ workflowType: 'custom', productIds: ['p1'], locationIds: ['l1'], templateRevisionId: 'rev-1', idempotencyKey: 'custom-1' })
+  assert.deepEqual(JSON.parse(requests[0].init.body), {
+    workflow_version: 2, workflow_type: 'custom', product_ids: ['p1'], location_ids: ['l1'], template_revision_id: 'rev-1', idempotency_key: 'custom-1',
+  })
+})
+
+test('line and aggregate observation counts use separate V2 routes', async () => {
+  const { api, requests } = fixture()
+  await api.saveLineCount('take/1', 'line-1', '0.125', 'line-key')
+  await api.saveObservationCount('take-1', 'obs-1', null, 'obs-key')
+  assert.equal(requests[0].url, 'http://local.test/api/business/tenant-a/inventory/stocktakes/take%2F1/lines/line-1/count')
+  assert.equal(requests[1].url, 'http://local.test/api/business/tenant-a/inventory/stocktakes/take-1/observations/obs-1/count')
+  assert.deepEqual(JSON.parse(requests[0].init.body), { workflow_version: 2, counted_quantity: '0.125', idempotency_key: 'line-key' })
+  assert.deepEqual(JSON.parse(requests[1].init.body), { workflow_version: 2, counted_quantity: null, idempotency_key: 'obs-key' })
+})
+
+test('count endpoints reject malformed quantity shapes before making a request', () => {
+  const { api, requests } = fixture()
+  for (const value of ['-1', '1.0001', '1e3', 'Infinity', ' 1']) {
+    assert.throws(() => api.saveLineCount('take-1', 'line-1', value, 'line-key'), /nonnegative decimal/)
+    assert.throws(() => api.saveObservationCount('take-1', 'observation-1', value, 'observation-key'), /nonnegative decimal/)
+  }
+  assert.equal(requests.length, 0)
+})
+
+test('submit, review, post and correction use only documented V2 routes and shapes', async () => {
+  const { api, requests } = fixture()
+  await api.submit('take-1', 'submit-key')
+  await api.review('take-1', 'return', 'Recount stale location', 'review-key')
+  await api.post('take-1', 'post-key')
+  await api.createCorrection('take-1', 'Linked correction reason', 'correction-key')
+  assert.deepEqual(requests.map(row => row.url.split('/inventory')[1]), [
+    '/stocktakes/take-1/submit', '/stocktakes/take-1/review', '/stocktakes/take-1/post', '/stocktakes/take-1/corrections',
+  ])
+  assert.deepEqual(JSON.parse(requests[1].init.body), { workflow_version: 2, decision: 'return', comment: 'Recount stale location', idempotency_key: 'review-key' })
+  assert.deepEqual(JSON.parse(requests[2].init.body), { workflow_version: 2, idempotency_key: 'post-key' })
+  assert.deepEqual(JSON.parse(requests[3].init.body), { reason: 'Linked correction reason', idempotency_key: 'correction-key' })
+})
+
+test('409 conflicts retain status for explicit stale-state recovery', async () => {
+  const { api } = fixture({ fetchImpl: async () => response({ detail: 'Stock changed after the count.' }, 409) })
+  await assert.rejects(api.submit('take-1', 'submit-key'), error => error instanceof StocktakeApiError && error.status === 409 && /Stock changed/.test(error.message))
+})
+
+test('invalid transport and missing session fail safely', async () => {
+  const offline = fixture({ fetchImpl: async () => { throw new Error('offline') } })
+  await assert.rejects(offline.api.listStocktakes(), error => error.status === 503)
+  const noSession = fixture({ getAccessToken: async () => null })
+  await assert.rejects(noSession.api.listProducts(), error => error.status === 401)
+})
+
+test('permission presentation follows current approved roles and posting gate', () => {
+  assert.deepEqual(getStocktakeCapabilities('staff', true, true), { canCreate: false, canCount: true, canSubmit: true, canReview: false, canPost: false, canCreateCorrection: false })
+  assert.deepEqual(getStocktakeCapabilities('owner', false, true), { canCreate: true, canCount: true, canSubmit: true, canReview: true, canPost: false, canCreateCorrection: true })
+  assert.equal(getStocktakeCapabilities('read_only', true, true).canCount, false)
+  assert.equal(getStocktakeCapabilities('admin', true, false).canPost, false)
+})
+
+test('count validation preserves blank versus zero and rejects malformed precision', () => {
+  assert.deepEqual(validateStocktakeCount(''), { valid: true, value: null })
+  assert.deepEqual(validateStocktakeCount('0'), { valid: true, value: '0' })
+  assert.deepEqual(validateStocktakeCount('12.125'), { valid: true, value: '12.125' })
+  for (const value of ['-1', '1.0001', '1e4', 'Infinity', ' 2 3']) assert.equal(validateStocktakeCount(value).valid, false, value)
+})
+
+test('aggregate observations stay item/location scoped and do not masquerade as product variants', () => {
+  const targets = stocktakeTargets({ id: 'take-1', status: 'draft', created_at: '2026-11-26T00:00:00Z', lines: [], observations: [
+    { id: 'obs-1', stocktake_id: 'take-1', inventory_item_id: 'item-1', location_id: 'loc-1', counted_quantity: null, baseline_quantity: '9.000', baseline_revision: 2, stock_unit: 'g', item_name: 'PLA filament' },
+  ] })
+  assert.equal(targets.length, 1)
+  assert.equal(targets[0].locationId, 'loc-1')
+  assert.equal(targets[0].itemId, 'item-1')
+  assert.equal(targets[0].label, 'PLA filament')
+  assert.equal(locationScopeIsValid(targets), true)
+})
+
+test('submission requires every target counted and review/post fail on stale or missing location identity', () => {
+  const record = { id: 'take-1', status: 'submitted', created_at: '2026-11-26T00:00:00Z', lines: [
+    { id: 'line-1', stocktake_id: 'take-1', product_id: 'p1', inventory_item_id: 'item-1', location_id: 'loc-1', counted_quantity: '2', baseline_quantity: '3', baseline_revision: 1, variance: '-1' },
+  ] }
+  const targets = stocktakeTargets(record)
+  assert.equal(allTargetsCounted(targets, {}), true)
+  assert.equal(canReviewRecord(record, targets, {}), true)
+  assert.equal(canPostRecord({ ...record, status: 'reviewed' }, targets), true)
+  assert.equal(canReviewRecord(record, [{ ...targets[0], stale: true }], {}), false)
+  assert.equal(locationScopeIsValid([{ ...targets[0], locationId: '' }]), false)
+  assert.equal(allTargetsCounted([{ ...targets[0], countedQuantity: null }], {}), false)
+  assert.equal(allTargetsCounted([{ ...targets[0], countedQuantity: null }], { 'line:line-1': '0' }), true)
+  assert.equal(canSubmitRecord({ ...record, status: 'draft' }, targets, {}), true)
+  assert.equal(canSubmitRecord({ ...record, status: 'draft' }, targets, { 'line:line-1': '0' }), false, 'unsaved change cannot be submitted')
+  assert.equal(canSubmitRecord({ ...record, status: 'draft' }, [{ ...targets[0], countedQuantity: null }], { 'line:line-1': '0' }), false, 'unsaved count cannot be submitted')
+  assert.equal(canSubmitRecord({ ...record, status: 'draft' }, [{ ...targets[0], stale: true }], {}), false, 'stale target requires recount')
+})
+
+test('location-scoped display uses current balance and exact movement count when supplied', () => {
+  const [target] = stocktakeTargets({ id: 'take-1', status: 'draft', created_at: '2026-11-26T00:00:00Z', lines: [
+    { id: 'line-1', stocktake_id: 'take-1', product_id: 'p1', inventory_item_id: 'item-1', location_id: 'loc-1', counted_quantity: '4', baseline_quantity: '3', current_quantity: '7', baseline_revision: 2, current_revision: 6, stock_changed_after_count: true, movement_count_since_count: 4, variance: '1', variance_explanation: 'Over baseline' },
+  ] })
+  assert.equal(target.currentQuantity, '7')
+  assert.equal(target.movementCount, 4)
+  assert.equal(target.varianceExplanation, 'Over baseline')
+})
+
+test('idempotency key survives retry and is replaced only after confirmed success or changed payload', () => {
+  const cache = new IdempotencyKeyCache()
+  assert.equal(cache.get('post:take-1', () => 'same-key'), 'same-key')
+  assert.equal(cache.get('post:take-1', () => 'new-key'), 'same-key')
+  cache.clear('post:take-1')
+  assert.equal(cache.get('post:take-1', () => 'new-key'), 'new-key')
+  assert.notEqual(cache.get('count:take-1:line-1:0', () => 'zero-key'), cache.get('count:take-1:line-1:1', () => 'one-key'))
+})
+
+test('location and template picker values are filtered by explicit business ownership', () => {
+  const options = [
+    { id: 'location-a', businessId: 'tenant-a' },
+    { id: 'location-b', businessId: 'tenant-b' },
+  ]
+  assert.deepEqual(optionsForTenant(options, 'tenant-a').map(option => option.id), ['location-a'])
+  assert.deepEqual(optionsForTenant(options, 'tenant-b').map(option => option.id), ['location-b'])
+  assert.deepEqual(optionsForTenant(options, 'unknown'), [])
+})
