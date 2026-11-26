@@ -54,11 +54,15 @@ A pilot ticket closes on customer confirmation or manual Support review. There i
 
 Support is best-effort during agreed staffed hours. Track response times internally and use pilot results to inform later commitments. Formal SLAs, targets and remedies remain future decisions. [SO-09 Owner approval](https://github.com/aaronpalmer1978-dev/aamaz-erp/issues/34#issuecomment-7183606465)
 
+## Founding Partner pilot terms
+
+The pilot includes guided setup, agreed workflow checks and best-effort support. Written terms define exclusions, third-party costs and exit/export. Agree workflows and scheduled feedback with each partner. Discuss missed participation before considering a change to pilot status. Individual terms and onboarding require their own approval and readiness evidence. [SO-06 / D-13 Owner approval](https://github.com/aaronpalmer1978-dev/aamaz-erp/issues/34#issuecomment-7184815208)
+
 ## Remaining questionnaire sections
 
 | Decision | Blueprint location |
 |---|---|
-| SO-01 operational details, SO-06, future SO-09 commitments | Exact coverage details, pilot terms and future contractual service commitments |
+| SO-01 operational details, SO-06 individual terms, future SO-09 commitments | Exact coverage details, partner-specific written terms and future contractual service commitments |
 | SO-04, SO-05 | Retention, holds, providers and hosting |
 | SO-07, SO-10 | Incident authority and account recovery |
 
