@@ -1,0 +1,25 @@
+import assert from 'node:assert/strict'
+import { readFile } from 'node:fs/promises'
+import test from 'node:test'
+
+for (const directory of [
+  { file: '../src/components/CustomerDirectory.tsx', entity: 'customer' },
+  { file: '../src/components/SupplierDirectory.tsx', entity: 'supplier' },
+]) {
+  const source = await readFile(new URL(directory.file, import.meta.url), 'utf8')
+
+  test(`${directory.entity} list failures expose an accessible retry action`, () => {
+    assert.ok(source.includes('const [listError, setListError] = useState(\'\')'))
+    assert.ok(source.includes(`Retry ${directory.entity} list`))
+    assert.ok(source.includes('listError === error'))
+    assert.ok(source.includes('onClick={() => void reload()}'))
+    assert.ok(source.includes('disabled={loading || searchPending}'))
+  })
+
+  test(`${directory.entity} history distinguishes loading, failure and empty results`, () => {
+    assert.ok(source.includes('const [auditLoading, setAuditLoading] = useState(false)'))
+    assert.ok(source.includes('role="status">Loading ' + directory.entity + ' history…</p>'))
+    assert.ok(source.includes(`Retry ${directory.entity} history`))
+    assert.ok(source.includes(`onClick={() => void showAudit(audit${directory.entity[0].toUpperCase() + directory.entity.slice(1)})}`))
+  })
+}

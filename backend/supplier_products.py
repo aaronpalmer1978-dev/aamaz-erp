@@ -170,13 +170,24 @@ async def list_supplier_products(
     user: Annotated[dict, Depends(get_current_user)],
     business: Annotated[dict, Depends(get_current_business)],
     include_inactive: bool = False,
+    limit: Annotated[int, Query(ge=1, le=500)] = 200,
+    offset: Annotated[int, Query(ge=0)] = 0,
 ):
     require_supplier_catalog_owner(business_id, business)
-    params = {'order': 'supplier_id.asc,product_id.asc,purchase_unit.asc', 'limit': '200'}
+    params = {
+        'order': 'supplier_id.asc,product_id.asc,purchase_unit.asc,id.asc',
+        'limit': str(limit + 1),
+        'offset': str(offset),
+    }
     if not include_inactive:
         params['is_active'] = 'eq.true'
     rows = await supplier_product_request('GET', business_id, user['access_token'], params=params)
-    return {'supplier_products': rows, 'limit': 200}
+    return {
+        'supplier_products': rows[:limit],
+        'limit': limit,
+        'offset': offset,
+        'has_more': len(rows) > limit,
+    }
 
 
 @router.post('/supplier-products', status_code=201)

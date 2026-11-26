@@ -97,10 +97,49 @@ def test_owner_list_is_business_scoped_hides_inactive_and_can_include_them(monke
         all_rows = client.get(f'/api/business/{BUSINESS}/supplier-products?include_inactive=true')
 
     assert default.status_code == 200
-    assert default.json() == {'supplier_products': [], 'limit': 200}
+    assert default.json() == {'supplier_products': [], 'limit': 200, 'offset': 0, 'has_more': False}
     assert calls[0][:3] == ('GET', BUSINESS, 'test-token')
     assert calls[0][3]['is_active'] == 'eq.true'
+    assert calls[0][3]['order'] == 'supplier_id.asc,product_id.asc,purchase_unit.asc,id.asc'
+    assert calls[0][3]['limit'] == '201'
+    assert calls[0][3]['offset'] == '0'
     assert 'is_active' not in calls[1][3]
+
+
+def test_supplier_product_list_uses_bounded_stable_pagination(monkeypatch):
+    set_context('owner')
+    calls = []
+    returned = [{'id': str(UUID(int=value))} for value in (1, 2, 3)]
+
+    async def request(method, business_id, token, **kwargs):
+        calls.append(kwargs['params'])
+        return returned
+
+    monkeypatch.setattr(supplier_products, 'supplier_product_request', request)
+    with TestClient(main.app) as client:
+        response = client.get(f'/api/business/{BUSINESS}/supplier-products?limit=2&offset=7')
+
+    assert response.status_code == 200
+    assert response.json() == {
+        'supplier_products': returned[:2], 'limit': 2, 'offset': 7, 'has_more': True,
+    }
+    assert calls[0]['limit'] == '3'
+    assert calls[0]['offset'] == '7'
+    assert calls[0]['order'] == 'supplier_id.asc,product_id.asc,purchase_unit.asc,id.asc'
+
+
+@pytest.mark.parametrize('query', ['limit=0', 'limit=501', 'offset=-1'])
+def test_supplier_product_list_rejects_invalid_pagination_before_query(monkeypatch, query):
+    set_context('owner')
+
+    async def unexpected(*args, **kwargs):
+        raise AssertionError('Invalid pagination must be rejected before querying supplier items')
+
+    monkeypatch.setattr(supplier_products, 'supplier_product_request', unexpected)
+    with TestClient(main.app) as client:
+        response = client.get(f'/api/business/{BUSINESS}/supplier-products?{query}')
+
+    assert response.status_code == 422
 
 
 def test_owner_can_update_conversion_and_deactivate_without_relinking_or_deleting(monkeypatch):
