@@ -33,3 +33,13 @@ test('TPL workflow uses the existing archive endpoint with a reason and draft-on
   assert.ok(costingSource.includes("include_archived: String(includeArchivedTemplates)"))
   assert.ok(costingSource.includes('Its history is retained; no product or stock was created.'))
 })
+
+test('TPL search uses the existing query contract and cancels superseded reads', () => {
+  assert.ok(costingSource.includes("query.set('q', normalizedTemplateQuery)"))
+  assert.ok(costingSource.includes("query.get('q') ?? ''"))
+  assert.ok(costingSource.includes('const controller = new AbortController()'))
+  assert.ok(costingSource.includes('controller.signal'))
+  assert.ok(costingSource.includes('controller.abort()'))
+  assert.ok(costingSource.includes("role=\"status\">Loading TPL estimates…</p>"))
+  assert.ok(costingSource.includes('Retry TPL search'))
+})

@@ -56,6 +56,8 @@
 .costing-template-row{grid-template-columns:minmax(180px,1fr) minmax(150px,.8fr) auto}
 .costing-template-open{border:1px solid #cbdde9;border-radius:7px;padding:7px 9px;background:#f4f8fb;color:#174b72;font:inherit;font-size:12px;font-weight:600;cursor:pointer}
 .costing-template-actions{display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end}
+.costing-template-search{display:grid;max-width:480px;gap:6px;margin:0 0 10px;font-size:12px;font-weight:600}
+.costing-template-search input{width:100%;min-width:0;border:1px solid #cbd5e1;border-radius:8px;background:#fff;padding:9px 10px;font:inherit;color:#18344b}
 .costing-template-actions button,.costing-template-archive-panel button{display:inline-flex;align-items:center;gap:5px}
 .costing-template-open:disabled{opacity:.55;cursor:not-allowed}
 .costing-template-archive{border:1px solid #e2c9c9;border-radius:7px;padding:7px 9px;background:#fff8f8;color:#8b3030;font:inherit;font-size:12px;font-weight:600;cursor:pointer}

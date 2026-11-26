@@ -101,6 +101,9 @@ test('TPL viability estimate calculates before a product exists and persists in 
   assert.equal(replay.template.id, created.template.id)
   assert.throws(() => saveDemoProductTemplate({ ...input, expected_rrp: '2.00' }), /different TPL estimate/i)
   assert.equal(listDemoProductTemplates()[0].expected_rrp, estimate.price_inclusive)
+  assert.equal(listDemoProductTemplates({ query: 'synthetic spider' })[0].id, created.template.id)
+  assert.equal(listDemoProductTemplates({ query: 'TPL-1' })[0].id, created.template.id)
+  assert.equal(listDemoProductTemplates({ query: 'no matching template' }).length, 0)
   const revised = updateDemoProductTemplate(created.template.id, {
     ...input, expected_rrp: '8.00', reason: 'Changed batch yield',
     costing_snapshot: { ...snapshot, units_per_batch: 5 },
