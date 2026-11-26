@@ -60,7 +60,7 @@ Use Shared Core and Mods 1–3 to complete an integrated AAMAZ operational ERP, 
 | P01 | Equipment/vendor registry, materials and operating profiles | C04 I07 | Plan | Verify equipment/material compatibility, scoped settings and eligibility | D-37/40 |
 | P02 | Maintenance, printer capacity and roster windows | P01 | Plan | Verify downtime, valid starts, overnight policy by tenant and allowed overrides | D-37 return-to-service authority |
 | P03 | Recipe-backed plan drafts and demand inputs | I07 I11 S02 | Partial | Verify immutable recipe/configuration snapshot and non-posting plans | D-35/36 |
-| P04 | Queue review, release and dispatch | P01 P02 P03 | Plan | Verify approved jobs only, role and schedule limits; no automatic physical start | D-16 approved |
+| P04 | Queue review, release and dispatch | P01 P02 P03 | Plan | Verify approved jobs only, role and schedule limits; no automatic physical start | D-16 approved; [D-36 pre-start replacement approved](https://github.com/aaronpalmer1978-dev/aamaz-erp/issues/34#issuecomment-7189052678) — linked newly approved job; original remains in history |
 | P05 | Smart scheduling and weekly board | P02 P04 | Plan | Verify eligible equipment/time, conflict handling, roster, maintenance and no override of confirmed work | D-37 |
 | P06 | Start, pause, complete and actual yield | P04 I15 | Plan | Verify authorized transitions, partial output/material and exact-once linkage | D-36/37; contract with I15 |
 | P07 | Failure, retry, rework and substitution | P06 I07 I15 | Plan | Verify linked retries, no auto-release, safe substitutions and corrections | D-16 approved; D-36/40 open |
