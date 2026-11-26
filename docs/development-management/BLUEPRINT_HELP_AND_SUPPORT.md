@@ -62,12 +62,16 @@ The pilot includes guided setup, agreed workflow checks and best-effort support.
 
 The named primary responder or backup may take immediate reversible containment steps within a preapproved action list. Escalate anything outside that list. The named communications approver or backup approves customer-facing updates using verified facts from the incident responder. Before real operations, identify responders, approved actions, communication channels and recovery responsibility. [SO-07 Owner approval](https://github.com/aaronpalmer1978-dev/aamaz-erp/issues/34#issuecomment-7184843131)
 
+## Account recovery
+
+Ordinary members use verified identity-provider recovery. The Owner or authorized Admin may help within existing membership permissions. If standard recovery fails for a business Owner, independently verify the request and require two authorized people to approve privileged recovery. Preserve MFA, audit and independent security acceptance. [SO-10 Owner approval](https://github.com/aaronpalmer1978-dev/aamaz-erp/issues/34#issuecomment-7184895950)
+
 ## Remaining questionnaire sections
 
 | Decision | Blueprint location |
 |---|---|
 | SO-01 operational details, SO-06 individual terms, future SO-09 commitments | Exact coverage details, partner-specific written terms and future contractual service commitments |
 | SO-04, SO-05 | Retention, holds, providers and hosting |
-| SO-07 operational details, SO-10 | Incident runbook details and account recovery |
+| SO-07 and SO-10 operational details | Incident runbook details and independently verified recovery procedures |
 
 [Canonical Support decisions](https://github.com/aaronpalmer1978-dev/aamaz-erp/blob/59a279c9dd78df5648d1caec2ff98132e83621c0/docs/support-operations/DECISIONS_REQUIRED.md)
