@@ -18,7 +18,7 @@
 
 **Tests for this checkpoint:** `py -3 -m pytest -q tests/test_inventory.py` — **38 passed**; `py -3 -m pytest -q` — **325 passed**. The full Package A PGlite/frontend/demo counts below are from the prior exact source checkpoint and were not rerun in this focused correction. No PostgreSQL service, container, database or SQL was started. Native PostgreSQL setup remains with C8.
 
-**Status:** ready to publish for independent C6 exact-head retest. This does not close C6 QA, clear migration/connected acceptance, or authorize inventory stock effects. Migration 049 remains excluded.
+**Status:** the RPC response-validation correction received C6 scoped PASS at `0e50aede3da808d433a34edf049b039ad15e1c85` (comment `#7187476920`). The subsequent harness-only fix is published on PR #103 at `8012d32c9f516ed58a6d5a07dd53fffd8cfd3646`; C6 exact-head retest is requested in comment `#7187886053`. This does not close Package A QA, clear migration/connected acceptance, or authorize inventory stock effects. Migration 049 remains excluded.
 
 ### C8 smoke-check correction — migration ledger empty-row handling
 
