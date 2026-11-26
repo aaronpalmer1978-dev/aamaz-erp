@@ -11,6 +11,37 @@ export type StocktakeProduct = {
   is_active: boolean
 }
 
+export type StocktakeLocation = {
+  id: string
+  business_id: string
+  name: string
+  is_default: boolean
+  is_active: boolean
+  created_at?: string
+  updated_at?: string
+}
+
+export type StocktakeTemplateRevision = {
+  id: string
+  business_id: string
+  template_id: string
+  revision_no: number
+  scope: unknown
+  reason: string | null
+  created_by: string | null
+  created_at: string
+}
+
+export type StocktakeTemplate = {
+  id: string
+  business_id: string
+  name: string
+  description: string | null
+  current_revision: number | null
+  is_archived: boolean
+  revisions: StocktakeTemplateRevision[]
+}
+
 export type StocktakeLine = {
   id: string
   stocktake_id: string
@@ -26,27 +57,38 @@ export type StocktakeLine = {
   stock_changed_after_count?: boolean
   movement_count_since_count?: number
   variance?: string | null
-  variance_explanation?: string | null
+  baseline_location_revision?: number | null
+  current_location_revision?: number
+  baseline_reserved_quantity?: string | null
+  location_revision_delta?: number
+  variant_id?: string | null
+  variant?: { id: string; product_id: string; variant_number: number; variant_code: string; option_values: Record<string, unknown>; inventory_item_id: string; lifecycle_status: string } | null
+  location?: { id: string; name: string; is_default?: boolean; is_active?: boolean } | null
+  review?: { is_selected: boolean; variance_classification: string | null; review_comment: string | null; reviewed_by: string | null; reviewed_at: string | null } | null
   product?: StocktakeProduct | null
 }
 
 export type StocktakeObservation = {
   id: string
   stocktake_id: string
-  inventory_item_id: string
+  product_id: string
   location_id: string
+  unit: string
   counted_quantity: string | null
-  baseline_quantity: string | null
-  baseline_revision: number | null
+  expected_quantity: string
+  baseline_revision_snapshot: Record<string, { location_revision: number; global_revision: number }>
+  baseline_location_revision: number
+  baseline_reserved_quantity: string | null
   current_quantity?: string
-  current_revision?: number
-  stock_changed_after_count?: boolean
-  movement_count_since_count?: number
+  revision_evidence_changed?: boolean
+  current_variant_balances?: Array<{ variant_id: string; variant_code: string; inventory_item_id: string; location_id: string; quantity_on_hand: string; location_revision: number; global_revision: number; baseline: { location_revision: number; global_revision: number } | null }>
   variance?: string | null
-  variance_explanation?: string | null
-  item_name?: string
-  stock_unit?: string | null
+  reconciliation_case?: { id: string; observation_id: string; case_status: string; observed_quantity: string | null; evidence: unknown; created_by: string; created_at: string; resolved_by: string | null; resolved_at: string | null } | null
+  product?: StocktakeProduct | null
+  location?: { id: string; name: string; is_default?: boolean; is_active?: boolean } | null
 }
+
+export type StocktakeCorrectionLink = { correction_stocktake_id: string; original_stocktake_id: string; reason: string; requested_by: string; created_at: string }
 
 export type StocktakeRecord = {
   id: string
@@ -57,6 +99,15 @@ export type StocktakeRecord = {
   posted_at?: string | null
   correction_of_stocktake_id?: string | null
   original_stocktake_id?: string | null
+  workflow_type?: StocktakeWorkflowType | null
+  template_revision_id?: string | null
+  scope_snapshot?: unknown
+  location_scope_snapshot?: unknown
+  submission_revision?: number | null
+  submitted_at?: string | null
+  review_comment?: string | null
+  correction?: StocktakeCorrectionLink | null
+  linked_corrections?: StocktakeCorrectionLink[]
   lines?: StocktakeLine[]
   observations?: StocktakeObservation[]
 }
@@ -68,10 +119,12 @@ export type StocktakeListResponse = {
 }
 
 export type StocktakeProductResponse = { products: StocktakeProduct[]; limit: number }
+export type StocktakeLocationResponse = { locations: StocktakeLocation[]; limit: number }
+export type StocktakeTemplateResponse = { templates: StocktakeTemplate[]; limit: number }
 export type InventoryStatusResponse = { business_id: string; posting_enabled: boolean }
 export type StocktakeMutationResponse = {
   stocktake_id: string
-  status: string
+  status?: string
   replayed?: boolean
   correction_of_stocktake_id?: string
   [key: string]: unknown
@@ -88,6 +141,8 @@ export type StocktakeCreateInput = {
 export type StocktakeAdapter = {
   writesEnabled: boolean
   listProducts(): Promise<StocktakeProductResponse>
+  listLocations(): Promise<StocktakeLocationResponse>
+  listTemplates(): Promise<StocktakeTemplateResponse>
   listStocktakes(): Promise<StocktakeListResponse>
   getStatus(): Promise<InventoryStatusResponse>
   create(input: StocktakeCreateInput): Promise<StocktakeMutationResponse>
@@ -154,9 +209,10 @@ export function createStocktakeAdapter(options: {
     return result as T
   }
 
-  async function mutation(path: string, body: unknown): Promise<StocktakeMutationResponse> {
+  async function mutation(path: string, body: unknown, statusRequired = true): Promise<StocktakeMutationResponse> {
     const result = await request<StocktakeMutationResponse>(path, 'POST', body)
-    if (!result || typeof result.stocktake_id !== 'string' || !result.stocktake_id || typeof result.status !== 'string' || !result.status) {
+    if (!result || typeof result.stocktake_id !== 'string' || !result.stocktake_id
+      || (statusRequired && (typeof result.status !== 'string' || !result.status))) {
       throw new StocktakeApiError('Invalid stocktake service response. Refresh before taking another action.', 503)
     }
     return result
@@ -177,6 +233,18 @@ export function createStocktakeAdapter(options: {
   return {
     writesEnabled,
     listProducts: () => request<StocktakeProductResponse>('/products'),
+    listLocations: async () => {
+      const result = await request<StocktakeLocationResponse>('/locations')
+      if (!result || !Array.isArray(result.locations)) throw new StocktakeApiError('Invalid tenant location response.', 503)
+      return { ...result, locations: result.locations.filter(row => row && row.business_id === options.businessId && typeof row.id === 'string' && typeof row.name === 'string') }
+    },
+    listTemplates: async () => {
+      const result = await request<StocktakeTemplateResponse>('/stocktake-templates')
+      if (!result || !Array.isArray(result.templates)) throw new StocktakeApiError('Invalid tenant stocktake-template response.', 503)
+      const templates = result.templates.filter(row => row && row.business_id === options.businessId && typeof row.id === 'string' && typeof row.name === 'string')
+        .map(row => ({ ...row, revisions: Array.isArray(row.revisions) ? row.revisions.filter(revision => revision && revision.business_id === options.businessId && revision.template_id === row.id && typeof revision.id === 'string') : [] }))
+      return { ...result, templates }
+    },
     listStocktakes: () => request<StocktakeListResponse>('/stocktakes'),
     getStatus: () => request<InventoryStatusResponse>('/status'),
     create: input => {
@@ -206,7 +274,7 @@ export function createStocktakeAdapter(options: {
         workflow_version: 2,
         counted_quantity: countedQuantity,
         idempotency_key: idempotencyKey.trim(),
-      })
+      }, false)
     },
     saveObservationCount: (stocktakeId, observationId, countedQuantity, idempotencyKey) => {
       checkWriteKey(idempotencyKey)
@@ -215,7 +283,7 @@ export function createStocktakeAdapter(options: {
         workflow_version: 2,
         counted_quantity: countedQuantity,
         idempotency_key: idempotencyKey.trim(),
-      })
+      }, false)
     },
     submit: (stocktakeId, idempotencyKey) => {
       checkWriteKey(idempotencyKey)

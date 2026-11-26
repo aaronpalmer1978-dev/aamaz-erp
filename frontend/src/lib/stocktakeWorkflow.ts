@@ -66,7 +66,10 @@ export type CountTarget = {
   baselineQuantity: string | null
   currentQuantity: string | null
   variance: string | null
-  varianceExplanation: string | null
+  reviewClassification: string | null
+  reviewComment: string | null
+  aggregateBalances: Array<{ variantId: string; variantCode: string; locationId: string; quantity: string }>
+  reconciliationStatus: string | null
   stale: boolean
   movementCount: number
 }
@@ -78,38 +81,58 @@ export function stocktakeTargets(record: StocktakeRecord): CountTarget[] {
   const observationRows: unknown[] = Array.isArray(record?.observations) ? record.observations : []
   const lines: CountTarget[] = lineRows.map((candidate: unknown) => {
     const line = (candidate && typeof candidate === 'object' ? candidate : {}) as StocktakeLine
+    const product = line.product && typeof line.product === 'object' ? line.product : null
+    const review = line.review && typeof line.review === 'object' ? line.review : null
     return {
-    id: line.id,
-    kind: 'line',
-    locationId: typeof line.location_id === 'string' ? line.location_id : '',
-    itemId: typeof line.inventory_item_id === 'string' ? line.inventory_item_id : '',
-    label: line.product?.sku ? `${line.product.sku} · ${line.product.product_name}` : (typeof line.product_id === 'string' ? line.product_id : ''),
-    unit: line.stock_unit ?? line.product?.base_unit ?? '—',
-    countedQuantity: line.counted_quantity,
-    baselineQuantity: line.baseline_quantity,
-    currentQuantity: line.current_quantity ?? null,
-    variance: line.variance ?? null,
-    varianceExplanation: line.variance_explanation ?? null,
-    stale: line.stock_changed_after_count === true,
-    movementCount: line.movement_count_since_count ?? 0,
+      id: typeof line.id === 'string' ? line.id : '',
+      kind: 'line',
+      locationId: typeof line.location_id === 'string' ? line.location_id : '',
+      itemId: typeof line.inventory_item_id === 'string' ? line.inventory_item_id : '',
+      label: product?.sku ? `${product.sku} · ${product.product_name}` : (typeof line.product_id === 'string' ? line.product_id : ''),
+      unit: typeof line.stock_unit === 'string' ? line.stock_unit : (typeof product?.base_unit === 'string' ? product.base_unit : '—'),
+      countedQuantity: typeof line.counted_quantity === 'string' ? line.counted_quantity : null,
+      baselineQuantity: typeof line.baseline_quantity === 'string' ? line.baseline_quantity : null,
+      currentQuantity: typeof line.current_quantity === 'string' ? line.current_quantity : null,
+      variance: typeof line.variance === 'string' ? line.variance : null,
+      reviewClassification: typeof review?.variance_classification === 'string' ? review.variance_classification : null,
+      reviewComment: typeof review?.review_comment === 'string' ? review.review_comment : (typeof record.review_comment === 'string' ? record.review_comment : null),
+      aggregateBalances: [],
+      reconciliationStatus: null,
+      stale: line.stock_changed_after_count === true
+        || (line.baseline_revision !== null && line.baseline_revision !== undefined && line.current_revision !== undefined && line.baseline_revision !== line.current_revision)
+        || (line.baseline_location_revision !== null && line.baseline_location_revision !== undefined && line.current_location_revision !== undefined && line.baseline_location_revision !== line.current_location_revision),
+      movementCount: typeof line.movement_count_since_count === 'number' && Number.isFinite(line.movement_count_since_count) ? line.movement_count_since_count : 0,
     }
   })
   const observations: CountTarget[] = observationRows.map((candidate: unknown) => {
     const observation = (candidate && typeof candidate === 'object' ? candidate : {}) as StocktakeObservation
+    const product = observation.product && typeof observation.product === 'object' ? observation.product : null
+    const balances = Array.isArray(observation.current_variant_balances) ? observation.current_variant_balances : []
+    const reconciliation = observation.reconciliation_case && typeof observation.reconciliation_case === 'object' ? observation.reconciliation_case : null
     return {
-    id: observation.id,
-    kind: 'observation',
-    locationId: typeof observation.location_id === 'string' ? observation.location_id : '',
-    itemId: typeof observation.inventory_item_id === 'string' ? observation.inventory_item_id : '',
-    label: typeof observation.item_name === 'string' ? observation.item_name : (typeof observation.inventory_item_id === 'string' ? observation.inventory_item_id : ''),
-    unit: observation.stock_unit ?? '—',
-    countedQuantity: observation.counted_quantity,
-    baselineQuantity: observation.baseline_quantity,
-    currentQuantity: observation.current_quantity ?? null,
-    variance: observation.variance ?? null,
-    varianceExplanation: observation.variance_explanation ?? null,
-    stale: observation.stock_changed_after_count === true,
-    movementCount: observation.movement_count_since_count ?? (observation.stock_changed_after_count ? 1 : 0),
+      id: typeof observation.id === 'string' ? observation.id : '',
+      kind: 'observation',
+      locationId: typeof observation.location_id === 'string' ? observation.location_id : '',
+      // An aggregate observation is product/location scoped; it must not be
+      // assigned to one of the product's physical variants.
+      itemId: typeof observation.product_id === 'string' ? observation.product_id : '',
+      label: product?.sku ? `${product.sku} · ${product.product_name} (aggregate)` : `${typeof observation.product_id === 'string' ? observation.product_id : 'Unidentified product'} (aggregate)`,
+      unit: typeof observation.unit === 'string' ? observation.unit : '—',
+      countedQuantity: typeof observation.counted_quantity === 'string' ? observation.counted_quantity : null,
+      baselineQuantity: typeof observation.expected_quantity === 'string' ? observation.expected_quantity : null,
+      currentQuantity: typeof observation.current_quantity === 'string' ? observation.current_quantity : null,
+      variance: typeof observation.variance === 'string' ? observation.variance : null,
+      reviewClassification: null,
+      reviewComment: typeof record.review_comment === 'string' ? record.review_comment : null,
+      aggregateBalances: balances.map(balance => ({
+        variantId: typeof balance?.variant_id === 'string' ? balance.variant_id : '',
+        variantCode: typeof balance?.variant_code === 'string' ? balance.variant_code : '',
+        locationId: typeof balance?.location_id === 'string' ? balance.location_id : '',
+        quantity: typeof balance?.quantity_on_hand === 'string' ? balance.quantity_on_hand : '',
+      })),
+      reconciliationStatus: typeof reconciliation?.case_status === 'string' ? reconciliation.case_status : null,
+      stale: observation.revision_evidence_changed === true,
+      movementCount: observation.revision_evidence_changed === true ? 1 : 0,
     }
   })
   return [...lines, ...observations]
@@ -124,7 +147,7 @@ export function allTargetsCounted(targets: CountTarget[], pendingInputs: Record<
 
 /** Submission must use persisted counts, never unsaved browser inputs. */
 export function canSubmitRecord(record: StocktakeRecord, targets: CountTarget[], pendingInputs: Record<string, string>): boolean {
-  return record.status === 'draft' && targets.length > 0 && locationScopeIsValid(targets)
+  return ['draft', 'counting', 'returned'].includes(record.status) && targets.length > 0 && locationScopeIsValid(targets)
     && targets.every(target => target.countedQuantity !== null && !target.stale
       && (pendingInputs[targetKey(target)] === undefined || pendingInputs[targetKey(target)] === target.countedQuantity))
 }
@@ -137,13 +160,19 @@ export function locationScopeIsValid(targets: unknown): boolean {
   return Array.isArray(targets) && targets.length > 0 && targets.every(target => {
     if (!target || typeof target !== 'object') return false
     const row = target as Partial<CountTarget>
-    return typeof row.locationId === 'string' && row.locationId.trim().length > 0
+    return (row.kind === 'line' || row.kind === 'observation')
+      && typeof row.id === 'string' && row.id.trim().length > 0
+      && typeof row.locationId === 'string' && row.locationId.trim().length > 0
       && typeof row.itemId === 'string' && row.itemId.trim().length > 0
   })
 }
 
+export function targetsUseKnownLocations(targets: CountTarget[], locationIds: ReadonlySet<string>): boolean {
+  return locationScopeIsValid(targets) && targets.every(target => locationIds.has(target.locationId))
+}
+
 export function canReviewRecord(record: StocktakeRecord, targets: CountTarget[], pendingInputs: Record<string, string>): boolean {
-  return record.status === 'submitted' && locationScopeIsValid(targets) && targets.every(target => !target.stale && target.countedQuantity !== null
+  return ['submitted', 'under_review'].includes(record.status) && locationScopeIsValid(targets) && targets.every(target => !target.stale && target.countedQuantity !== null
     && (pendingInputs[targetKey(target)] === undefined || pendingInputs[targetKey(target)] === target.countedQuantity))
 }
 

@@ -6,8 +6,10 @@ import {
   StocktakeApiError,
   type StocktakeAdapter,
   type StocktakeDecision,
+  type StocktakeLocation,
   type StocktakeProduct,
   type StocktakeRecord,
+  type StocktakeTemplate,
   type StocktakeWorkflowType,
 } from '../lib/stocktakeApi'
 import {
@@ -16,23 +18,15 @@ import {
   canReviewRecord,
   getStocktakeCapabilities,
   IdempotencyKeyCache,
-  locationScopeIsValid,
-  optionsForTenant,
   stocktakeTargets,
+  targetsUseKnownLocations,
   targetKey,
   validateStocktakeCount,
 } from '../lib/stocktakeWorkflow'
 import './Stocktakes.css'
 
-export type StocktakeLocationOption = { id: string; name: string; businessId: string }
-export type StocktakeTemplateOption = { revisionId: string; name: string; businessId: string }
-
 type Props = {
   business: BusinessContext
-  /** Values come from an approved tenant-scoped location catalogue owned by C1. */
-  locations?: StocktakeLocationOption[]
-  /** Values come from an approved stocktake-template contract owned by C1. */
-  templates?: StocktakeTemplateOption[]
   /** Tests may supply a synthetic adapter; the production adapter stays write-gated. */
   adapter?: StocktakeAdapter
 }
@@ -55,15 +49,18 @@ function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : 'Stocktake request failed.'
 }
 
-function validResponse(record: StocktakeRecord | null): boolean {
+function validResponse(record: StocktakeRecord | null, locations: StocktakeLocation[]): boolean {
   if (!record) return true
   const targets = stocktakeTargets(record)
-  return targets.length > 0 && locationScopeIsValid(targets)
+  const locationIds = new Set(locations.map(location => location.id))
+  return targets.length > 0 && targetsUseKnownLocations(targets, locationIds)
 }
 
-function StocktakesView({ business, locations = [], templates = [], adapter: suppliedAdapter }: Props) {
+function StocktakesView({ business, adapter: suppliedAdapter }: Props) {
   const api = useMemo(() => suppliedAdapter ?? defaultAdapter(business.id), [suppliedAdapter, business.id])
   const [products, setProducts] = useState<StocktakeProduct[]>([])
+  const [locations, setLocations] = useState<StocktakeLocation[]>([])
+  const [templates, setTemplates] = useState<StocktakeTemplate[]>([])
   const [active, setActive] = useState<StocktakeRecord | null>(null)
   const [history, setHistory] = useState<StocktakeRecord[]>([])
   const [postingEnabled, setPostingEnabled] = useState(false)
@@ -87,10 +84,12 @@ function StocktakesView({ business, locations = [], templates = [], adapter: sup
   const load = useCallback(async (showSpinner = true) => {
     if (showSpinner) setLoading(true)
     try {
-      const [productResponse, stocktakeResponse, statusResponse] = await Promise.all([
-        api.listProducts(), api.listStocktakes(), api.getStatus(),
+      const [productResponse, locationResponse, templateResponse, stocktakeResponse, statusResponse] = await Promise.all([
+        api.listProducts(), api.listLocations(), api.listTemplates(), api.listStocktakes(), api.getStatus(),
       ])
       setProducts(productResponse.products.filter(product => product.is_active && product.track_stock && Boolean(product.inventory_item_id)))
+      setLocations(locationResponse.locations.filter(location => location.business_id === business.id))
+      setTemplates(templateResponse.templates.filter(template => template.business_id === business.id))
       setActive(stocktakeResponse.active)
       setHistory(stocktakeResponse.history)
       setPostingEnabled(statusResponse.posting_enabled)
@@ -98,15 +97,15 @@ function StocktakesView({ business, locations = [], templates = [], adapter: sup
       setCountErrors({})
       setRefreshRequired(false)
       setError('')
-      if (stocktakeResponse.active && !validResponse(stocktakeResponse.active)) {
-        setError('The Stocktake adapter returned lines without tenant-owned item and location identities. Count actions are blocked until C1 restores the pinned location-scoped response.')
+      if (stocktakeResponse.active && !validResponse(stocktakeResponse.active, locationResponse.locations)) {
+        setError('The Stocktake response contains an incomplete item identity or a location outside this tenant. Count and review actions are blocked.')
       }
     } catch (caught) {
       setError(errorMessage(caught))
     } finally {
       setLoading(false)
     }
-  }, [api])
+  }, [api, business.id])
 
   useEffect(() => {
     const timer = window.setTimeout(() => { void load(false) }, 0)
@@ -115,12 +114,17 @@ function StocktakesView({ business, locations = [], templates = [], adapter: sup
 
   const capabilities = getStocktakeCapabilities(business.role, postingEnabled, api.writesEnabled)
   const targets = useMemo(() => active ? stocktakeTargets(active) : [], [active])
-  const scopeValid = locationScopeIsValid(targets)
-  const submittable = active ? canSubmitRecord(active, targets, countInputs) : false
-  const reviewable = active ? canReviewRecord(active, targets, countInputs) : false
-  const postable = active ? canPostRecord(active, targets) : false
-  const tenantLocations = useMemo(() => optionsForTenant(locations, business.id), [locations, business.id])
-  const tenantTemplates = useMemo(() => optionsForTenant(templates, business.id), [templates, business.id])
+  const tenantLocations = useMemo(() => locations.filter(location => location.business_id === business.id), [locations, business.id])
+  const tenantLocationIds = useMemo(() => new Set(tenantLocations.map(location => location.id)), [tenantLocations])
+  const scopeValid = targetsUseKnownLocations(targets, tenantLocationIds)
+  const submittable = active ? scopeValid && canSubmitRecord(active, targets, countInputs) : false
+  const reviewable = active ? scopeValid && canReviewRecord(active, targets, countInputs) : false
+  const postable = active ? scopeValid && canPostRecord(active, targets) : false
+  const selectableLocations = useMemo(() => tenantLocations.filter(location => location.is_active), [tenantLocations])
+  const tenantTemplates = useMemo(() => templates.filter(template => template.business_id === business.id && !template.is_archived), [templates, business.id])
+  const templateRevisions = useMemo(() => tenantTemplates.flatMap(template => template.revisions
+    .filter(revision => revision.business_id === business.id && revision.template_id === template.id)
+    .map(revision => ({ ...revision, templateName: template.name }))), [tenantTemplates, business.id])
   const locationById = useMemo(() => new Map(tenantLocations.map(location => [location.id, location.name])), [tenantLocations])
   const filteredProducts = useMemo(() => {
     const term = search.trim().toLocaleLowerCase()
@@ -176,7 +180,7 @@ function StocktakesView({ business, locations = [], templates = [], adapter: sup
 
   async function createSession(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (!capabilities.canCreate || selectedProducts.length === 0 || selectedLocations.length === 0) return
+    if (!capabilities.canCreate || selectedLocations.length === 0 || (workflowType !== 'full' && selectedProducts.length === 0)) return
     const selected = workflowType === 'full' ? products.map(product => product.id) : selectedProducts
     const operation = `create:${business.id}:${workflowType}:${[...selected].sort().join(',')}:${[...selectedLocations].sort().join(',')}:${templateRevisionId}`
     await mutate(operation, idempotencyKey => api.create({
@@ -194,7 +198,7 @@ function StocktakesView({ business, locations = [], templates = [], adapter: sup
   }
 
   async function review(decision: StocktakeDecision) {
-    if (!active || !capabilities.canReview) return
+    if (!active || !capabilities.canReview || !scopeValid) return
     if (decision === 'approve' && !reviewable) return
     await mutate(`review:${business.id}:${active.id}:${decision}:${reviewComment.trim()}`, idempotencyKey => api.review(active.id, decision, reviewComment.trim(), idempotencyKey),
       decision === 'approve' ? 'Stocktake reviewed and approved. Posting remains a separate action.' : decision === 'return' ? 'Stocktake returned for recount.' : 'Stocktake rejected.')
@@ -215,7 +219,7 @@ function StocktakesView({ business, locations = [], templates = [], adapter: sup
     }, 'Linked correction draft created. The original stocktake remains immutable.')
   }
 
-  const recountAllowed = capabilities.canCount && active?.status === 'draft'
+  const recountAllowed = capabilities.canCount && ['draft', 'counting', 'returned'].includes(active?.status ?? '')
   const countEditingAllowed = recountAllowed && api.writesEnabled
   const approvedForPosting = active?.status === 'reviewed'
 
@@ -249,12 +253,12 @@ function StocktakesView({ business, locations = [], templates = [], adapter: sup
             <div className="stocktake-create-fields">
               <label>Preparation type<select value={workflowType} onChange={event => setWorkflowType(event.target.value as StocktakeWorkflowType)}>
                 <option value="full">Full</option><option value="quick">Quick</option>
-                <option value="custom" disabled={tenantTemplates.length === 0}>Custom{tenantTemplates.length === 0 ? ' (template contract pending)' : ''}</option>
+                <option value="custom" disabled={tenantTemplates.length === 0}>Custom{tenantTemplates.length === 0 ? ' (no active templates)' : ''}</option>
               </select></label>
-              {workflowType === 'custom' && <label>Template revision<select required value={templateRevisionId} onChange={event => setTemplateRevisionId(event.target.value)}><option value="">Choose an approved template…</option>{tenantTemplates.map(template => <option key={template.revisionId} value={template.revisionId}>{template.name}</option>)}</select></label>}
+              {workflowType === 'custom' && <label>Template revision<select required value={templateRevisionId} onChange={event => setTemplateRevisionId(event.target.value)}><option value="">Choose an approved template revision…</option>{templateRevisions.map(revision => <option key={revision.id} value={revision.id}>{revision.templateName} · r{revision.revision_no}</option>)}</select></label>}
             </div>
             <fieldset className="stocktake-picker"><legend>Locations</legend>
-              {tenantLocations.length ? tenantLocations.map(location => <label key={location.id}><input type="checkbox" checked={selectedLocations.includes(location.id)} disabled={busy} onChange={() => setSelectedLocations(current => current.includes(location.id) ? current.filter(id => id !== location.id) : [...current, location.id])} />{location.name}</label>) : <p role="status">No approved location catalogue is available in this adapter. C1’s location-list contract is required; no route is inferred.</p>}
+              {selectableLocations.length ? selectableLocations.map(location => <label key={location.id}><input type="checkbox" checked={selectedLocations.includes(location.id)} disabled={busy} onChange={() => setSelectedLocations(current => current.includes(location.id) ? current.filter(id => id !== location.id) : [...current, location.id])} />{location.name}{location.is_default ? ' (default)' : ''}</label>) : <p role="status">No active tenant locations are available.</p>}
             </fieldset>
             <fieldset className="stocktake-picker"><legend>{workflowType === 'full' ? 'All active tracked products will be included' : 'Products'}</legend>
               {workflowType !== 'full' && <button type="button" className="stocktake-secondary" onClick={selectAllProducts} disabled={busy || filteredProducts.length === 0}>Select all matching products</button>}
@@ -272,8 +276,8 @@ function StocktakesView({ business, locations = [], templates = [], adapter: sup
         <>
           <div className="stocktake-session-summary"><span>Started {new Date(active.created_at).toLocaleString()}</span><span>{targets.length} count targets</span>{active.reviewed_at && <span>Reviewed {new Date(active.reviewed_at).toLocaleString()}</span>}{active.posted_at && <span>Posted {new Date(active.posted_at).toLocaleString()}</span>}</div>
           <p className="stocktake-instructions">Leave an item blank until physically counted; enter 0 when the physical count is zero. A stale location revision blocks approval and posting until the item is recounted.</p>
-          {!scopeValid && <p className="stocktake-stale-note" role="alert">The session response is missing location or canonical physical-item identity. C5 will fail closed until C1 supplies the pinned location-scoped response.</p>}
-          <div className="stocktake-table-wrap"><table className="stocktake-table"><thead><tr><th>Location</th><th>Physical item</th><th>Unit</th><th>Baseline</th><th>Current</th><th>Count</th><th>Variance</th><th>Revision state</th></tr></thead><tbody>
+          {!scopeValid && <p className="stocktake-stale-note" role="alert">The session response is missing a canonical physical-item identity or refers to a location outside this tenant. Count and review actions are blocked.</p>}
+          <div className="stocktake-table-wrap"><table className="stocktake-table"><thead><tr><th>Location</th><th>Physical item or product aggregate</th><th>Unit</th><th>Baseline</th><th>Current</th><th>Count</th><th>Variance</th><th>Review / reconciliation</th><th>Revision state</th></tr></thead><tbody>
             {targets.map(target => {
               const key = targetKey(target)
               const countValue = countInputs[key] ?? target.countedQuantity ?? ''
@@ -281,15 +285,17 @@ function StocktakesView({ business, locations = [], templates = [], adapter: sup
               return <tr key={key} className={target.stale ? 'stocktake-stale' : ''}>
                 <td>{locationById.get(target.locationId) ?? target.locationId}</td><td>{target.label}</td><td>{target.unit}</td><td>{target.baselineQuantity ?? 'Not recorded'}</td><td>{target.stale ? 'Changed since count' : target.currentQuantity ?? 'Not recorded'}</td>
                 <td>{countEditingAllowed ? <><label className="sr-only" htmlFor={`count-${target.kind}-${target.id}`}>Physical count for {target.label} at {locationById.get(target.locationId) ?? target.locationId}</label><input id={`count-${target.kind}-${target.id}`} inputMode="decimal" value={countValue} aria-invalid={Boolean(countErrors[key])} aria-describedby={`${errorId} stocktake-count-help`} onChange={event => updateCount(target.id, target.kind, event.target.value)} disabled={busy || !scopeValid || refreshRequired} /><button type="button" className="stocktake-secondary" onClick={() => void saveCount(target)} disabled={busy || !scopeValid || refreshRequired || !capabilities.canCount}>Save count</button>{countErrors[key] && <small id={errorId} className="stocktake-inline-error">{countErrors[key]}</small>}</> : target.countedQuantity ?? 'Uncounted'}</td>
-                <td>{target.variance ?? 'Not calculated'}{target.varianceExplanation && <small>{target.varianceExplanation}</small>}</td><td>{target.stale ? `${target.movementCount || 'One or more'} movement changes; recount required` : target.countedQuantity === null ? 'Not counted' : 'Current'}</td>
+                <td>{target.variance ?? 'Not calculated'}{target.kind === 'observation' && <small>Aggregate count remains unassigned across variants.</small>}</td>
+                <td>{target.reviewClassification && <small>Classification: {target.reviewClassification.replaceAll('_', ' ')}</small>}{target.reviewComment && <small>Review comment: {target.reviewComment}</small>}{target.reconciliationStatus && <small>Reconciliation: {target.reconciliationStatus.replaceAll('_', ' ')}</small>}{target.aggregateBalances.map(balance => <small key={`${balance.variantId}:${balance.locationId}`}>{balance.variantCode || balance.variantId}: {balance.quantity} at {locationById.get(balance.locationId) ?? balance.locationId}</small>)}</td>
+                <td>{target.stale ? `${target.movementCount || 'Revision'} changed; recount required` : target.countedQuantity === null ? 'Not counted' : 'Current'}</td>
               </tr>
             })}
-            {!targets.length && <tr><td colSpan={8}>This stocktake has no readable location-scoped count targets.</td></tr>}
+            {!targets.length && <tr><td colSpan={9}>This stocktake has no readable location-scoped count targets.</td></tr>}
           </tbody></table></div>
           <p id="stocktake-count-help" className="stocktake-instructions">Counts allow zero to three decimal places. Saving null leaves a target uncounted. The API checks the tenant, active membership, action permission, location and idempotency key on every request.</p>
-          {active.status === 'draft' && capabilities.canSubmit && <div className="stocktake-actions"><span>{targets.filter(target => target.countedQuantity !== null).length} of {targets.length} saved counts</span><button type="button" onClick={() => void submitCounts()} disabled={!api.writesEnabled || busy || !submittable || refreshRequired}>Submit counts for review</button></div>}
-          {active.status === 'submitted' && capabilities.canReview && <div className="stocktake-review-box"><h4>Owner/Admin review</h4><p>Review each count and stale revision. Approval is separate from posting.</p><label>Review comment<textarea maxLength={500} value={reviewComment} onChange={event => setReviewComment(event.target.value)} /></label>
-            <div className="stocktake-actions"><span>{targets.filter(target => target.stale).length} stale · {targets.filter(target => target.countedQuantity !== null).length}/{targets.length} counted</span><div><button type="button" className="stocktake-secondary" onClick={() => void review('return')} disabled={!api.writesEnabled || busy || !scopeValid || refreshRequired}>Return for recount</button><button type="button" className="stocktake-secondary" onClick={() => void review('reject')} disabled={!api.writesEnabled || busy || refreshRequired}>Reject</button><button type="button" onClick={() => void review('approve')} disabled={!api.writesEnabled || busy || !reviewable || refreshRequired}>Approve review</button></div></div>
+          {['draft', 'counting', 'returned'].includes(active.status) && capabilities.canSubmit && <div className="stocktake-actions"><span>{targets.filter(target => target.countedQuantity !== null).length} of {targets.length} saved counts</span><button type="button" onClick={() => void submitCounts()} disabled={!api.writesEnabled || busy || !submittable || refreshRequired}>Submit counts for review</button></div>}
+          {['submitted', 'under_review'].includes(active.status) && capabilities.canReview && <div className="stocktake-review-box"><h4>Owner/Admin review</h4><p>Review each count and stale revision. Approval is separate from posting.</p>{active.review_comment && <p>Persisted review comment: {active.review_comment}</p>}<label>Review comment<textarea maxLength={500} value={reviewComment} onChange={event => setReviewComment(event.target.value)} /></label>
+            <div className="stocktake-actions"><span>{targets.filter(target => target.stale).length} stale · {targets.filter(target => target.countedQuantity !== null).length}/{targets.length} counted</span><div><button type="button" className="stocktake-secondary" onClick={() => void review('return')} disabled={!api.writesEnabled || busy || !scopeValid || refreshRequired}>Return for recount</button><button type="button" className="stocktake-secondary" onClick={() => void review('reject')} disabled={!api.writesEnabled || busy || !scopeValid || refreshRequired}>Reject</button><button type="button" onClick={() => void review('approve')} disabled={!api.writesEnabled || busy || !reviewable || refreshRequired}>Approve review</button></div></div>
           </div>}
           {approvedForPosting && <div className="stocktake-review-box"><h4>Approved for posting</h4><p>Approval does not post by itself. Posting remains disabled until the tenant setting and independent acceptance gate allow it.</p><button type="button" onClick={() => void post()} disabled={busy || !capabilities.canPost || !postable || refreshRequired}>Post approved stocktake</button></div>}
           {active.status === 'posted' && capabilities.canCreateCorrection && <form className="stocktake-review-box" onSubmit={event => { event.preventDefault(); void createCorrection(active.id) }}><h4>Linked correction draft</h4><p>Create a tenant-linked correction from this posted stocktake. The source remains unchanged.</p><label>Reason<input value={correctionReason} onChange={event => setCorrectionReason(event.target.value)} minLength={3} maxLength={500} required /></label><button type="submit" disabled={!api.writesEnabled || busy || correctionReason.trim().length < 3}>Create correction draft</button>{correctionLinks[active.id] && <p role="status">Correction draft {correctionLinks[active.id]} is linked to {active.id}.</p>}</form>}
@@ -298,7 +304,7 @@ function StocktakesView({ business, locations = [], templates = [], adapter: sup
 
       {history.length > 0 && <details className="stocktake-history"><summary>Recent stocktake and correction history</summary><ul>{history.map(item => {
         const sourceId = item.correction_of_stocktake_id ?? item.original_stocktake_id
-        return <li key={item.id}><span>{new Date(item.created_at).toLocaleString()}</span><span>{item.id}</span><span className={'stocktake-status ' + item.status}>{item.status.replaceAll('_', ' ')}</span>{sourceId && <span>Correction of {sourceId}</span>}{!sourceId && correctionLinks[item.id] && <span>Correction draft {correctionLinks[item.id]}</span>}
+        return <li key={item.id}><span>{new Date(item.created_at).toLocaleString()}</span><span>{item.id}</span><span className={'stocktake-status ' + item.status}>{item.status.replaceAll('_', ' ')}</span>{sourceId && <span>Correction of {sourceId}</span>}{item.correction?.reason && <span>Reason: {item.correction.reason}</span>}{item.linked_corrections?.map(link => <span key={link.correction_stocktake_id}>Linked correction {link.correction_stocktake_id} · {link.reason}</span>)}{!sourceId && correctionLinks[item.id] && <span>Correction draft {correctionLinks[item.id]}</span>}
           {capabilities.canCreateCorrection && item.status === 'posted' && <button type="button" className="stocktake-secondary" onClick={() => { setActive(item); setCorrectionReason(''); setError('') }}>View posted source</button>}</li>
       })}</ul></details>}
       <p className="stocktake-audit-note">This screen uses the pinned V2 HTTP adapter only. Tenant identity is explicit in the URL and server membership context; API/RPC/RLS permission checks remain authoritative. No direct database calls, legacy V1 payloads, Opening Stock paths or role-override logic are used.</p>

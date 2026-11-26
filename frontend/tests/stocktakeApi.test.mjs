@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { createStocktakeAdapter, StocktakeApiError } from '../src/lib/stocktakeApi.ts'
 import {
   allTargetsCounted, canPostRecord, canReviewRecord, canSubmitRecord, getStocktakeCapabilities,
-  IdempotencyKeyCache, locationScopeIsValid, optionsForTenant, stocktakeTargets, validateStocktakeCount,
+  IdempotencyKeyCache, locationScopeIsValid, optionsForTenant, stocktakeTargets, targetsUseKnownLocations, validateStocktakeCount,
 } from '../src/lib/stocktakeWorkflow.ts'
 
 const businessId = 'tenant-a'
@@ -35,6 +35,39 @@ test('read paths use the tenant-scoped inventory adapter and bearer token', asyn
     'http://local.test/api/business/tenant-a/inventory/status',
   ])
   assert.equal(requests[0].init.headers.Authorization, 'Bearer synthetic-token')
+})
+
+test('location and template read selections use only the pinned tenant-scoped routes and discard foreign rows', async () => {
+  const requests = []
+  const api = createStocktakeAdapter({
+    businessId, getAccessToken: async () => 'synthetic-token', baseUrl: 'http://local.test',
+    fetchImpl: async url => {
+      requests.push(String(url))
+      if (String(url).endsWith('/locations')) return response({ locations: [
+        { id: 'loc-a', business_id: 'tenant-a', name: 'Main', is_default: true, is_active: true },
+        { id: 'loc-b', business_id: 'tenant-b', name: 'Foreign', is_default: true, is_active: true },
+        { id: 'loc-missing-tenant', name: 'Malformed', is_active: true },
+      ], limit: 200 })
+      return response({ templates: [
+        { id: 'tpl-a', business_id: 'tenant-a', name: 'Weekly', is_archived: false, revisions: [
+          { id: 'rev-a', business_id: 'tenant-a', template_id: 'tpl-a', revision_no: 2 },
+          { id: 'rev-foreign', business_id: 'tenant-b', template_id: 'tpl-a', revision_no: 3 },
+          { id: 'rev-wrong-template', business_id: 'tenant-a', template_id: 'tpl-b', revision_no: 4 },
+        ] },
+        { id: 'tpl-b', business_id: 'tenant-b', name: 'Foreign', is_archived: false, revisions: [] },
+      ], limit: 200 })
+    },
+  })
+
+  const locations = await api.listLocations()
+  const templates = await api.listTemplates()
+  assert.deepEqual(requests, [
+    'http://local.test/api/business/tenant-a/inventory/locations',
+    'http://local.test/api/business/tenant-a/inventory/stocktake-templates',
+  ])
+  assert.deepEqual(locations.locations.map(location => location.id), ['loc-a'])
+  assert.deepEqual(templates.templates.map(template => template.id), ['tpl-a'])
+  assert.deepEqual(templates.templates[0].revisions.map(revision => revision.id), ['rev-a'])
 })
 
 test('mutations default closed and send no request', async () => {
@@ -92,6 +125,30 @@ test('line and aggregate observation counts use separate V2 routes', async () =>
   assert.deepEqual(JSON.parse(requests[1].init.body), { workflow_version: 2, counted_quantity: null, idempotency_key: 'obs-key' })
 })
 
+test('V2 count RPC adapter accepts the pinned identifier-and-replay response without a status', async () => {
+  const requests = []
+  const api = createStocktakeAdapter({
+    businessId, getAccessToken: async () => 'synthetic-token', writesEnabled: true,
+    fetchImpl: async url => {
+      requests.push(String(url))
+      return response({ stocktake_id: 'take-1', line_id: 'line-1', observation_id: null, replayed: false })
+    },
+  })
+  const result = await api.saveLineCount('take-1', 'line-1', '3.25', 'line-key')
+  assert.equal(result.stocktake_id, 'take-1')
+  assert.equal(result.status, undefined)
+  assert.equal(requests[0].endsWith('/stocktakes/take-1/lines/line-1/count'), true)
+
+  const replayApi = createStocktakeAdapter({
+    businessId, getAccessToken: async () => 'synthetic-token', writesEnabled: true,
+    fetchImpl: async () => response({ stocktake_id: 'take-1', replayed: true }),
+  })
+  const replay = await replayApi.saveObservationCount('take-1', 'observation-1', null, 'observation-key')
+  assert.equal(replay.stocktake_id, 'take-1')
+  assert.equal(replay.replayed, true)
+  assert.equal(replay.status, undefined)
+})
+
 test('count endpoints reject malformed quantity shapes before making a request', () => {
   const { api, requests } = fixture()
   for (const value of ['-1', '1.0001', '1e3', 'Infinity', ' 1']) {
@@ -143,13 +200,39 @@ test('count validation preserves blank versus zero and rejects malformed precisi
 
 test('aggregate observations stay item/location scoped and do not masquerade as product variants', () => {
   const targets = stocktakeTargets({ id: 'take-1', status: 'draft', created_at: '2026-11-26T00:00:00Z', lines: [], observations: [
-    { id: 'obs-1', stocktake_id: 'take-1', inventory_item_id: 'item-1', location_id: 'loc-1', counted_quantity: null, baseline_quantity: '9.000', baseline_revision: 2, stock_unit: 'g', item_name: 'PLA filament' },
+    { id: 'obs-1', stocktake_id: 'take-1', product_id: 'product-1', location_id: 'loc-1', unit: 'g', counted_quantity: null, expected_quantity: '9.000', baseline_revision_snapshot: {}, baseline_location_revision: 2, current_quantity: '10.000', revision_evidence_changed: false,
+      product: { id: 'product-1', sku: 'FIL-1', product_name: 'PLA filament', track_stock: true, inventory_item_id: 'item-base', is_active: true },
+      current_variant_balances: [{ variant_id: 'variant-1', variant_code: 'Red', inventory_item_id: 'item-red', location_id: 'loc-1', quantity_on_hand: '4.000', location_revision: 3, global_revision: 6, baseline: null }],
+      reconciliation_case: { id: 'case-1', observation_id: 'obs-1', case_status: 'open', observed_quantity: '11.000', evidence: { note: 'synthetic' }, created_by: 'user-1', created_at: '2026-11-26T00:00:00Z', resolved_by: null, resolved_at: null } },
   ] })
   assert.equal(targets.length, 1)
   assert.equal(targets[0].locationId, 'loc-1')
-  assert.equal(targets[0].itemId, 'item-1')
-  assert.equal(targets[0].label, 'PLA filament')
+  assert.equal(targets[0].itemId, 'product-1')
+  assert.equal(targets[0].label, 'FIL-1 · PLA filament (aggregate)')
   assert.equal(locationScopeIsValid(targets), true)
+  assert.equal(targets[0].baselineQuantity, '9.000')
+  assert.equal(targets[0].currentQuantity, '10.000')
+  assert.equal(targets[0].aggregateBalances[0].variantCode, 'Red')
+  assert.equal(targets[0].aggregateBalances[0].quantity, '4.000')
+  assert.equal(targets[0].reconciliationStatus, 'open')
+})
+
+test('submitted C1 response retains per-location line review classifications and correction history', () => {
+  const record = {
+    id: 'take-1', status: 'submitted', created_at: '2026-11-26T00:00:00Z', workflow_type: 'custom', submission_revision: 2,
+    review_comment: 'Overall synthetic review',
+    correction: { correction_stocktake_id: 'take-1', original_stocktake_id: 'take-0', reason: 'Linked fix', requested_by: 'owner-1', created_at: '2026-11-26T00:00:00Z' },
+    linked_corrections: [{ correction_stocktake_id: 'take-2', original_stocktake_id: 'take-1', reason: 'Follow-up', requested_by: 'owner-1', created_at: '2026-11-26T00:01:00Z' }],
+    lines: [{ id: 'line-1', stocktake_id: 'take-1', product_id: 'p1', variant_id: 'variant-1', inventory_item_id: 'item-1', location_id: 'loc-1', counted_quantity: '2', baseline_quantity: '3', baseline_revision: 4, baseline_location_revision: 2, current_location_revision: 3, current_revision: 4, current_quantity: '2', variance: '-1', review: { is_selected: true, variance_classification: 'damage', review_comment: 'Synthetic note', reviewed_by: 'owner-1', reviewed_at: '2026-11-26T00:00:00Z' } }],
+    observations: [],
+  }
+  const [target] = stocktakeTargets(record)
+  assert.equal(target.locationId, 'loc-1')
+  assert.equal(target.stale, true)
+  assert.equal(target.reviewClassification, 'damage')
+  assert.equal(target.reviewComment, 'Synthetic note')
+  assert.equal(record.correction.original_stocktake_id, 'take-0')
+  assert.equal(record.linked_corrections[0].correction_stocktake_id, 'take-2')
 })
 
 test('submission requires every target counted and review/post fail on stale or missing location identity', () => {
@@ -168,6 +251,15 @@ test('submission requires every target counted and review/post fail on stale or 
   assert.equal(canSubmitRecord({ ...record, status: 'draft' }, targets, { 'line:line-1': '0' }), false, 'unsaved change cannot be submitted')
   assert.equal(canSubmitRecord({ ...record, status: 'draft' }, [{ ...targets[0], countedQuantity: null }], { 'line:line-1': '0' }), false, 'unsaved count cannot be submitted')
   assert.equal(canSubmitRecord({ ...record, status: 'draft' }, [{ ...targets[0], stale: true }], {}), false, 'stale target requires recount')
+})
+
+test('connected stocktake targets fail closed when their location is not in the selected tenant catalogue', () => {
+  const targets = stocktakeTargets({ id: 'take-1', status: 'submitted', created_at: '2026-11-26T00:00:00Z', lines: [
+    { id: 'line-1', stocktake_id: 'take-1', product_id: 'p1', inventory_item_id: 'item-1', location_id: 'foreign-location', counted_quantity: '2', baseline_quantity: '2', baseline_revision: 1 },
+  ] })
+  assert.equal(locationScopeIsValid(targets), true, 'the row is structurally valid')
+  assert.equal(targetsUseKnownLocations(targets, new Set(['tenant-a-location'])), false, 'a location omitted from this tenant catalogue is rejected')
+  assert.equal(targetsUseKnownLocations(targets, new Set(['foreign-location'])), true, 'the caller must pass only the explicitly selected tenant catalogue')
 })
 
 test('malformed stocktake inventory identities fail closed without throwing or enabling actions', () => {
@@ -212,11 +304,12 @@ test('malformed inventory identity keeps connected mutations closed and sends no
 
 test('location-scoped display uses current balance and exact movement count when supplied', () => {
   const [target] = stocktakeTargets({ id: 'take-1', status: 'draft', created_at: '2026-11-26T00:00:00Z', lines: [
-    { id: 'line-1', stocktake_id: 'take-1', product_id: 'p1', inventory_item_id: 'item-1', location_id: 'loc-1', counted_quantity: '4', baseline_quantity: '3', current_quantity: '7', baseline_revision: 2, current_revision: 6, stock_changed_after_count: true, movement_count_since_count: 4, variance: '1', variance_explanation: 'Over baseline' },
+    { id: 'line-1', stocktake_id: 'take-1', product_id: 'p1', inventory_item_id: 'item-1', location_id: 'loc-1', counted_quantity: '4', baseline_quantity: '3', current_quantity: '7', baseline_revision: 2, current_revision: 6, stock_changed_after_count: true, movement_count_since_count: 4, variance: '1', review: { review_comment: 'Over baseline', variance_classification: 'surplus' } },
   ] })
   assert.equal(target.currentQuantity, '7')
   assert.equal(target.movementCount, 4)
-  assert.equal(target.varianceExplanation, 'Over baseline')
+  assert.equal(target.reviewComment, 'Over baseline')
+  assert.equal(target.reviewClassification, 'surplus')
 })
 
 test('idempotency key survives retry and is replaced only after confirmed success or changed payload', () => {
