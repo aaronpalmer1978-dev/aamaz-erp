@@ -1,7 +1,24 @@
 # MarketNexa C1 Handover — P1 Baseline and Migration 049 Proposal
 
 **Updated:** 26 November 2026 (Perth)
-**Current update status:** Package A read-contract correction implemented and committed locally; independent PostgreSQL replay is blocked by the local Podman memory-controller limitation described below. This current update supersedes earlier status paragraphs in this file where they conflict; previous test and QA rows remain historical evidence.
+**Current update status:** Package A RPC response-validation correction and C1 TPL-promotion contract review are in progress. This update supersedes earlier status paragraphs in this file where they conflict; prior source, test and QA rows remain historical evidence.
+
+## Latest consolidated checkpoint — Package A Low finding and TPL contract
+
+**Branch:** `codex/c1-package-a-c5-combined`
+
+**Starting exact head:** `18445a4ba5de89996415827aafe26db15aadb580` (clean and matched the published PR #103 branch before edits).
+
+**Scope:** resolve C6's Low response-validation finding at PR #103 comment `#7186323748`, add regression tests, and review C2's existing TPL promotion request at Issue #34 comment `#7183223328`. No migration or database infrastructure changes.
+
+- `stocktake_rpc()` now fails closed unless the RPC name is known, identifiers are canonical UUID strings, the operation's fields have valid JSON types, integer counts are non-negative integers (excluding booleans), quantities are finite non-negative numbers/null where the legacy RPC permits null, and V2 count line/observation identifiers have the documented mutually exclusive shape. The minimal replay response and nullable observation ID remain supported.
+- Added malformed-response regression coverage for bad stocktake/line/observation UUIDs, conflicting/missing count target IDs, non-boolean replay markers, malformed status/count types, booleans masquerading as integers, negative counts and malformed optional values on replay.
+- Reviewed C2's TPL promotion proposal against migrations 033, 034 and 037, `backend/product_templates.py` and the synthetic `product-template-skus` database test. The shared contract now contains C1-reviewed v0.1 for the proposed `POST /product-templates/{template_id}/promote` adapter, permissions, request/response, idempotency, errors, pricing and stock boundary. C2 confirmation remains pending; no promotion route, RPC or UI was implemented.
+- Confirmed promotion creates a canonical physical inventory identity through the existing stock-tracked-product trigger, but no opening quantity, balance, movement, reservation, sale, purchase or journal. Existing PGlite test evidence is not real PostgreSQL concurrency or connected Auth/PostgREST acceptance.
+
+**Tests for this checkpoint:** `py -3 -m pytest -q tests/test_inventory.py` — **38 passed**; `py -3 -m pytest -q` — **325 passed**. The full Package A PGlite/frontend/demo counts below are from the prior exact source checkpoint and were not rerun in this focused correction. No PostgreSQL service, container, database or SQL was started. Native PostgreSQL setup remains with C8.
+
+**Status:** ready to publish for independent C6 exact-head retest. This does not close C6 QA, clear migration/connected acceptance, or authorize inventory stock effects. Migration 049 remains excluded.
 
 ## Current assignment — PR #103 Package A / C5 Stocktake HTTP contract
 

@@ -1,6 +1,7 @@
 from types import SimpleNamespace
 
 import inventory
+import pytest
 import users
 from test_security import BUSINESS, OTHER, TestClient, set_context
 
@@ -990,6 +991,55 @@ def test_v2_count_rpc_rejects_malformed_success_response(monkeypatch):
 
     assert response.status_code == 503
     assert response.json()['detail'] == 'Invalid stocktake service response'
+
+
+@pytest.mark.parametrize('rpc_result', [
+    {'stocktake_id': 'not-a-uuid', 'line_id': BUSINESS, 'observation_id': None, 'replayed': False},
+    {'stocktake_id': OTHER, 'line_id': None, 'observation_id': 'not-a-uuid', 'replayed': False},
+    {'stocktake_id': OTHER, 'line_id': None, 'observation_id': None, 'replayed': False},
+    {'stocktake_id': OTHER, 'line_id': BUSINESS, 'observation_id': OTHER, 'replayed': False},
+    {'stocktake_id': OTHER, 'line_id': BUSINESS, 'observation_id': None, 'replayed': 0},
+])
+def test_v2_count_rpc_rejects_malformed_identifiers_and_values(monkeypatch, rpc_result):
+    set_context('staff')
+    permission_rows(monkeypatch, [{'module_key': 'inventory_products', 'can_view': True, 'can_create': True}])
+    real_async_client = inventory.httpx.AsyncClient
+
+    class FakeClient:
+        def __new__(cls, **kwargs):
+            if 'transport' in kwargs:
+                return real_async_client(**kwargs)
+            return super().__new__(cls)
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *args):
+            pass
+
+        async def post(self, *args, **kwargs):
+            return SimpleNamespace(status_code=200, json=lambda: rpc_result)
+
+    monkeypatch.setattr(inventory.httpx, 'AsyncClient', FakeClient)
+    with TestClient(__import__('main').app) as client:
+        response = client.request('POST',
+            f'/api/business/{BUSINESS}/inventory/stocktakes/{OTHER}/lines/{BUSINESS}/count',
+            json={'workflow_version': 2, 'counted_quantity': '3.250', 'idempotency_key': 'count-bad-rpc-shape'},
+        )
+
+    assert response.status_code == 503
+    assert response.json()['detail'] == 'Invalid stocktake service response'
+
+
+@pytest.mark.parametrize('rpc_result', [
+    {'stocktake_id': OTHER, 'status': 'draft', 'line_count': '1', 'replayed': False},
+    {'stocktake_id': OTHER, 'status': [], 'line_count': 1, 'replayed': False},
+    {'stocktake_id': OTHER, 'status': 'draft', 'line_count': True, 'replayed': False},
+    {'stocktake_id': OTHER, 'status': 'draft', 'line_count': -1, 'replayed': False},
+    {'stocktake_id': OTHER, 'status': 'draft', 'line_count': True, 'replayed': True},
+])
+def test_stocktake_rpc_response_validator_rejects_invalid_operation_values(rpc_result):
+    assert not inventory._valid_stocktake_rpc_response('aamaz_create_stocktake_v2', rpc_result)
 
 
 def test_stale_stocktake_rpc_error_is_returned_as_conflict(monkeypatch):
