@@ -42,11 +42,15 @@ Core identity and membership, tenant and operator authorization, expiry and revo
 
 Verify own-ticket visibility and explicit Admin access, deny cross-tenant access and non-Owner consent, and preserve the tenant/operator boundary. Verify field and record restrictions, deny writes, enforce the one-hour maximum and require fresh consent for extensions. Verify expiry/revocation and audit evidence, and verify that uploads remain disabled. Link exact source and independent QA evidence for each result.
 
+## Pilot support coverage
+
+The pilot will use agreed Australia/Perth support hours with a named primary and backup contact. Tickets received outside those hours wait until the next staffed window. Agree the exact coverage hours, contacts and acknowledgement/update targets before making external commitments. [SO-01 Owner approval](https://github.com/aaronpalmer1978-dev/aamaz-erp/issues/34#issuecomment-7183549959)
+
 ## Remaining questionnaire sections
 
 | Decision | Blueprint location |
 |---|---|
-| SO-01, SO-06, SO-09 | Coverage, pilot terms and service commitments |
+| SO-01 operational details, SO-06, SO-09 | Exact coverage details, pilot terms and service commitments |
 | SO-04, SO-05 | Retention, holds, providers and hosting |
 | SO-07, SO-10 | Incident authority and account recovery |
 | SO-08 | Notifications and closure/reopen rules |
