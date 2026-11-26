@@ -55,7 +55,18 @@ function isValidStocktakeState(state, tenantId) {
     draftIds.add(draft.id)
     const lineIds = new Set()
     const scopes = new Set()
+    let highestGeneratedLineNumber = 0
     for (const line of draft.lines) if (!validScopeLine(line, tenantId, lineIds, scopes, true)) return false
+    const lineIdPrefix = `${draft.id}-line-`
+    for (const line of draft.lines) {
+      if (!line.id.startsWith(lineIdPrefix)) continue
+      const suffix = line.id.slice(lineIdPrefix.length)
+      if (!/^\d+$/.test(suffix)) continue
+      const lineNumber = Number(suffix)
+      if (!Number.isSafeInteger(lineNumber) || lineNumber < 1) return false
+      highestGeneratedLineNumber = Math.max(highestGeneratedLineNumber, lineNumber)
+    }
+    if (draft.nextLineNumber !== undefined && (!Number.isSafeInteger(draft.nextLineNumber) || draft.nextLineNumber <= highestGeneratedLineNumber)) return false
     if (['full', 'quick'].includes(draft.preparationMode) &&
       (!openingStockFixtures.locations.some(row => row.id === draft.locationId && row.tenantId === tenantId) ||
         draft.lines.some(line => line.locationId !== draft.locationId))) return false
@@ -133,7 +144,7 @@ export function createCountDraft(state, actorRole, templateId, now) {
     sequence += 1
     id = `stocktake-${sequence}`
   } while (state.drafts.some(row => row.id === id))
-  const draft = { id, tenantId: state.tenantId, templateId: template.id, templateName: template.name, preparationMode: 'template', expectedFixtureVersion: SYNTHETIC_EXPECTED_STOCK_VERSION, status: 'editing', lines: template.lines.map((line, index) => ({ id: `${id}-line-${index + 1}`, ...line, countedQuantity: '', varianceExplanation: '' })), updatedAt: now }
+  const draft = { id, tenantId: state.tenantId, templateId: template.id, templateName: template.name, preparationMode: 'template', expectedFixtureVersion: SYNTHETIC_EXPECTED_STOCK_VERSION, status: 'editing', lines: template.lines.map((line, index) => ({ id: `${id}-line-${index + 1}`, ...line, countedQuantity: '', varianceExplanation: '' })), nextLineNumber: template.lines.length + 1, updatedAt: now }
   const next = { ...state, drafts: [...state.drafts, draft], selectedDraftId: id, sequence }
   return { state: record(next, id, 'draft-created-from-template', now) }
 }
@@ -171,7 +182,7 @@ export function createCountDraftFromScope(state, actorRole, input, now) {
     id = `stocktake-${sequence}`
   } while (state.drafts.some(row => row.id === id))
   const title = { full: 'Full stocktake', quick: 'Quick stocktake', custom: 'Custom stocktake' }[input.mode]
-  const draft = { id, tenantId: state.tenantId, templateId: null, templateName: input.name?.trim() || title, preparationMode: input.mode, locationId: input.mode === 'custom' ? null : input.locationId, expectedFixtureVersion: SYNTHETIC_EXPECTED_STOCK_VERSION, status: 'editing', lines: lines.map((line, index) => ({ id: `${id}-line-${index + 1}`, ...line })), updatedAt: now }
+  const draft = { id, tenantId: state.tenantId, templateId: null, templateName: input.name?.trim() || title, preparationMode: input.mode, locationId: input.mode === 'custom' ? null : input.locationId, expectedFixtureVersion: SYNTHETIC_EXPECTED_STOCK_VERSION, status: 'editing', lines: lines.map((line, index) => ({ id: `${id}-line-${index + 1}`, ...line })), nextLineNumber: lines.length + 1, updatedAt: now }
   const next = { ...state, drafts: [...state.drafts, draft], selectedDraftId: id, sequence }
   return { state: record(next, id, 'draft-created-from-scope', now) }
 }
@@ -204,8 +215,19 @@ export function addCountLine(state, actorRole, draftId, itemId, locationId, now)
   const location = openingStockFixtures.locations.find(row => row.id === locationId && row.tenantId === state.tenantId)
   if (!item || !location) return result(state, 'Choose an item and location belonging to this tenant.')
   if (draft.lines.some(row => row.itemId === itemId && row.locationId === locationId)) return result(state, 'This item and location are already in the draft.')
-  const line = { id: `${draftId}-line-${draft.lines.length + 1}`, itemId, locationId, unit: item.unit, countedQuantity: '' }
-  const next = { ...state, drafts: state.drafts.map(row => row.id === draftId ? { ...row, lines: [...row.lines, line], updatedAt: now } : row) }
+  const prefix = `${draftId}-line-`
+  const highestExistingLineNumber = draft.lines.reduce((highest, row) => {
+    const suffix = typeof row.id === 'string' && row.id.startsWith(prefix) ? row.id.slice(prefix.length) : ''
+    const parsed = /^\d+$/.test(suffix) ? Number(suffix) : 0
+    return Number.isSafeInteger(parsed) ? Math.max(highest, parsed) : highest
+  }, 0)
+  let lineNumber = draft.nextLineNumber ?? highestExistingLineNumber + 1
+  if (!Number.isSafeInteger(lineNumber) || lineNumber <= highestExistingLineNumber) lineNumber = highestExistingLineNumber + 1
+  while (Number.isSafeInteger(lineNumber) && draft.lines.some(row => row.id === `${prefix}${lineNumber}`)) lineNumber += 1
+  if (!Number.isSafeInteger(lineNumber) || lineNumber >= Number.MAX_SAFE_INTEGER) return result(state, 'No unique stocktake line ID is available.')
+  const line = { id: `${prefix}${lineNumber}`, itemId, locationId, unit: item.unit, countedQuantity: '', varianceExplanation: '' }
+  const nextLineNumber = lineNumber + 1
+  const next = { ...state, drafts: state.drafts.map(row => row.id === draftId ? { ...row, lines: [...row.lines, line], nextLineNumber, updatedAt: now } : row) }
   return { state: record(next, draftId, 'count-line-added', now) }
 }
 

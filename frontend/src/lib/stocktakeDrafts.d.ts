@@ -1,5 +1,5 @@
 export type CountLine = { id: string; itemId: string; locationId: string; unit: string; countedQuantity: string; varianceExplanation?: string }
-export type CountDraft = { id: string; tenantId: string; templateId: string | null; templateName: string; preparationMode?: 'template' | 'full' | 'quick' | 'custom'; locationId?: string | null; reviewReturnReason?: string; expectedFixtureVersion?: string; status: 'editing' | 'reviewed' | 'cancelled'; lines: CountLine[]; updatedAt: string }
+export type CountDraft = { id: string; tenantId: string; templateId: string | null; templateName: string; preparationMode?: 'template' | 'full' | 'quick' | 'custom'; locationId?: string | null; reviewReturnReason?: string; expectedFixtureVersion?: string; nextLineNumber?: number; status: 'editing' | 'reviewed' | 'cancelled'; lines: CountLine[]; updatedAt: string }
 export type StocktakeTemplate = { id: string; tenantId: string; name: string; lines: Array<{ itemId: string; locationId: string; unit: string }>; updatedAt: string }
 export type StocktakeState = { tenantId: string; templates: StocktakeTemplate[]; drafts: CountDraft[]; selectedDraftId: string | null; sequence: number; audit: Array<{ entityId: string; action: string; at: string; reason?: string }> }
 export function emptyStocktakeState(tenantId: string): StocktakeState

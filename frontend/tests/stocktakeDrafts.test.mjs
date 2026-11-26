@@ -123,6 +123,7 @@ test('persisted preparation metadata and explanation remain structurally tenant-
   const corruptions = [
     { ...state, drafts: [{ ...valid, preparationMode: 'unbounded' }] },
     { ...state, drafts: [{ ...valid, lines: [null] }] },
+    { ...state, drafts: [{ ...valid, nextLineNumber: 1 }] },
     { ...state, drafts: [{ ...valid, locationId: locA2.id }] },
     { ...state, drafts: [{ ...valid, lines: [{ ...valid.lines[0], locationId: locA2.id }] }] },
     { ...state, drafts: [{ ...valid, lines: [{ ...valid.lines[0], varianceExplanation: { text: 'bad' } }] }] },
@@ -167,6 +168,28 @@ test('draft lines can be added and removed with ownership and duplicate checks',
   const added = addCountLine(state, 'staff', draft.id, itemA.id, locA2.id, now)
   assert.equal(added.state.drafts[0].lines.length, 2)
   assert.equal(removeCountLine(added.state, 'staff', draft.id, added.state.drafts[0].lines[1].id, now).state.drafts[0].lines.length, 1)
+})
+
+test('removing a non-tail custom line and adding a new scope allocates a unique durable line ID', () => {
+  const prepared = createCountDraftFromScope(emptyStocktakeState(tenantA.id), 'staff', {
+    mode: 'custom',
+    lines: [{ itemId: itemA.id, locationId: locA.id }, { itemId: itemA.id, locationId: locA2.id }],
+  }, now)
+  const draft = prepared.state.drafts[0]
+  const removed = removeCountLine(prepared.state, 'staff', draft.id, draft.lines[0].id, now)
+  const added = addCountLine(removed.state, 'staff', draft.id, itemA.id, locA.id, now)
+  assert.equal(added.error, undefined)
+  const updatedDraft = added.state.drafts[0]
+  assert.deepEqual(updatedDraft.lines.map(line => line.id), [`${draft.id}-line-2`, `${draft.id}-line-3`])
+  assert.equal(new Set(updatedDraft.lines.map(line => line.id)).size, updatedDraft.lines.length)
+
+  const counted = editCount(added.state, 'staff', draft.id, `${draft.id}-line-3`, '6', now)
+  const values = new Map()
+  const storage = { getItem: key => values.get(key) ?? null, setItem: (key, value) => values.set(key, value) }
+  assert.equal(saveStocktakeState(storage, counted.state, tenantA.id), true)
+  const recovered = loadStocktakeState(storage, tenantA.id)
+  assert.equal(recovered.drafts[0].lines[1].countedQuantity, '6')
+  assert.equal(recovered.drafts[0].nextLineNumber, 4)
 })
 
 test('review requires complete counts and locks contents until Owner/Admin returns to editing', () => {

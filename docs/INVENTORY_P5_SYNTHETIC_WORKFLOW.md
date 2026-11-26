@@ -26,4 +26,4 @@ The Stage 2 review/correction interface and idempotent posting verification rema
 
 ## Verification
 
-Local validation on the implementation source passed: stocktake **25/25**, Opening Stock **16/16**, barcode **7/7**, frontend build, and `git diff --check`. Lint exited successfully with eight existing warnings in unrelated files. Developer tests do not replace independent Codex 6 exact-head QA.
+Local validation on the implementation source passed: stocktake **26/26**, Opening Stock **16/16**, barcode **7/7**, frontend build, and `git diff --check`. Lint exited successfully with eight existing warnings in unrelated files. Developer tests do not replace independent Codex 6 exact-head QA.
