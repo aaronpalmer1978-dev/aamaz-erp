@@ -14,6 +14,14 @@ Commercial licensing rule: AAMAZ is the initial tenant, not the global template.
 - **Blocked pending business decision** — implementation would require an unapproved accounting, tax, stock, workflow or permission rule.
 - **Deprecated or superseded** — legacy behavior or earlier design must not be reproduced as the new-system rule.
 
+## Development Productivity Reset — 26 November 2026 planning overlay
+
+This is a coordination overlay only; it does not re-audit or change the implementation status of the milestone rows below. The Owner-approved P1–P5 package boundaries are recorded in Development Knowledge commit `1d31e3289955a85fc2039b99b36945fd3282b1ec` and Task Board commit `5321c345224cde3628f4b3146c7dd3ebbdc358d3`. The detailed live queue, exact PR heads, claims and dependency owners are maintained in the [MarketNexa Task Board](MARKETNEXA_CODEX_TASK_BOARD.md).
+
+At this checkpoint, C1-MIG-01 remains active; PR #91 at `587a656599de162c69051499573bad0483fbbf2a` has C6 **Corrections Required — Medium** for an audited profile-write bypass, while candidate migration 049 is not byte-verified and remains excluded. PR #83 is at `69a72ee6823af733393963079eac9ca42a602d9d`; C6's #7177260260 resolves its prior Medium synchronization finding but leaves one Low Handover wording correction with C1. C2 P2 PRs #92 `f5596eead03df9aef3ced0eeb35cf677698febd7` and #94 `be57b2a88ee0f1a7da07155ff5880acb3c15da4e` have scoped C6 PASS at #7177750792 and #7177858390 respectively; their approved recovery slices are complete. C4's P4 work is published in #93 `2289b2cb10a2bbce296ee913a9e1183737b7a9dc`, with C6 review requested and no disposition recorded in Issue #34 through #7177892803. C5's P5 work is published in #95 `f979e39313bfee569d77e86b7edf27d33d847d2f`; C6 claimed exact-head review at #7177877611 and the result remains pending. C3 has no new P3 claim recorded in Issue #34.
+
+**Queue gate:** no new unclaimed Ready follow-on was verified at this checkpoint. C1's active migration assignment must not be interrupted; C2 has no newly claimed follow-on and the next tenant-scoped slice awaits relevant C1/C6 tenant-isolation evidence; C3 retains stack/security dependencies; C4 and C5 have published work awaiting exact-head QA. Keep tenant- or audience-sensitive work blocked until the relevant C1 correction and C6 exact-head verification establish the required tenant boundary. PR #84's scoped temporary-access correction PASS is not broad RLS acceptance. Stage 3, hosted access, financial posting, migration application, merges and deployments retain their separate gates. P1–P5 approve their bounded local synthetic packages only; they do not reopen approved business policy or waive professional/accountant/legal review.
+
 ## Current milestone snapshot
 
 | Milestone | Scope | Status and evidence | Dependency / next action |
@@ -401,7 +409,9 @@ This status update reconciles the roadmap with the private coordination baseline
 
 CDR-20261117-001 is the only current shared CDR identified by this reconciliation. Professional approval remains separately required for accounting/valuation, registered-period tax/BAS, refunds/settlement and shared-batch valuation. These are not duplicate Owner requests and do not reopen approved policies. Future A3/A4 implementation, hosted cutover/data portability, partner access, or stock/financial posting needs its own explicit authorization; roadmap inclusion alone does not make it eligible. Shared integration also depends on an ordered source chain through 048, PR #38 compatibility, disposable PostgreSQL concurrency against the current candidate, connected API/security/schema evidence, Services contract review and exact-head Codex 6 QA. Hosted validation remains a later separate gate. The Requirements & Decisions Library policy baseline remains Owner-approved at PR #39 exact head f4f9e78337343c4b6839e35a039a34835512cdd9 / comment #6940803040; PR #39 is still draft and retains two non-blocking QA-09 Low documentation findings.
 
-## Forward development pipeline and QA refresh — 18 November 2026
+## Historical forward development pipeline and QA refresh — 18 November 2026
+
+This 18 November pipeline is preserved as historical planning evidence. The 26 November Owner-approved P1–P5 overlay and current exact-head queue in [MARKETNEXA_CODEX_TASK_BOARD.md](MARKETNEXA_CODEX_TASK_BOARD.md) supersede its Ready/Blocked/Proposed and QA intake statements.
 
 This planning update supersedes the 17 November handoff above for current QA status and task ordering; it preserves the earlier milestone and approval history. The full ranked candidate pipeline, acceptance gates and grouped Owner review packets are in the [Codex Task Board](MARKETNEXA_CODEX_TASK_BOARD.md#forward-development-task-pipeline--18-november-2026). Every candidate remains tied to its source issue/PR and exact head. **Ready** means already authorised and technically unblocked; **Blocked** means a dependency remains; **Proposed** means new implementation scope awaits Owner approval.
 

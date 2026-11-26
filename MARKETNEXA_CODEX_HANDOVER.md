@@ -1,7 +1,17 @@
 # MarketNexa Codex Handover
 
-**Updated:** 21 November 2026 (Codex 7 exact-head QA and documentation synchronization)
+**Updated:** 26 November 2026 (P1–P5 approval and live task pipeline reconciliation)
 **Purpose:** Single shareable handover for the six-workstream coordination and current source-integration assignment.
+
+## Current Development Productivity Reset — 26 November 2026
+
+Owner-approved bounded local synthetic development packages P1–P5 are recorded at Development Knowledge commit `1d31e3289955a85fc2039b99b36945fd3282b1ec` and Task Board commit `5321c345224cde3628f4b3146c7dd3ebbdc358d3`. PR #67's last published head at the start of this refresh was `9335d94487d74066707e451e559a6f1460304cc7`; this worktree fast-forwarded to the exact Task Board approval child before documenting the current queue. The supplied Development Knowledge approval is also an exact direct-child commit but is not yet in the permanent branch tip `e3a8d015cd9c4b0772bbb5c3dcdad7d031a76ffb`. The approval is incorporated here by exact provenance; this handover does not claim the DPK branch has synchronized. The DPK Work-shell readiness checkpoint remains blocked, so only existing Windows Codex session execution is assumed.
+
+The current live pipeline and exact-head state are in the [Task Board 26 November checkpoint](docs/MARKETNEXA_CODEX_TASK_BOARD.md), reconciled through Issue #34 comment #7177892803 and PR refs #67/#83/#91–#95. C1's existing C1-MIG-01 claim remains active; PR #91 `587a656599de162c69051499573bad0483fbbf2a` has C6 **Corrections Required — Medium** for an audited profile-write bypass, and 049 is not byte-verified or eligible for integration. PR #83 is `69a72ee6823af733393963079eac9ca42a602d9d`; C6 resolved the earlier Medium sync finding but left a Low ambiguous dated handover sentence for C1. C2 PR #92 `f5596eead03df9aef3ced0eeb35cf677698febd7` and #94 `be57b2a88ee0f1a7da07155ff5880acb3c15da4e` have scoped C6 PASS at comments #7177750792 and #7177858390; those recovery slices are complete, while future tenant-scoped work remains gated on broad C1/C6 tenant-isolation evidence. C4 P4 PR #93 `2289b2cb10a2bbce296ee913a9e1183737b7a9dc` awaits C6 review. C5 P5 PR #95 `f979e39313bfee569d77e86b7edf27d33d847d2f` is published and has a C6 exact-head review claim at #7177877611; the result is pending. No new P3 claim is recorded in the current Issue #34 activity.
+
+No new unclaimed Ready task was verified across C1–C5 at this checkpoint. C2's #92/#94 slices are done; no further bounded tenant-safe slice is verified until the relevant tenant-isolation defect is corrected and C6 verifies the exact head. C3 waits for #46 to synchronize to #44 and for tenant-isolation evidence; P1's combined-source package waits for C1-MIG-01 to finish or record a blocker; C4/#93 and C5/#95 await C6 review; Stage 2 and Stage 3 follow-ons retain their documented gates. Unresolved tenant-isolation findings remain technical/security blockers: PR #84 only passes its temporary-access correction scope. Do not base new tenant/audience-sensitive work on unverified RLS behavior. Existing PRs stay draft; no merge, deploy, hosted/live access, production posting or new business-policy decision is authorized by this planning update. C6 retains exclusive independent QA authority.
+
+**C7 validation:** documentation/reference reconciliation and `git diff --check`; no application tests apply. The changed PR #67 head requires fresh exact-head C6 documentation QA.
 
 ## Prior Codex 7 planning snapshot — 18 November 2026
 
