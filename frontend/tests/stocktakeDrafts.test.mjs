@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { emptyStocktakeState, loadStocktakeState, saveStocktakeState, createTemplate, updateTemplate, removeTemplate, createCountDraft, createCountDraftFromScope, editCount, editCountExplanation, addCountLine, removeCountLine, reviewCountDraft, returnCountDraftToEditing, cancelCountDraft, resetCountDraft } from '../src/lib/stocktakeDrafts.js'
+import { emptyStocktakeState, loadStocktakeState, saveStocktakeState, createTemplate, updateTemplate, removeTemplate, createCountDraft, createCountDraftFromScope, editCount, editCountExplanation, addCountLine, removeCountLine, submitCountDraft, reviewCountDraft, approveCountDraft, returnCountDraftToEditing, createLinkedCorrectionDraft, cancelCountDraft, resetCountDraft, syntheticClosedStocktakeFixtures } from '../src/lib/stocktakeDrafts.js'
 import { openingStockFixtures } from '../src/lib/openingStockDraft.js'
 
 const [tenantA, tenantB] = openingStockFixtures.tenants
@@ -87,31 +87,50 @@ test('count entry keeps blank distinct from explicit zero and records optional v
   const draft = prepared.state.drafts[0]
   const line = draft.lines[0]
   assert.equal(line.countedQuantity, '')
-  assert.match(reviewCountDraft(prepared.state, 'owner', draft.id, now).error, /every draft line/)
+  assert.match(submitCountDraft(prepared.state, 'staff', draft.id, now).error, /every draft line/)
   const zero = editCount(prepared.state, 'staff', draft.id, line.id, '0', now)
   assert.equal(zero.state.drafts[0].lines[0].countedQuantity, '0')
   const explained = editCountExplanation(zero.state, 'staff', draft.id, line.id, 'Counted twice; shelf was empty.', now)
   assert.equal(explained.state.drafts[0].lines[0].varianceExplanation, 'Counted twice; shelf was empty.')
   assert.equal(explained.state.audit.at(-1).action, 'count-explanation-entered')
   assert.match(editCountExplanation(explained.state, 'staff', draft.id, line.id, 'x'.repeat(501), now).error, /500 characters/)
-  const reviewed = reviewCountDraft(explained.state, 'admin', draft.id, now)
-  assert.equal(reviewed.state.drafts[0].lines[0].countedQuantity, '0')
-  assert.match(editCountExplanation(reviewed.state, 'staff', draft.id, line.id, '', now).error, /locked/)
-  assert.equal(saveStocktakeState({ setItem: () => {} }, reviewed.state, tenantA.id), true)
+  const submitted = submitCountDraft(explained.state, 'staff', draft.id, now)
+  assert.equal(submitted.state.drafts[0].status, 'submitted')
+  const reviewed = reviewCountDraft(submitted.state, 'admin', draft.id, now)
+  const approved = approveCountDraft(reviewed.state, 'owner', draft.id, now)
+  assert.equal(approved.state.drafts[0].lines[0].countedQuantity, '0')
+  assert.equal(approved.state.drafts[0].status, 'approved')
+  assert.match(editCountExplanation(approved.state, 'staff', draft.id, line.id, '', now).error, /locked/)
+  assert.equal(saveStocktakeState({ setItem: () => {} }, approved.state, tenantA.id), true)
 })
 
 test('stale reviewed draft returns to correction with an audit note and preserves count history', () => {
   const prepared = createCountDraftFromScope(emptyStocktakeState(tenantA.id), 'staff', { mode: 'quick', locationId: locA.id, lines: [{ itemId: itemA.id }] }, now)
   const draft = prepared.state.drafts[0]
   const counted = editCount(prepared.state, 'staff', draft.id, draft.lines[0].id, '0', now)
-  const reviewed = reviewCountDraft(counted.state, 'owner', draft.id, now)
+  const submitted = submitCountDraft(counted.state, 'staff', draft.id, now)
+  const staleSubmission = { ...submitted.state, drafts: submitted.state.drafts.map(row => ({ ...row, expectedFixtureVersion: 'old-fixture' })) }
+  assert.match(reviewCountDraft(staleSubmission, 'owner', draft.id, now).error, /stale.*recount/)
+  const reviewed = reviewCountDraft(submitted.state, 'owner', draft.id, now)
   const withStaleFixture = { ...reviewed.state, drafts: reviewed.state.drafts.map(row => ({ ...row, expectedFixtureVersion: 'old-fixture' })) }
   assert.equal(loadStocktakeState({ getItem: () => JSON.stringify(withStaleFixture) }, tenantA.id).drafts[0].status, 'reviewed')
+  assert.match(approveCountDraft(withStaleFixture, 'admin', draft.id, now).error, /stale.*recount/)
   const returned = returnCountDraftToEditing(withStaleFixture, 'admin', draft.id, now, 'Expected fixture changed; recount before review.')
   assert.equal(returned.state.drafts[0].status, 'editing')
-  assert.equal(returned.state.drafts[0].lines[0].countedQuantity, '0')
+  assert.equal(returned.state.drafts[0].expectedFixtureVersion, 'synthetic-expected-stock-v1')
+  assert.equal(returned.state.drafts[0].lines[0].countedQuantity, '')
+  assert.equal(returned.state.drafts[0].recountNumber, 1)
+  assert.equal(returned.state.drafts[0].recountHistory[0].lines[0].countedQuantity, '0')
+  assert.equal(returned.state.drafts[0].recountHistory[0].expectedFixtureVersion, 'old-fixture')
   assert.equal(returned.state.drafts[0].reviewReturnReason, 'Expected fixture changed; recount before review.')
   assert.equal(returned.state.audit.at(-1).reason, 'Expected fixture changed; recount before review.')
+  assert.equal(returned.state.audit.at(-1).recountNumber, 1)
+  const corruptHistory = { ...returned.state, drafts: returned.state.drafts.map(row => ({ ...row, recountHistory: [{ ...row.recountHistory[0], lines: [{ ...row.recountHistory[0].lines[0], itemId: itemB.id }] }] })) }
+  assert.equal(loadStocktakeState({ getItem: () => JSON.stringify(corruptHistory) }, tenantA.id).drafts.length, 0)
+  const recounted = editCount(returned.state, 'staff', draft.id, draft.lines[0].id, '3', now)
+  const resubmitted = submitCountDraft(recounted.state, 'staff', draft.id, now)
+  assert.equal(resubmitted.state.drafts[0].lines[0].countedQuantity, '3')
+  assert.equal(reviewCountDraft(resubmitted.state, 'owner', draft.id, now).state.drafts[0].status, 'reviewed')
   assert.match(returnCountDraftToEditing(withStaleFixture, 'staff', draft.id, now, 'Reason').error, /Owner or Admin/)
   assert.match(returnCountDraftToEditing(withStaleFixture, 'admin', draft.id, now, 'x'.repeat(501)).error, /500 characters/)
 })
@@ -194,30 +213,91 @@ test('removing a non-tail custom line and adding a new scope allocates a unique 
 
 test('review requires complete counts and locks contents until Owner/Admin returns to editing', () => {
   const { state, draft, line } = draftWithOneLine()
-  assert.match(reviewCountDraft(state, 'owner', draft.id, now).error, /every draft line/)
-  assert.match(reviewCountDraft(state, 'staff', draft.id, now).error, /Owner or Admin/)
+  assert.match(submitCountDraft(state, 'staff', draft.id, now).error, /every draft line/)
+  assert.match(reviewCountDraft(state, 'owner', draft.id, now).error, /submitted/)
   const counted = editCount(state, 'staff', draft.id, line.id, '0', now)
-  const reviewed = reviewCountDraft(counted.state, 'owner', draft.id, now)
+  const submitted = submitCountDraft(counted.state, 'staff', draft.id, now)
+  assert.equal(submitted.state.audit.at(-1).actorRole, 'staff')
+  assert.match(reviewCountDraft(submitted.state, 'staff', draft.id, now).error, /Owner or Admin/)
+  const reviewed = reviewCountDraft(submitted.state, 'owner', draft.id, now)
   assert.equal(reviewed.state.drafts[0].status, 'reviewed')
   assert.match(editCount(reviewed.state, 'staff', draft.id, line.id, '4', now).error, /locked/)
   assert.match(returnCountDraftToEditing(reviewed.state, 'staff', draft.id, now).error, /Owner or Admin/)
-  assert.equal(returnCountDraftToEditing(reviewed.state, 'admin', draft.id, now).state.drafts[0].status, 'editing')
+  const returned = returnCountDraftToEditing(reviewed.state, 'admin', draft.id, now)
+  assert.equal(returned.state.drafts[0].status, 'editing')
+  assert.equal(returned.state.drafts[0].lines[0].countedQuantity, '')
+  assert.equal(returned.state.drafts[0].recountHistory.length, 1)
 })
 
 test('persisted reviewed drafts require at least one complete count and Staff cannot review', () => {
   const { state, draft, line } = draftWithOneLine()
   const counted = editCount(state, 'staff', draft.id, line.id, '2', now)
-  const reviewed = reviewCountDraft(counted.state, 'admin', draft.id, now)
+  const submitted = submitCountDraft(counted.state, 'staff', draft.id, now)
+  const reviewed = reviewCountDraft(submitted.state, 'admin', draft.id, now)
   assert.equal(reviewed.state.drafts[0].status, 'reviewed')
   assert.equal(loadStocktakeState({ getItem: () => JSON.stringify(reviewed.state) }, tenantA.id).drafts[0].status, 'reviewed')
 
   const incomplete = { ...counted.state, drafts: [{ ...counted.state.drafts[0], status: 'reviewed', lines: [{ ...line, countedQuantity: '' }] }] }
+  const incompleteSubmission = { ...counted.state, drafts: [{ ...counted.state.drafts[0], status: 'submitted', lines: [{ ...line, countedQuantity: '' }] }] }
+  const incompleteApproval = { ...counted.state, drafts: [{ ...counted.state.drafts[0], status: 'approved', lines: [{ ...line, countedQuantity: '' }] }] }
   const empty = { ...counted.state, drafts: [{ ...counted.state.drafts[0], status: 'reviewed', lines: [] }] }
-  for (const corrupted of [incomplete, empty]) {
+  for (const corrupted of [incomplete, incompleteSubmission, incompleteApproval, empty]) {
     assert.deepEqual(loadStocktakeState({ getItem: () => JSON.stringify(corrupted) }, tenantA.id), emptyStocktakeState(tenantA.id))
     assert.equal(saveStocktakeState({ setItem: () => assert.fail('incomplete reviewed state must not persist') }, corrupted, tenantA.id), false)
   }
-  assert.match(reviewCountDraft(counted.state, 'staff', draft.id, now).error, /Owner or Admin/)
+  assert.match(reviewCountDraft(submitted.state, 'staff', draft.id, now).error, /Owner or Admin/)
+})
+
+test('Owner/Admin may create a linked correction draft only from a closed posted synthetic source fixture', () => {
+  const { state, draft, line } = draftWithOneLine()
+  const counted = editCount(state, 'staff', draft.id, line.id, '2', now)
+  const submitted = submitCountDraft(counted.state, 'staff', draft.id, now)
+  const reviewed = reviewCountDraft(submitted.state, 'admin', draft.id, now)
+  assert.match(approveCountDraft(reviewed.state, 'staff', draft.id, now).error, /Owner or Admin/)
+  const approved = approveCountDraft(reviewed.state, 'owner', draft.id, now)
+  assert.equal(approved.state.audit.at(-1).toStatus, 'approved')
+  const source = syntheticClosedStocktakeFixtures.find(row => row.tenantId === tenantA.id)
+  assert.match(createLinkedCorrectionDraft(approved.state, 'staff', source.id, 'Correction', now).error, /Owner or Admin/)
+  assert.match(createLinkedCorrectionDraft(approved.state, 'admin', draft.id, 'Recount shelf', now).error, /Closed posted stocktake fixture/)
+  assert.match(createLinkedCorrectionDraft(approved.state, 'admin', source.id, '  ', now).error, /correction reason/)
+  const correction = createLinkedCorrectionDraft(approved.state, 'admin', source.id, 'Recount shelf', now)
+  const child = correction.state.drafts.find(row => row.id === correction.state.selectedDraftId)
+  const collisionSafe = createLinkedCorrectionDraft({ ...approved.state, sequence: 1 }, 'owner', source.id, 'Avoid an occupied ID', now)
+  assert.equal(collisionSafe.state.drafts.at(-1).id, 'stocktake-3')
+  assert.equal(new Set(collisionSafe.state.drafts.map(row => row.id)).size, collisionSafe.state.drafts.length)
+  assert.equal(child.correctionOfStocktakeId, source.id)
+  assert.equal(child.correctionReason, 'Recount shelf')
+  assert.equal(child.lines[0].countedQuantity, '')
+  assert.equal(correction.state.audit.at(-1).relatedStocktakeFixtureId, source.id)
+  assert.equal(loadStocktakeState({ getItem: () => JSON.stringify(correction.state) }, tenantA.id).drafts.length, 2)
+  const foreignSource = syntheticClosedStocktakeFixtures.find(row => row.tenantId === tenantB.id)
+  const corruptLink = { ...correction.state, drafts: correction.state.drafts.map(row => row.id === child.id ? { ...row, correctionOfStocktakeId: foreignSource.id } : row) }
+  assert.equal(loadStocktakeState({ getItem: () => JSON.stringify(corruptLink) }, tenantA.id).drafts.length, 0)
+  for (const field of ['movements', 'stockBalances', 'reservations', 'payments', 'journals', 'postedAt']) assert.equal(correction.state[field], undefined)
+})
+
+test('submission, review, approval, recount and linked correction recover from tenant-local storage', () => {
+  const values = new Map()
+  const storage = { getItem: key => values.get(key) ?? null, setItem: (key, value) => values.set(key, value) }
+  const prepared = createCountDraftFromScope(emptyStocktakeState(tenantA.id), 'staff', { mode: 'quick', locationId: locA.id, lines: [{ itemId: itemA.id }] }, now)
+  const draft = prepared.state.drafts[0]
+  const counted = editCount(prepared.state, 'staff', draft.id, draft.lines[0].id, '13', now)
+  const submitted = submitCountDraft(counted.state, 'staff', draft.id, now)
+  assert.equal(saveStocktakeState(storage, submitted.state, tenantA.id), true)
+  const recoveredSubmission = loadStocktakeState(storage, tenantA.id)
+  assert.equal(recoveredSubmission.drafts[0].status, 'submitted')
+  const reviewed = reviewCountDraft(recoveredSubmission, 'owner', draft.id, now)
+  assert.equal(saveStocktakeState(storage, reviewed.state, tenantA.id), true)
+  const approved = approveCountDraft(loadStocktakeState(storage, tenantA.id), 'admin', draft.id, now)
+  assert.equal(saveStocktakeState(storage, approved.state, tenantA.id), true)
+  const source = syntheticClosedStocktakeFixtures.find(row => row.tenantId === tenantA.id)
+  const correction = createLinkedCorrectionDraft(loadStocktakeState(storage, tenantA.id), 'owner', source.id, 'Recount after review', now)
+  assert.equal(saveStocktakeState(storage, correction.state, tenantA.id), true)
+  const recovered = loadStocktakeState(storage, tenantA.id)
+  assert.deepEqual(recovered.drafts.map(row => row.status), ['approved', 'editing'])
+  assert.equal(recovered.drafts[1].correctionOfStocktakeId, source.id)
+  assert.equal(recovered.drafts[1].correctionReason, 'Recount after review')
+  assert.equal(loadStocktakeState(storage, tenantB.id).drafts.length, 0)
 })
 
 test('Owner/Admin may reset or cancel unfinished drafts; recovery preserves cancelled history', () => {
@@ -228,8 +308,12 @@ test('Owner/Admin may reset or cancel unfinished drafts; recovery preserves canc
   assert.equal(reset.state.drafts[0].lines[0].countedQuantity, '')
   const cancelled = cancelCountDraft(counted.state, 'admin', draft.id, now)
   assert.equal(cancelled.state.drafts[0].status, 'cancelled')
-  assert.match(cancelCountDraft(cancelled.state, 'admin', draft.id, now).error, /editable draft/)
+  assert.match(cancelCountDraft(cancelled.state, 'admin', draft.id, now).error, /unfinished draft/)
   assert.deepEqual(cancelled.state.audit.map(row => row.action), ['template-created', 'draft-created-from-template', 'count-entered', 'draft-cancelled'])
+  const submitted = submitCountDraft(counted.state, 'staff', draft.id, now)
+  const cancelledSubmission = cancelCountDraft(submitted.state, 'owner', draft.id, now)
+  assert.equal(cancelledSubmission.state.drafts[0].status, 'cancelled')
+  assert.equal(cancelledSubmission.state.audit.at(-1).fromStatus, 'submitted')
 })
 
 test('local storage isolates tenants, recovers drafts, and fails closed on corrupt/spoofed data', () => {
@@ -277,8 +361,10 @@ test('persisted stocktake state rejects malformed nested lines and cross-tenant 
 test('all draft/template actions produce no movement, balance, reservation, payment or journal surfaces', () => {
   const { state, draft, line } = draftWithOneLine()
   const counted = editCount(state, 'staff', draft.id, line.id, '2', now)
-  const reviewed = reviewCountDraft(counted.state, 'staff', draft.id, now)
-  for (const field of ['movements', 'stockBalances', 'reservations', 'payments', 'journals', 'submissions', 'postedAt']) assert.equal(reviewed.state[field], undefined)
+  const submitted = submitCountDraft(counted.state, 'staff', draft.id, now)
+  const reviewed = reviewCountDraft(submitted.state, 'owner', draft.id, now)
+  const approved = approveCountDraft(reviewed.state, 'owner', draft.id, now)
+  for (const field of ['movements', 'stockBalances', 'reservations', 'payments', 'journals', 'submissions', 'postedAt']) assert.equal(approved.state[field], undefined)
   const scoped = createCountDraftFromScope(emptyStocktakeState(tenantA.id), 'staff', { mode: 'quick', locationId: locA.id, lines: [{ itemId: itemA.id }] }, now)
   for (const field of ['movements', 'stockBalances', 'reservations', 'payments', 'journals', 'submissions', 'postedAt']) assert.equal(scoped.state[field], undefined)
 })
@@ -292,7 +378,18 @@ test('synthetic stocktake UI has no network write or live API path and exposes k
   assert.match(app, /page === 'Inventory Draft Workbench' && demoMode/)
   assert.match(component, /<form onSubmit=/)
   assert.match(component, /canApprovePreparation/)
-  assert.match(component, /disabled={!canApprovePreparation \|\| !draft\.lines\.length/)
+  assert.match(component, /Submit counts for review/)
+  assert.match(component, /Review submitted counts/)
+  assert.match(component, /Approve review/)
+  assert.match(component, /Create linked correction draft/)
+  assert.match(component, /syntheticClosedStocktakeFixtures/)
+  assert.match(component, /closed and posted synthetic source fixture/)
+  assert.match(component, /Cancel submitted draft/)
+  assert.match(component, /Cancel reviewed draft/)
+  assert.match(component, /disabled={!allowed \|\| !draft\.lines\.length/)
+  assert.match(component, /disabled={!canApprovePreparation}/)
+  assert.match(component, /Recount history/)
+  assert.match(component, /Local workflow audit/)
   assert.match(component, /<legend>/)
   assert.match(component, /aria-label=/)
   assert.match(component, /scope="col"/)
@@ -304,7 +401,7 @@ test('synthetic stocktake UI has no network write or live API path and exposes k
   assert.match(component, /Unresolved discrepancy summary/)
   assert.match(component, /no values are allocated across variants/)
   assert.match(component, /Optional variance explanation/)
-  assert.match(component, /Return stale draft for correction/)
+  assert.match(component, /Return stale draft for recount/)
   assert.match(component, /onBlur=\{\(\) => commitCount/)
   assert.match(component, /hasPendingCount/)
   assert.match(css, /focus-visible/)

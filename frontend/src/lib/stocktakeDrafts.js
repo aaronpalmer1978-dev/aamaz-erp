@@ -1,11 +1,18 @@
 import { openingStockFixtures } from './openingStockDraft.js'
-import { SYNTHETIC_EXPECTED_STOCK_VERSION } from './stocktakeDiscrepancyPreview.js'
+import { SYNTHETIC_EXPECTED_STOCK_VERSION, syntheticExpectedStock } from './stocktakeDiscrepancyPreview.js'
 
 const KEY_PREFIX = 'marketnexa.synthetic.stocktakes.v1'
 const findTenant = id => openingStockFixtures.tenants.find(row => row.id === id)
+export const syntheticClosedStocktakeFixtures = openingStockFixtures.tenants.map((tenant, index) => {
+  const lines = syntheticExpectedStock.filter(row => row.tenantId === tenant.id).map(row => ({ itemId: row.itemId, locationId: row.locationId, unit: row.unit, countedQuantity: row.quantity, varianceExplanation: '' }))
+  return lines.length ? {
+    id: `synthetic-closed-stocktake-${index + 1}`, tenantId: tenant.id, status: 'closed', postedAt: '2026-11-01T00:00:00.000Z', closedAt: '2026-11-01T00:00:00.000Z',
+    lines, movementReferences: lines.map((_, lineIndex) => `synthetic-stocktake-movement-${index + 1}-${lineIndex + 1}`),
+  } : null
+}).filter(Boolean)
 
 export function emptyStocktakeState(tenantId) { return { tenantId, templates: [], drafts: [], selectedDraftId: null, sequence: 0, audit: [] } }
-function record(state, entityId, action, now) { return { ...state, audit: [...state.audit, { entityId, action, at: now }] } }
+function record(state, entityId, action, now, metadata = {}) { return { ...state, audit: [...state.audit, { entityId, action, at: now, ...metadata }] } }
 function result(state, error) { return error ? { state, error } : { state } }
 
 export function loadStocktakeState(storage, tenantId) {
@@ -49,7 +56,7 @@ function isValidStocktakeState(state, tenantId) {
   for (const draft of state.drafts) {
     if (!draft || typeof draft !== 'object' || typeof draft.id !== 'string' || !draft.id || draftIds.has(draft.id) ||
       draft.tenantId !== tenantId || !(draft.templateId === null || typeof draft.templateId === 'string') || typeof draft.templateName !== 'string' ||
-      !['editing', 'reviewed', 'cancelled'].includes(draft.status) || !Array.isArray(draft.lines) ||
+      !['editing', 'submitted', 'reviewed', 'approved', 'cancelled'].includes(draft.status) || !Array.isArray(draft.lines) ||
       !validTimestamp(draft.updatedAt)) return false
     if (draft.preparationMode !== undefined && !preparationModes.has(draft.preparationMode)) return false
     draftIds.add(draft.id)
@@ -70,13 +77,37 @@ function isValidStocktakeState(state, tenantId) {
     if (['full', 'quick'].includes(draft.preparationMode) &&
       (!openingStockFixtures.locations.some(row => row.id === draft.locationId && row.tenantId === tenantId) ||
         draft.lines.some(line => line.locationId !== draft.locationId))) return false
-    if (draft.status === 'reviewed' && (!draft.lines.length || draft.lines.some(line => line.countedQuantity === ''))) return false
+    if (['submitted', 'reviewed', 'approved'].includes(draft.status) && (!draft.lines.length || draft.lines.some(line => line.countedQuantity === ''))) return false
     if (draft.reviewReturnReason !== undefined && (typeof draft.reviewReturnReason !== 'string' || draft.reviewReturnReason.length > 500)) return false
+    if (draft.recountNumber !== undefined && (!Number.isSafeInteger(draft.recountNumber) || draft.recountNumber < 0)) return false
+    if (draft.correctionOfStocktakeId !== undefined && (!draft.correctionOfStocktakeId || draft.correctionOfStocktakeId === draft.id)) return false
+    if (draft.correctionReason !== undefined && (typeof draft.correctionReason !== 'string' || !draft.correctionReason.trim() || draft.correctionReason.length > 500)) return false
+    if (draft.recountHistory !== undefined && (!Array.isArray(draft.recountHistory) || !draft.recountHistory.every(entry => {
+      if (!entry || !['submitted', 'reviewed'].includes(entry.fromStatus) || !validTimestamp(entry.at) ||
+        (entry.reason !== undefined && (typeof entry.reason !== 'string' || entry.reason.length > 500)) ||
+        (entry.expectedFixtureVersion !== undefined && typeof entry.expectedFixtureVersion !== 'string') || !Array.isArray(entry.lines)) return false
+      const historyIds = new Set()
+      const historyScopes = new Set()
+      return entry.lines.length > 0 && entry.lines.every(line => line && line.countedQuantity !== '' && validScopeLine(line, tenantId, historyIds, historyScopes, true))
+    }))) return false
+  }
+  for (const draft of state.drafts) {
+    if (draft.correctionOfStocktakeId !== undefined) {
+      const source = syntheticClosedStocktakeFixtures.find(row => row.id === draft.correctionOfStocktakeId && row.tenantId === tenantId && row.status === 'closed')
+      if (!source || !validTimestamp(source.postedAt) || source.movementReferences.length !== source.lines.length || !draft.correctionReason || source.lines.length !== draft.lines.length ||
+        source.lines.some(line => !draft.lines.some(corrected => corrected.itemId === line.itemId && corrected.locationId === line.locationId && corrected.unit === line.unit))) return false
+    }
   }
   if (state.selectedDraftId !== null && !state.drafts.some(draft => draft.id === state.selectedDraftId && draft.status !== 'cancelled')) return false
-  const actions = new Set(['template-created', 'template-edited', 'template-removed', 'draft-created-from-template', 'draft-created-from-scope', 'count-entered', 'count-explanation-entered', 'count-line-added', 'count-line-removed', 'draft-reviewed-no-post', 'draft-returned-to-editing', 'draft-cancelled', 'draft-reset'])
+  const actions = new Set(['template-created', 'template-edited', 'template-removed', 'draft-created-from-template', 'draft-created-from-scope', 'count-entered', 'count-explanation-entered', 'count-line-added', 'count-line-removed', 'draft-submitted', 'draft-reviewed-no-post', 'draft-approved-no-post', 'draft-returned-to-editing', 'correction-draft-created', 'draft-cancelled', 'draft-reset'])
   return state.audit.every(entry => entry && typeof entry === 'object' && typeof entry.entityId === 'string' && entry.entityId && actions.has(entry.action) && validTimestamp(entry.at) &&
-    (entry.reason === undefined || (typeof entry.reason === 'string' && entry.reason.length <= 500)))
+    (entry.reason === undefined || (typeof entry.reason === 'string' && entry.reason.length <= 500)) &&
+    (entry.actorRole === undefined || ['owner', 'admin', 'staff'].includes(entry.actorRole)) &&
+    (entry.relatedDraftId === undefined || draftIds.has(entry.relatedDraftId)) &&
+    (entry.relatedStocktakeFixtureId === undefined || syntheticClosedStocktakeFixtures.some(row => row.id === entry.relatedStocktakeFixtureId && row.tenantId === tenantId && row.status === 'closed')) &&
+    (entry.fromStatus === undefined || ['editing', 'submitted', 'reviewed', 'approved', 'cancelled'].includes(entry.fromStatus)) &&
+    (entry.toStatus === undefined || ['editing', 'submitted', 'reviewed', 'approved', 'cancelled'].includes(entry.toStatus)) &&
+    (entry.recountNumber === undefined || (Number.isSafeInteger(entry.recountNumber) && entry.recountNumber > 0)))
 }
 
 export function saveStocktakeState(storage, state, tenantId) {
@@ -144,7 +175,7 @@ export function createCountDraft(state, actorRole, templateId, now) {
     sequence += 1
     id = `stocktake-${sequence}`
   } while (state.drafts.some(row => row.id === id))
-  const draft = { id, tenantId: state.tenantId, templateId: template.id, templateName: template.name, preparationMode: 'template', expectedFixtureVersion: SYNTHETIC_EXPECTED_STOCK_VERSION, status: 'editing', lines: template.lines.map((line, index) => ({ id: `${id}-line-${index + 1}`, ...line, countedQuantity: '', varianceExplanation: '' })), nextLineNumber: template.lines.length + 1, updatedAt: now }
+  const draft = { id, tenantId: state.tenantId, templateId: template.id, templateName: template.name, preparationMode: 'template', expectedFixtureVersion: SYNTHETIC_EXPECTED_STOCK_VERSION, status: 'editing', recountNumber: 0, lines: template.lines.map((line, index) => ({ id: `${id}-line-${index + 1}`, ...line, countedQuantity: '', varianceExplanation: '' })), nextLineNumber: template.lines.length + 1, updatedAt: now }
   const next = { ...state, drafts: [...state.drafts, draft], selectedDraftId: id, sequence }
   return { state: record(next, id, 'draft-created-from-template', now) }
 }
@@ -182,7 +213,7 @@ export function createCountDraftFromScope(state, actorRole, input, now) {
     id = `stocktake-${sequence}`
   } while (state.drafts.some(row => row.id === id))
   const title = { full: 'Full stocktake', quick: 'Quick stocktake', custom: 'Custom stocktake' }[input.mode]
-  const draft = { id, tenantId: state.tenantId, templateId: null, templateName: input.name?.trim() || title, preparationMode: input.mode, locationId: input.mode === 'custom' ? null : input.locationId, expectedFixtureVersion: SYNTHETIC_EXPECTED_STOCK_VERSION, status: 'editing', lines: lines.map((line, index) => ({ id: `${id}-line-${index + 1}`, ...line })), nextLineNumber: lines.length + 1, updatedAt: now }
+  const draft = { id, tenantId: state.tenantId, templateId: null, templateName: input.name?.trim() || title, preparationMode: input.mode, locationId: input.mode === 'custom' ? null : input.locationId, expectedFixtureVersion: SYNTHETIC_EXPECTED_STOCK_VERSION, status: 'editing', recountNumber: 0, lines: lines.map((line, index) => ({ id: `${id}-line-${index + 1}`, ...line })), nextLineNumber: lines.length + 1, updatedAt: now }
   const next = { ...state, drafts: [...state.drafts, draft], selectedDraftId: id, sequence }
   return { state: record(next, id, 'draft-created-from-scope', now) }
 }
@@ -239,31 +270,76 @@ export function removeCountLine(state, actorRole, draftId, lineId, now) {
   return { state: record(next, draftId, 'count-line-removed', now) }
 }
 
-export function reviewCountDraft(state, actorRole, draftId, now) {
+export function submitCountDraft(state, actorRole, draftId, now) {
   const draft = state.drafts.find(row => row.id === draftId && row.tenantId === state.tenantId)
   if (!draft || draft.status !== 'editing') return result(state, 'This stocktake draft is locked or unavailable.')
-  if (!['owner', 'admin'].includes(actorRole)) return result(state, 'Only an Owner or Admin can review a preparation draft.')
+  if (!['owner', 'admin', 'staff'].includes(actorRole)) return result(state, 'This role cannot submit stocktake counts.')
+  if (!draft.lines.length || draft.lines.some(line => line.countedQuantity === '')) return result(state, 'Enter a count for every draft line before submission.')
+  const next = { ...state, drafts: state.drafts.map(row => row.id === draftId ? { ...row, status: 'submitted', updatedAt: now } : row) }
+  return { state: record(next, draftId, 'draft-submitted', now, { actorRole, fromStatus: 'editing', toStatus: 'submitted' }) }
+}
+
+export function reviewCountDraft(state, actorRole, draftId, now) {
+  const draft = state.drafts.find(row => row.id === draftId && row.tenantId === state.tenantId)
+  if (!draft || draft.status !== 'submitted') return result(state, 'Only a submitted stocktake can be reviewed.')
+  if (!['owner', 'admin'].includes(actorRole)) return result(state, 'Only an Owner or Admin can review submitted counts.')
+  if (draft.expectedFixtureVersion !== SYNTHETIC_EXPECTED_STOCK_VERSION) return result(state, 'The expected fixture snapshot is stale. Return this draft for recount before review.')
   if (!draft.lines.length || draft.lines.some(line => line.countedQuantity === '')) return result(state, 'Enter a count for every draft line before review.')
   const next = { ...state, drafts: state.drafts.map(row => row.id === draftId ? { ...row, status: 'reviewed', updatedAt: now } : row) }
-  return { state: record(next, draftId, 'draft-reviewed-no-post', now) }
+  return { state: record(next, draftId, 'draft-reviewed-no-post', now, { actorRole, fromStatus: 'submitted', toStatus: 'reviewed' }) }
+}
+
+export function approveCountDraft(state, actorRole, draftId, now) {
+  const draft = state.drafts.find(row => row.id === draftId && row.tenantId === state.tenantId)
+  if (!draft || draft.status !== 'reviewed') return result(state, 'Only a reviewed stocktake can be approved.')
+  if (!['owner', 'admin'].includes(actorRole)) return result(state, 'Only an Owner or Admin can approve a stocktake review.')
+  if (draft.expectedFixtureVersion !== SYNTHETIC_EXPECTED_STOCK_VERSION) return result(state, 'The expected fixture snapshot is stale. Return this draft for recount before approval.')
+  const next = { ...state, drafts: state.drafts.map(row => row.id === draftId ? { ...row, status: 'approved', updatedAt: now } : row) }
+  return { state: record(next, draftId, 'draft-approved-no-post', now, { actorRole, fromStatus: 'reviewed', toStatus: 'approved' }) }
 }
 
 export function returnCountDraftToEditing(state, actorRole, draftId, now, reason = '') {
   if (!['owner', 'admin'].includes(actorRole)) return result(state, 'Only an Owner or Admin can return a reviewed draft to editing.')
-  const draft = state.drafts.find(row => row.id === draftId && row.tenantId === state.tenantId && row.status === 'reviewed')
-  if (!draft) return result(state, 'Reviewed draft not found in this tenant.')
+  const draft = state.drafts.find(row => row.id === draftId && row.tenantId === state.tenantId && ['submitted', 'reviewed'].includes(row.status))
+  if (!draft) return result(state, 'Submitted or reviewed draft not found in this tenant.')
   if (typeof reason !== 'string' || reason.length > 500) return result(state, 'Correction note must be 500 characters or fewer.')
+  if ((draft.recountNumber ?? 0) >= Number.MAX_SAFE_INTEGER) return result(state, 'No further recount sequence is available for this draft.')
   const normalizedReason = reason.trim()
-  const next = { ...state, drafts: state.drafts.map(row => row.id === draftId ? { ...row, status: 'editing', reviewReturnReason: normalizedReason, updatedAt: now } : row) }
-  return { state: { ...next, audit: [...next.audit, { entityId: draftId, action: 'draft-returned-to-editing', at: now, ...(normalizedReason ? { reason: normalizedReason } : {}) }] } }
+  const recountNumber = (draft.recountNumber ?? 0) + 1
+  const history = { fromStatus: draft.status, at: now, expectedFixtureVersion: draft.expectedFixtureVersion ?? '', lines: draft.lines.map(line => ({ ...line })), ...(normalizedReason ? { reason: normalizedReason } : {}) }
+  const next = { ...state, drafts: state.drafts.map(row => row.id === draftId ? { ...row, status: 'editing', expectedFixtureVersion: SYNTHETIC_EXPECTED_STOCK_VERSION, reviewReturnReason: normalizedReason, recountNumber, recountHistory: [...(row.recountHistory ?? []), history], lines: row.lines.map(line => ({ ...line, countedQuantity: '', varianceExplanation: '' })), updatedAt: now } : row) }
+  return { state: record(next, draftId, 'draft-returned-to-editing', now, { actorRole, fromStatus: draft.status, toStatus: 'editing', recountNumber, ...(normalizedReason ? { reason: normalizedReason } : {}) }) }
+}
+
+export function createLinkedCorrectionDraft(state, actorRole, sourceStocktakeFixtureId, reason, now) {
+  if (!['owner', 'admin'].includes(actorRole)) return result(state, 'Only an Owner or Admin can prepare a linked correction draft.')
+  const source = syntheticClosedStocktakeFixtures.find(row => row.id === sourceStocktakeFixtureId && row.tenantId === state.tenantId && row.status === 'closed' && validTimestamp(row.postedAt) && row.movementReferences.length === row.lines.length && row.movementReferences.length > 0)
+  if (!source) return result(state, 'Closed posted stocktake fixture not found in this tenant.')
+  if (typeof reason !== 'string' || !reason.trim() || reason.length > 500) return result(state, 'Enter a correction reason of 500 characters or fewer.')
+  let sequence = state.sequence
+  let id
+  do {
+    if (sequence >= Number.MAX_SAFE_INTEGER) return result(state, 'No unique stocktake draft ID is available.')
+    sequence += 1
+    id = `stocktake-${sequence}`
+  } while (state.drafts.some(row => row.id === id))
+  const draft = {
+    id, tenantId: state.tenantId, templateId: null, templateName: 'Stocktake correction',
+    preparationMode: 'custom', locationId: null, expectedFixtureVersion: SYNTHETIC_EXPECTED_STOCK_VERSION,
+    status: 'editing', correctionOfStocktakeId: source.id, correctionReason: reason.trim(), recountNumber: 0,
+    lines: source.lines.map((line, index) => ({ ...line, id: `${id}-line-${index + 1}`, countedQuantity: '', varianceExplanation: '' })),
+    nextLineNumber: source.lines.length + 1, updatedAt: now,
+  }
+  const next = { ...state, drafts: [...state.drafts, draft], selectedDraftId: id, sequence }
+  return { state: record(next, id, 'correction-draft-created', now, { actorRole, relatedStocktakeFixtureId: source.id, reason: reason.trim() }) }
 }
 
 export function cancelCountDraft(state, actorRole, draftId, now) {
   if (!['owner', 'admin'].includes(actorRole)) return result(state, 'Only an Owner or Admin can cancel a stocktake draft.')
-  const draft = state.drafts.find(row => row.id === draftId && row.tenantId === state.tenantId && row.status === 'editing')
-  if (!draft) return result(state, 'Only an editable draft in this tenant can be cancelled.')
+  const draft = state.drafts.find(row => row.id === draftId && row.tenantId === state.tenantId && ['editing', 'submitted', 'reviewed'].includes(row.status))
+  if (!draft) return result(state, 'Only an unfinished draft in this tenant can be cancelled.')
   const next = { ...state, drafts: state.drafts.map(row => row.id === draftId ? { ...row, status: 'cancelled', updatedAt: now } : row), selectedDraftId: null }
-  return { state: record(next, draftId, 'draft-cancelled', now) }
+  return { state: record(next, draftId, 'draft-cancelled', now, { actorRole, fromStatus: draft.status, toStatus: 'cancelled' }) }
 }
 
 export function resetCountDraft(state, actorRole, draftId, now) {

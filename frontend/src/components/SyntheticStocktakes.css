@@ -53,6 +53,11 @@
 .synthetic-reviewed input { min-height: 36px; border: 1px solid #bdcbd6; border-radius: 6px; padding: 7px; font: inherit; }
 .synthetic-reviewed, .synthetic-notice { padding: 10px; border-radius: 7px; background: #edf8f1; color: #205f43; font-size: 12px; }
 .synthetic-reviewed { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.synthetic-reviewed > p { flex: 1 1 100%; margin: 0; }
+.synthetic-local-history { margin-top: 10px; padding: 9px 11px; border: 1px solid #dbe4eb; border-radius: 7px; color: #526b80; font-size: 12px; }
+.synthetic-local-history summary { width: fit-content; cursor: pointer; font-weight: 650; }
+.synthetic-local-history ol, .synthetic-local-history ul { display: grid; gap: 5px; padding-left: 20px; }
+.synthetic-local-history p { margin: 4px 0; }
 .synthetic-discrepancy-feedback { margin: 10px 0 14px; padding: 12px; border: 1px solid #cfdae4; border-radius: 8px; background: #f5f8fa; color: #29475e; font-size: 12px; }
 .synthetic-discrepancy-feedback p { margin: 5px 0; }
 .synthetic-discrepancy-feedback small { display: block; line-height: 1.5; }
@@ -64,7 +69,7 @@
 .synthetic-difference.match { color: #31536e; }
 .synthetic-error { padding: 10px; border-radius: 7px; background: #fff0ef; color: #963e36; font-size: 12px; }
 .synthetic-audit-note { padding-top: 10px; border-top: 1px solid #e8edf2; color: #64788a; font-size: 11px; line-height: 1.5; }
-.synthetic-stocktakes button:focus-visible, .synthetic-stocktakes input:focus-visible, .synthetic-stocktakes select:focus-visible { outline: 3px solid #70b9e5; outline-offset: 2px; }
+.synthetic-stocktakes button:focus-visible, .synthetic-stocktakes input:focus-visible, .synthetic-stocktakes select:focus-visible, .synthetic-stocktakes textarea:focus-visible, .synthetic-local-history summary:focus-visible { outline: 3px solid #70b9e5; outline-offset: 2px; }
 @media (max-width: 850px) { .synthetic-stocktake-grid { grid-template-columns: 1fr; } }
 @media (max-width: 700px) { .synthetic-mode-picker { grid-template-columns: 1fr; } }
 @media (max-width: 600px) { .synthetic-stocktake-context, .synthetic-add-line { flex-direction: column; align-items: stretch; } .synthetic-list-row { align-items: flex-start; flex-direction: column; } .synthetic-draft-list button { flex-direction: column; } }
