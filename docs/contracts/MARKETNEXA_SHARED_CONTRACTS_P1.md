@@ -1,8 +1,8 @@
 # MarketNexa Shared Contracts — P1 Combined Baseline
 
-**Status:** Source-pinned technical snapshot for owner review; not a new business-policy approval or production-readiness claim.  
-**Verified source:** PR #97 combined commit `a7cb4eb1d91c3c9ac9c63acc4a7754dbe9729178`, based on PR #40 `ba978b8486d4979a4a5e5c064649b9a7fd150f75` and incorporating PR #38 `9af44240f5363214e6b500c80258bedb58d8b23b` (PR #32/#33 lineage).  
-**Migration boundary:** Ordered source migrations through 048. Migration 049 is excluded.  
+**Status:** Source-pinned technical snapshot for owner review; not a new business-policy approval or production-readiness claim.
+**Verified source:** PR #97 combined commit `a7cb4eb1d91c3c9ac9c63acc4a7754dbe9729178`, based on PR #40 `ba978b8486d4979a4a5e5c064649b9a7fd150f75` and incorporating PR #38 `9af44240f5363214e6b500c80258bedb58d8b23b` (PR #32/#33 lineage).
+**Migration boundary:** Ordered source migrations through 048. Migration 049 is excluded.
 **Use:** C2–C5 may use the verified interfaces below as inspection and integration baselines. Any extension, policy change or write-path integration still requires the relevant Owner/contract approval.
 
 ## 1. Identity and security boundary
@@ -97,4 +97,3 @@ The HTTP stocktake interface is the approved adapter for consumers. Direct table
 - Locations/transfers/reservations: migrations `202611100038` and `202611100039`.
 - Stocktake workflow and fixes: migrations `202611100040` through `202611100043` and `202611160044` through `202611160048`.
 - Master-data compatibility test: `tests/database/master-data-pagination.test.mjs`; database regression manifest in `tests/database/package.json`.
-
