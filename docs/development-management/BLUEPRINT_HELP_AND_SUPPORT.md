@@ -50,11 +50,15 @@ The pilot will use agreed Australia/Perth support hours with a named primary and
 
 A pilot ticket closes on customer confirmation or manual Support review. There is no automatic idle closure or fixed reopen deadline. Routine updates appear in the app, with optional brief email alerts. Customers sign in to see ticket details. Acceptance must cover both closure routes, reopen handling, email preferences and omission of ticket details from email. [SO-08 Owner approval](https://github.com/aaronpalmer1978-dev/aamaz-erp/issues/34#issuecomment-7183592494)
 
+## Pilot support commitment
+
+Support is best-effort during agreed staffed hours. Track response times internally and use pilot results to inform later commitments. Formal SLAs, targets and remedies remain future decisions. [SO-09 Owner approval](https://github.com/aaronpalmer1978-dev/aamaz-erp/issues/34#issuecomment-7183606465)
+
 ## Remaining questionnaire sections
 
 | Decision | Blueprint location |
 |---|---|
-| SO-01 operational details, SO-06, SO-09 | Exact coverage details, pilot terms and service commitments |
+| SO-01 operational details, SO-06, future SO-09 commitments | Exact coverage details, pilot terms and future contractual service commitments |
 | SO-04, SO-05 | Retention, holds, providers and hosting |
 | SO-07, SO-10 | Incident authority and account recovery |
 
