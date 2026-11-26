@@ -4,6 +4,22 @@
 
 MarketNexa is a multi-tenant ERP and POS. AAMAZ Creations is the first pilot business. Smiddy's 3D Prints is a proposed independent Founding Partner pilot. This blueprint maps the full planned product, including deferred capabilities. The linked sources control approved policy, implementation scope, QA and release status.
 
+## Owner priority · Integrated AAMAZ operational ERP
+
+The primary programme is **Shared Core Platform, Mod 1 Production & Inventory, Mod 2 POS & Business Transactions, and Mod 3 Production Automation**. Integrate these for AAMAZ Creations, then conduct controlled pilot acceptance. Defer other development unless essential to a primary workflow or pilot safety. Preserve authorized work already under way, subscription/module boundaries and all security, financial, implementation, migration, hosted, QA, merge, deployment and release gates. [Owner direction](https://github.com/aaronpalmer1978-dev/aamaz-erp/issues/34#issuecomment-7184895950)
+
+| Planning package | Requirements and functions | Acceptance checkpoints |
+|---|---|---|
+| Core foundation | Business setup, profiles, gated invitations, permissions/entitlements, settings, import/export, audit, operational recovery | Verify tenant and action isolation, explicit deny, dated grant/revocation, audit, migration rehearsal and recovery. Keep proposed permission details within approved design scope. |
+| Product and stock | Complete Package B product/TPL and supplier catalogue to draft procurement; Package A stocktake adapter and workflow; canonical units, variants, recipes, location stock, transfers and corrections | Verify integration, stock identity and role parity, exact-once effects, stale counts, rollback and real PostgreSQL concurrency. Resolve actual variant defaults and conversion at the affected stage. |
+| Orders, purchasing and POS | Customer/supplier, ordering, quote/service/bundle handling, fulfilment, market POS, PO and receipts, invoicing, tender, refunds and reconciliation | Preserve approved posting boundaries; validate stock reservation and fulfilment, receipts and refunds, idempotent event linkage and reconciliation. Resolve required source-event and professional treatment before financial effects. |
+| Production automation | Version-pinned recipe plans, equipment/maintenance/roster eligibility, queue, scheduling, dispatch, actual yield and controlled rework/retry | Verify safety and scheduling constraints, partial failure, approved release, stock consumption/output linkage and no duplicate effects. |
+| AAMAZ integration and controlled acceptance | Rehearse product-to-stock, order-to-cash, market close, procure-to-receive, stock correction and manufacture-to-fulfil; prove pilot support and recovery | Require compatible integrated source, independent QA, disposable DB evidence, connected auth and isolation, migration/import rehearsal, reconciliation, verified recovery and explicit Owner scope at each restricted gate. |
+
+Accounting and Tax work is limited to the supported source-event interfaces and reviewed treatment necessary for the primary workflows. Support and Operations work is limited to pilot safety and existing approved scope. Confirm each dependency before expanding work.
+
+[Help & Support chapter](./BLUEPRINT_HELP_AND_SUPPORT.md)
+
 ## Source map
 
 | Source | What it governs |
