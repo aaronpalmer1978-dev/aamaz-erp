@@ -10,7 +10,7 @@ import './OpeningStockDrafts.css'
 const DEMO_ITEMS = openingStockFixtures.items
 const DEMO_LOCATIONS = openingStockFixtures.locations
 
-export default function OpeningStockDrafts({ business }: { business: BusinessContext }) {
+export default function OpeningStockDrafts({ business, onTenantChange, onRoleChange }: { business: BusinessContext; onTenantChange?: (tenantId: string) => void; onRoleChange?: (role: string) => void }) {
   const [tenantId, setTenantId] = useState(business.id)
   const [role, setRole] = useState(business.role)
   const tenant = openingStockFixtures.tenants.find(row => row.id === tenantId) ?? openingStockFixtures.tenants[0]
@@ -58,6 +58,7 @@ export default function OpeningStockDrafts({ business }: { business: BusinessCon
     const next = switchTenant(state, nextTenantId)
     const isolated = typeof localStorage === 'undefined' ? next : loadTenantState(localStorage, nextTenantId)
     setTenantId(nextTenantId); setState(isolated); clearForm(); setError(''); setNotice('Tenant context changed. Drafts from the other synthetic tenant are not available here.')
+    onTenantChange?.(nextTenantId)
   }
 
   function doReview() {
@@ -84,7 +85,7 @@ export default function OpeningStockDrafts({ business }: { business: BusinessCon
 
   return <section className="opening-stock" aria-labelledby="opening-stock-title">
     <div className="opening-stock-banner" role="note"><strong>Local synthetic draft</strong><span>Drafts are stored in this browser under the selected synthetic tenant. Review does not change inventory, reservations or financial records.</span></div>
-    <div className="opening-context"><label>Synthetic tenant<select value={tenant.id} onChange={event => switchBusiness(event.target.value)}>{openingStockFixtures.tenants.map(row => <option key={row.id} value={row.id}>{row.name}</option>)}</select></label><label>Synthetic role<select value={role} onChange={event => { setRole(event.target.value); setError(''); setNotice('') }}><option value="owner">Owner</option><option value="admin">Admin</option><option value="staff">Staff</option></select></label></div>
+    <div className="opening-context"><label>Synthetic tenant<select value={tenant.id} onChange={event => switchBusiness(event.target.value)}>{openingStockFixtures.tenants.map(row => <option key={row.id} value={row.id}>{row.name}</option>)}</select></label><label>Synthetic role<select value={role} onChange={event => { setRole(event.target.value); onRoleChange?.(event.target.value); setError(''); setNotice('') }}><option value="owner">Owner</option><option value="admin">Admin</option><option value="staff">Staff</option></select></label></div>
     <div className="opening-stock-heading"><div><p className="eyebrow">Inventory setup</p><h2 id="opening-stock-title">Opening Stock Drafts</h2><p>Record and review existing quantities before a future, separately approved posting workflow.</p></div>
       <button className="opening-primary" onClick={startDraft} disabled={!canPrepare || !items.length || !locations.length}><Plus size={17}/>New draft</button></div>
     {!canPrepare && <p className="opening-stock-error" role="alert">Your current role cannot prepare Opening Stock drafts.</p>}
