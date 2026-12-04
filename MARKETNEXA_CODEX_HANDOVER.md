@@ -1,7 +1,44 @@
 # MarketNexa C1 Handover — P1 Baseline and Migration 049 Proposal
 
 **Updated:** 26 November 2026 (Perth)
-**Current update status:** Package A read-contract correction implemented and committed locally; independent PostgreSQL replay is blocked by the local Podman memory-controller limitation described below. This current update supersedes earlier status paragraphs in this file where they conflict; previous test and QA rows remain historical evidence.
+**Current update status:** C8's clean/populated PostgreSQL migration replay through 050 passed, but acceptance exposed the V2 stale-snapshot gap described below. C1 added forward-only migration 051 and synthetic regression coverage. Package A awaits exact-head C6 review and C8 PostgreSQL replay through 051; this update supersedes earlier status paragraphs that conflict with it. Earlier source and test rows remain historical evidence.
+
+## C8 PostgreSQL replay finding — V2 stale snapshot enforcement
+
+C8 reports an ordered synthetic PostgreSQL 17 replay **passed** for clean install and populated legacy upgrade through migration 050, excluding 049; legacy movement/audit preservation passed. Acceptance then failed on the stocktake stale-review assertion. C8's `Concurrency` action was also run without the preceding `Test` fixture and stopped before any concurrency race; the harness README now explicitly documents that `Test` must run first.
+
+Static inspection shows this was a runtime/contract gap, not a faulty stale-review assertion. The approved adapter contract requires a `40001` stale conflict before review/post. The legacy review RPC checked the tenant stock revision, but the V2 review RPC from migration 044 did not check the captured stock, location and reservation evidence. V2 posting checked location revision/reservations for physical lines but omitted their captured tenant-wide `baseline_revision`; the aggregate path already checked both revision scopes. A tenant-wide adjustment could therefore leave a V2 physical count apparently current at review/post.
+
+Added forward-only migration `202611260051_stocktake_v2_stale_snapshot_guard.sql`. A private helper, with execute revoked from `PUBLIC`, `anon` and `authenticated`, locks relevant stock controls and location balances in deterministic order and compares physical-line and aggregate snapshots against current global/location revisions and reservations. V2 approval and posting invoke the same guard; stale evidence raises SQLSTATE `40001` before review state or posting effects. Existing role gates, tenant/location scoping, idempotent replay, movement/audit rows and migration history are preserved. Migration 049 remains excluded.
+
+Regression coverage now includes a global-only inventory adjustment after count/submission (review fails and leaves status submitted with no extra movement) and location/global movements after review (posting fails without adding a duplicate movement; recount remains possible). Targeted stocktake workflow validation: **34 assertions passed**; correction validation: **15 passed**; full PGlite database suite: **all 22 scripts passed**, including migrations through 051; Python suite: **325 passed**; PowerShell parsing and diff checks passed. PGlite is sequential WASM evidence only. C8 must replay the ordered chain through 051 and rerun PostgreSQL acceptance/concurrency after exact-head review/manifest coordination. No C1 database/container was started or changed.
+
+## C2 TPL promotion dependency
+
+PR #94 remains at `5c1938e3f5dacb7ecac916e5c28b7dfa32aebb86`; its reported work does not implement or confirm the ProductCatalog/template promotion path. The C1-reviewed v0.1 promotion HTTP contract at Issue #34 comment `#7186716233` remains pending explicit C2 confirmation/discrepancies. It creates/links canonical identity but no quantity or stock effect; no route or UI was implemented in this checkpoint.
+
+## Latest consolidated checkpoint — Package A Low finding and TPL contract
+
+**Branch:** `codex/c1-package-a-c5-combined`
+
+**Starting exact head:** `18445a4ba5de89996415827aafe26db15aadb580` (clean and matched the published PR #103 branch before edits).
+
+**Scope:** resolve C6's Low response-validation finding at PR #103 comment `#7186323748`, add regression tests, and review C2's existing TPL promotion request at Issue #34 comment `#7183223328`. No migration or database infrastructure changes.
+
+- `stocktake_rpc()` now fails closed unless the RPC name is known, identifiers are canonical UUID strings, the operation's fields have valid JSON types, integer counts are non-negative integers (excluding booleans), quantities are finite non-negative numbers/null where the legacy RPC permits null, and V2 count line/observation identifiers have the documented mutually exclusive shape. The minimal replay response and nullable observation ID remain supported.
+- Added malformed-response regression coverage for bad stocktake/line/observation UUIDs, conflicting/missing count target IDs, non-boolean replay markers, malformed status/count types, booleans masquerading as integers, negative counts and malformed optional values on replay.
+- Reviewed C2's TPL promotion proposal against migrations 033, 034 and 037, `backend/product_templates.py` and the synthetic `product-template-skus` database test. The shared contract now contains C1-reviewed v0.1 for the proposed `POST /product-templates/{template_id}/promote` adapter, permissions, request/response, idempotency, errors, pricing and stock boundary. C2 confirmation remains pending; no promotion route, RPC or UI was implemented.
+- Confirmed promotion creates a canonical physical inventory identity through the existing stock-tracked-product trigger, but no opening quantity, balance, movement, reservation, sale, purchase or journal. Existing PGlite test evidence is not real PostgreSQL concurrency or connected Auth/PostgREST acceptance.
+
+**Tests for this checkpoint:** `py -3 -m pytest -q tests/test_inventory.py` — **38 passed**; `py -3 -m pytest -q` — **325 passed**. The full Package A PGlite/frontend/demo counts below are from the prior exact source checkpoint and were not rerun in this focused correction. No PostgreSQL service, container, database or SQL was started. Native PostgreSQL setup remains with C8.
+
+**Status:** the RPC response-validation correction received C6 scoped PASS at `0e50aede3da808d433a34edf049b039ad15e1c85` (comment `#7187476920`). The harness correction is published at `8012d32c9f516ed58a6d5a07dd53fffd8cfd3646`, with a documentation follow-up at `9b5c560bb88092e1e9b6129a142b3efdb3209c1f`; C6 retest of that exact head was requested in comment `#7187914968`. The new migration 051 correction is the current implementation focus and requires fresh exact-head QA. This does not close Package A QA, clear PostgreSQL replay/concurrency or connected acceptance, or authorize production stock effects. Migration 049 remains excluded.
+
+### C8 smoke-check correction — migration ledger empty-row handling
+
+C8's separate local Windows PostgreSQL 17.12 smoke checks reported that the first migration-ledger query returns no output on an empty ledger; PowerShell 7 attempted `.Trim()` on `$null` before applying migration 001. The initial `[string]` cast did not fix PowerShell's empty native-process pipeline behavior; C8's next isolated attempt stopped at the same lookup. C8 reports its partial synthetic test sets are preserved and no migration file ran. C8 owns those sets; C1 did not start or modify them.
+
+The harness now joins the captured output array with `[string]::Join('', @(...))` before trimming. This safely normalizes no rows to empty text and preserves a single returned SHA-256 unchanged. It only changes PowerShell output handling; migration order, SQL, target guards and database semantics are unchanged. C8 owns the next isolated replay and migration run. C1 syntax-checked the script and smoke-tested empty/single-row native process output without connecting to PostgreSQL.
 
 ## Current assignment — PR #103 Package A / C5 Stocktake HTTP contract
 
@@ -9,7 +46,7 @@
 **Branch:** `codex/c1-package-a-c5-combined`
 **PR #103 baseline at start:** `0ef0d888dfe0ce96a13c9db15685ae717f08c8e8`
 **Package A read-contract correction commit:** `cc50037217599565cd8382df783c806b642a3c96`
-**Migration boundary:** existing ordered migrations through 048 plus 050; migration 049 is absent/excluded and remains proposal-only. No migration was changed by this update.
+**Initial contract migration boundary:** ordered migrations through 048 plus 050, with 049 excluded. The subsequent stale-snapshot correction adds forward migration 051; see the current checkpoint above.
 
 ### C5 discrepancies reconciled against Issue #34 comment `#7183509710`
 
@@ -24,30 +61,29 @@ The response shape, limits, authorization boundary and technical details are pin
 ### Current verification
 
 - `py -3 -m pytest -q` — **315 passed**.
-- `npm test` in `tests/database` — **713 summarized PGlite assertions passed across 22 scripts**. This is sequential PostgreSQL-WASM evidence, not independent-session PostgreSQL concurrency.
+- `npm test` in `tests/database` — **all 22 scripts passed**, including the new migration 051 and stocktake stale-review/post regressions. PGlite is sequential PostgreSQL-WASM evidence, not independent-session PostgreSQL concurrency.
 - Frontend `npm run build` — **passed**.
 - Frontend `npm run lint` — **exit 0, 9 existing warnings**.
 - Frontend tests — master-data 2/2, opening stock 16/16, stocktakes 28/28, barcode 7/7. Demo 5/7; two synthetic PLA rate failures remain. Both demo source files are byte-identical to PR #103 baseline (`demoCosting.ts` SHA-256 `8ecba5044f6942d677a946d49ebe8a165fa2fa9b`; test SHA-256 `95f8bffb8594d3f8b98ee4fd7635dce03e53d85b`), so this is a pre-existing, unrelated failure and was not edited.
 - `git diff --check`, Python compilation and PowerShell parsing — passed.
-- No actual PostgreSQL migration, API/RLS authorization, connected browser, or real concurrency test is claimed.
+- C8's actual local PostgreSQL clean/populated migration replay through 050 passed; its acceptance failed on the now-corrected stale-snapshot gap. No real PostgreSQL replay through 051, connected API/RLS authorization, browser acceptance or independent-session concurrency result is claimed yet.
 
-### PostgreSQL replay blocker and preserved state
+### Historical initial PostgreSQL runtime blocker — superseded by C8 replay through 050
 
-The dedicated synthetic PostgreSQL 17 harness is in `tests/postgres/package-a/`. The attempted container start failed with `crun: open memory.max for writing: No such file or directory`. Read-only `podman info` confirmed cgroup v2 with no delegated memory controller (`v2|[]`), so the harness now fails closed instead of omitting its configured 1280 MiB container cap. The initially created dedicated container remains in `Created` state with only its separate named volume; `127.0.0.1:55437` binding was verified. No database server started, no database/schema was created, no migration ran, and no synthetic SQL ran. Do not remove or recreate the container/volume, relax the resource cap, or alter the Podman machine to bypass this guard.
+The initial dedicated synthetic PostgreSQL 17 Podman start failed with `crun: open memory.max for writing: No such file or directory`; that initial attempt ran no SQL. C8 later established its separate test environment and successfully replayed the ordered chain through 050. Do not delete or reset any C8 test set. The local harness retains its resource/target guards.
 
-Available host RAM fell to **1.20 GiB**, below the harness's 1.5 GiB SQL-test threshold. A separate read-only connection attempt to the native PostgreSQL 17.12 service (`127.0.0.1:5432`, database `postgres`) failed because no password was supplied; no credential was inspected, changed or printed. The native service and `marketnexa_stage2_test` were not modified. **Real PostgreSQL migration replay, role parity, rollback, idempotency and multi-session concurrency remain unverified.**
+At the initial attempt, available host RAM fell to **1.20 GiB** and a read-only native PostgreSQL authentication attempt failed without a supplied password; no credential was inspected or changed, and native PostgreSQL plus `marketnexa_stage2_test` were not modified. C8 now reports migration/legacy preservation success through 050, but its stale-review acceptance failed. The C8 concurrency command was invoked before its required Test fixture and stopped before a race; no independent-session concurrency evidence is available yet.
 
 ### Files in the current Package A correction
 
-- Modified: `backend/inventory.py`, `tests/test_inventory.py`, `docs/contracts/MARKETNEXA_SHARED_CONTRACTS_P1.md`.
-- Added: `tests/postgres/package-a/README.md`, `acceptance.sql`, `bootstrap.sql`, `concurrency.py`, `legacy-036.sql`, `local.ps1`.
-- No migration, frontend application file, credential, live-data file, or unrelated worktree was changed.
+- Modified in this checkpoint: `supabase/migrations/202611260051_stocktake_v2_stale_snapshot_guard.sql` (new), `tests/database/stocktake-workflow.test.mjs`, `tests/database/stocktake-corrections.test.mjs`, `tests/postgres/package-a/acceptance.sql`, `tests/postgres/package-a/local.ps1`, `tests/postgres/package-a/README.md`, `docs/contracts/MARKETNEXA_SHARED_CONTRACTS_P1.md`, and this handover.
+- Existing RPC response validation, adapter, TPL contract and migration 050 remain preserved. No historical migration, frontend, credential, live-data file, or other worktree was changed.
 
 ### Remaining gates and next actions
 
 1. Publish the exact reviewed branch head, then ask C6 for an exact-head source/contract/security review. Do not characterize that as full Package A or QA-06 acceptance while PostgreSQL replay/concurrency is blocked.
 2. Give C5 the pinned HTTP route/read-model contract from the shared-contract document; C5 may implement its owned UI against these documented responses but must not duplicate C1 backend routes.
-3. Resume disposable PG replay only after a local runtime with an enforceable memory cap and sufficient available RAM is available; rerun migrations through 050 excluding 049, populated legacy upgrade, permission/tenant/location checks, rollback/idempotency and independent-session concurrency.
+3. C8 to rerun the disposable PostgreSQL chain through 051 excluding 049, including populated legacy upgrade, permission/tenant/location checks, rollback/idempotency, stale review/post conflicts and independent-session concurrency after exact-head review and manifest coordination.
 4. Connected Auth/PostgREST/browser acceptance, hosted validation, merge, deployment and production stock effects remain out of scope.
 
 ---
@@ -103,5 +139,5 @@ The bounded migration 049 audit-bypass proposal is published separately as draft
 
 1. Request C6 exact-head QA of the Package A role correction and migration 050. Do not proceed with connected stock-effect acceptance until the database authorization path is cleared.
 2. C2 reviews catalogue ownership; C4/C5 review their contract sections; record outcomes on Issue #34 without editing their worktrees.
-3. Obtain a target-specific safe credential path for the disposable PostgreSQL database; after C6 clears migration 050, apply the approved chain through 050 (excluding 049) and run concurrent stock operations in isolation.
+3. After exact-head C6 review and the migration manifest update, C8 should replay through 051 (excluding 049), run the acceptance suite first, then run independent-session concurrency on its separate fresh test set.
 4. Keep PR #97 and #98 drafts. Do not merge, deploy, or include migration 049 without separate approval.

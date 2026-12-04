@@ -1,4 +1,5 @@
 """Business-scoped stock reads and default-off inventory adjustments."""
+import math
 from decimal import Decimal
 from typing import Annotated, Literal
 from uuid import UUID
@@ -30,6 +31,87 @@ STOCKTAKE_RPC_REQUIRED_FIELDS = {
     'aamaz_close_stocktake': ('stocktake_id', 'status', 'replayed'),
     'aamaz_cancel_stocktake': ('stocktake_id', 'status', 'replayed'),
 }
+
+STOCKTAKE_RPC_UUID_FIELDS = {
+    'aamaz_create_stocktake_v2': ('stocktake_id',),
+    'aamaz_save_stocktake_count_v2': ('stocktake_id', 'line_id', 'observation_id'),
+    'aamaz_submit_stocktake_v2': ('stocktake_id',),
+    'aamaz_review_stocktake_v2': ('stocktake_id',),
+    'aamaz_post_stocktake_v2': ('stocktake_id',),
+    'aamaz_create_stocktake_correction': ('stocktake_id',),
+    'aamaz_create_stocktake': ('stocktake_id',),
+    'aamaz_save_stocktake_count': ('stocktake_id', 'line_id'),
+    'aamaz_review_stocktake': ('stocktake_id',),
+    'aamaz_post_stocktake': ('stocktake_id',),
+    'aamaz_close_stocktake': ('stocktake_id',),
+    'aamaz_cancel_stocktake': ('stocktake_id',),
+}
+STOCKTAKE_RPC_NULLABLE_UUID_FIELDS = {
+    'aamaz_save_stocktake_count_v2': frozenset({'line_id', 'observation_id'}),
+}
+STOCKTAKE_RPC_NONNEGATIVE_INTEGER_FIELDS = {
+    'aamaz_create_stocktake_v2': ('line_count',),
+    'aamaz_review_stocktake_v2': ('selected_count',),
+    'aamaz_post_stocktake_v2': ('posted_lines',),
+    'aamaz_create_stocktake': ('line_count',),
+    'aamaz_review_stocktake': ('selected_count',),
+    'aamaz_post_stocktake': ('posted_lines',),
+}
+STOCKTAKE_RPC_NULLABLE_NUMBER_FIELDS = {
+    'aamaz_save_stocktake_count': ('counted_quantity', 'baseline_quantity'),
+}
+
+
+def _is_uuid_response(value: object) -> bool:
+    if not isinstance(value, str) or len(value) != 36:
+        return False
+    try:
+        return str(UUID(value)) == value.lower()
+    except ValueError:
+        return False
+
+
+def _valid_stocktake_rpc_response(name: str, result: object) -> bool:
+    required_fields = STOCKTAKE_RPC_REQUIRED_FIELDS.get(name)
+    if (required_fields is None or not isinstance(result, dict)
+            or not _is_uuid_response(result.get('stocktake_id'))
+            or not isinstance(result.get('replayed'), bool)):
+        return False
+
+    # Idempotent replays may use the deliberately smaller common shape. Any
+    # operation-specific values that are present still need to be well-formed.
+    expected_fields = ('stocktake_id', 'replayed') if result['replayed'] else required_fields
+    if any(field not in result for field in expected_fields):
+        return False
+
+    nullable_uuid_fields = STOCKTAKE_RPC_NULLABLE_UUID_FIELDS.get(name, frozenset())
+    for field in STOCKTAKE_RPC_UUID_FIELDS[name]:
+        if field not in result:
+            continue
+        value = result[field]
+        if value is None and field in nullable_uuid_fields:
+            continue
+        if not _is_uuid_response(value):
+            return False
+
+    if name == 'aamaz_save_stocktake_count_v2' and 'line_id' in result and 'observation_id' in result:
+        # Physical lines and aggregate observations are mutually exclusive.
+        if (result['line_id'] is None) == (result['observation_id'] is None):
+            return False
+
+    for field in STOCKTAKE_RPC_NONNEGATIVE_INTEGER_FIELDS.get(name, ()):
+        if field in result and (type(result[field]) is not int or result[field] < 0):
+            return False
+    for field in STOCKTAKE_RPC_NULLABLE_NUMBER_FIELDS.get(name, ()):
+        value = result.get(field)
+        if (value is not None and
+                (isinstance(value, bool) or not isinstance(value, (int, float))
+                 or not math.isfinite(value) or value < 0)):
+            return False
+    if 'status' in result and (
+            not isinstance(result['status'], str) or not result['status'].strip()):
+        return False
+    return True
 
 
 class InventoryAdjustment(BaseModel):
@@ -283,17 +365,7 @@ async def stocktake_rpc(name: str, token: str, payload: dict) -> dict:
         result = response.json()
     except ValueError as exc:
         raise HTTPException(status_code=503, detail='Invalid stocktake service response') from exc
-    required_fields = STOCKTAKE_RPC_REQUIRED_FIELDS.get(name)
-    if (not isinstance(result, dict) or not result.get('stocktake_id')
-            or not isinstance(result.get('replayed'), bool)):
-        raise HTTPException(status_code=503, detail='Invalid stocktake service response')
-    # Idempotent replays intentionally return a smaller result than first
-    # execution for several RPCs. Validate the common replay shape, then
-    # validate the operation-specific fields on first execution.
-    expected_fields = ('stocktake_id', 'replayed') if result['replayed'] else required_fields
-    if (expected_fields is None
-            or any(field not in result for field in expected_fields)
-            or ('status' in expected_fields and not isinstance(result.get('status'), str))):
+    if not _valid_stocktake_rpc_response(name, result):
         raise HTTPException(status_code=503, detail='Invalid stocktake service response')
     return result
 
