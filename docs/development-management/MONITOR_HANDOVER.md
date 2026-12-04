@@ -53,6 +53,10 @@ Draft PR #67 advanced to `2cb0545702258b335011b16688191fdb47e4f136`. C7 synchron
 
 [Review at 6fbd6b6](https://github.com/aaronpalmer1978-dev/aamaz-erp/pull/49#issuecomment-7399875335) flagged unresolved existing read permission/role mapping for staff discovery and a missing explicit fixed-zero POS projection assertion (pricing_status fixed_price, price.amount "0.00"). The review is proposal/fixture scope. C1 permission mapping is a dependency for C2's proposal reconciliation.
 
+## Review-to-delivery checkpoint — 4 December
+
+[C6 consolidated QA](https://github.com/aaronpalmer1978-dev/aamaz-erp/issues/34#issuecomment-7399907029) records scoped proposal PASS on PR #49 at 6fbd6b6 and documentation retest PASS on PR #67 at 2cb0545. C1/C4 technical blockers for Services remain open; the proposal PASS does not clear runtime. Owner reports sending C2 the proposal/fixture reconciliation. Owner direction: developers should return to their approved delivery tasks after reviews; C9 coordinates any eligible parallel assignments and named blockers. C6 retains independent QA. PR #103 native testing remains on hold pending Owner authorization and C8 verification.
+
 ## Maintain this checkpoint
 
 Update this file during active Monitor turns after significant findings, scope clarifications and handoffs. Record the date, exact source commits and evidence links, what was verified, unresolved decisions and gates, and the next verification step. Keep this handover concise and use Git history for prior checkpoints. This file tracks monitoring continuity. Assignment and approval records remain with their existing owners.
