@@ -85,7 +85,7 @@ Draft PR #67 advanced to `2cb0545702258b335011b16688191fdb47e4f136`. C7 synchron
 
 ## Services v0.6 QA — 4 December, 1:36 pm Perth
 
-[C6 scoped proposal/fixture PASS](https://github.com/aaronpalmer1978-dev/aamaz-erp/pull/49#issuecomment-7402548407) at 77b6a09d3bee928097203eea2b7c5413da9e2090: Services Contract 13/13, Master Data 10/10, diff check passed. Shared contract approval, runtime acceptance, currency configuration and precision beyond two decimals, non-fixed UOM, tax/display remain open. C4 POS confirmation was requested separately.
+[C6 scoped proposal/fixture PASS](https://github.com/aaronpalmer1978-dev/aamaz-erp/pull/49#issuecomment-7402548407) at 77b6a09d3bee928097203eea2b7c5413da9e2090: Services Contract 13/13, Master Data 10/10, diff check passed. Shared contract approval, runtime acceptance, currency configuration and precision beyond two decimals, non-fixed UOM, tax/display remain open. [C4 POS retest](https://github.com/aaronpalmer1978-dev/aamaz-erp/pull/49#issuecomment-7402545996) resolved the POS findings at the same exact head.
 
 ## Maintain this checkpoint
 
