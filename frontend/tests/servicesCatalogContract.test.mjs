@@ -46,6 +46,14 @@ test('approved zero-price rule distinguishes an explicit free fixed price from m
   assert.equal(contract.zeroPriceCandidate.owner_decision_comment, 7183391707)
 })
 
+test('free fixed price appears in the POS projection as a fixed 0.00 price', () => {
+  const free = contract.freePricePosProjection
+  assert.equal(free.pricing_status, 'fixed_price')
+  assert.equal(free.price.amount, '0.00')
+  assert.equal(typeof free.price.amount, 'string')
+  assert.equal(free.price.price_basis, 'fixed')
+})
+
 test('quote-required discovery is distinct from a zero-price service', () => {
   const quote = contract.quoteRequiredProjection
   assert.equal(contract.metadata.quote_required_policy, 'approved_staff_discovery_fixed_checkout_waits_for_price')
@@ -53,7 +61,9 @@ test('quote-required discovery is distinct from a zero-price service', () => {
   assert.equal(quote.visibility, 'point_of_sale')
   assert.equal(quote.pricing_status, 'quote_required')
   assert.equal(quote.price, null)
-  assert.equal(contract.quoteRequiredBehavior.staff_can_discover, true)
+  assert.equal(contract.quoteRequiredBehavior.staff_discovery_access, 'conditional_on_c1_confirmed_existing_read_grant')
+  assert.equal(contract.quoteRequiredBehavior.permission_mapping_status, 'pending_c1_confirmation')
+  assert.deepEqual(contract.quoteRequiredBehavior.candidate_existing_read_grants, ['inventory_products:view', 'sales_markets:view'])
   assert.equal(contract.quoteRequiredBehavior.fixed_price_checkout_allowed, false)
 })
 
@@ -93,9 +103,11 @@ test('the contract fixture declares synthetic-only and non-production scope', ()
   assert.equal(contract.metadata.synthetic_only, true)
   assert.equal(contract.metadata.runtime_implementation_present, false)
   assert.equal(contract.metadata.posting_authorized, false)
-  assert.equal(contract.metadata.version, '0.4')
+  assert.equal(contract.metadata.version, '0.5')
   assert.deepEqual(contract.metadata.supported_visibility, ['internal', 'point_of_sale'])
   assert.equal(contract.metadata.supported_visibility.includes('public_catalog'), false)
+  assert.equal(contract.metadata.service_read_permission_mapping, 'pending_c1_confirmation')
+  assert.equal(contract.metadata.new_permission_keys_proposed, false)
 })
 
 test('POS discovery projection is read-only catalog data without tax or fulfillment semantics', () => {

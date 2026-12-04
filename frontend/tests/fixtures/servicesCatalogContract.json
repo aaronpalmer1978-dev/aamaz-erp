@@ -1,13 +1,14 @@
 {
   "metadata": {
     "status": "proposal-fixture",
-    "version": "0.4",
+    "version": "0.5",
     "supported_visibility": ["internal", "point_of_sale"],
     "synthetic_only": true,
     "runtime_implementation_present": false,
     "posting_authorized": false,
     "permission_model": "existing_generic_module_action_registry",
     "new_permission_keys_proposed": false,
+    "service_read_permission_mapping": "pending_c1_confirmation",
     "zero_price_eligibility": "approved_explicit_free_fixed_price",
     "quote_required_policy": "approved_staff_discovery_fixed_checkout_waits_for_price",
     "effective_price_selection": "proposal_pending_codex1_review",
@@ -63,6 +64,21 @@
     },
     "pricing_status": "fixed_price"
   },
+  "freePricePosProjection": {
+    "id": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+    "service_code": "REPAIR-FREE",
+    "service_name": "Free basic adjustment",
+    "is_active": true,
+    "visibility": "point_of_sale",
+    "pricing_status": "fixed_price",
+    "price": {
+      "id": "ffffffff-ffff-4fff-8fff-ffffffffffff",
+      "effective_on": "2026-11-17",
+      "amount": "0.00",
+      "currency_code": "AUD",
+      "price_basis": "fixed"
+    }
+  },
   "priceRequest": {
     "effective_on": "2026-11-17",
     "amount": "45.00",
@@ -87,7 +103,9 @@
     "price": null
   },
   "quoteRequiredBehavior": {
-    "staff_can_discover": true,
+    "staff_discovery_access": "conditional_on_c1_confirmed_existing_read_grant",
+    "candidate_existing_read_grants": ["inventory_products:view", "sales_markets:view"],
+    "permission_mapping_status": "pending_c1_confirmation",
     "fixed_price_checkout_allowed": false
   },
   "effectivePriceSelectionProposal": {
