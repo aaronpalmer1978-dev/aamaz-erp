@@ -75,6 +75,10 @@ Draft PR #67 advanced to `2cb0545702258b335011b16688191fdb47e4f136`. C7 synchron
 
 [Latest C6 checkpoint](https://github.com/aaronpalmer1978-dev/aamaz-erp/pull/103#issuecomment-7400589101): preflight passed at 3.29 GiB. MigrationReplay then stopped before database setup or SQL because the C8 runner still expects 45 entries while the authorized manifest for bae62bd contains 46, through 051, excluding 049. PostgreSQL was stopped and no database set or suite evidence was created. C8 infrastructure follow-up is needed to reconcile both count checks and verify the guard against the approved manifest before C6 retries.
 
+## Native PostgreSQL partial PASS — 4 December, 12:08 pm Perth
+
+[C6 result](https://github.com/aaronpalmer1978-dev/aamaz-erp/pull/103#issuecomment-7400865612) at bae62bd supersedes the RAM and runner-count blockers. MigrationReplay (46 through 051 excluding 049) and Database passed and were registered. Concurrency failed with a Medium concurrent post retry/idempotency finding. The run ended before final movement or balance assertions. Disposable set c6qa20261204c is preserved; PostgreSQL is stopped. Await C9 coordination of C1 correction and independent C6 retest. Hosted and connected acceptance remain open. PR #107 at 4ee83d4 records the earlier RAM checkpoint.
+
 ## Maintain this checkpoint
 
 Update this file during active Monitor turns after significant findings, scope clarifications and handoffs. Record the date, exact source commits and evidence links, what was verified, unresolved decisions and gates, and the next verification step. Keep this handover concise and use Git history for prior checkpoints. This file tracks monitoring continuity. Assignment and approval records remain with their existing owners.
