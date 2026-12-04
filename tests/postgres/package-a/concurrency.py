@@ -129,23 +129,29 @@ def main() -> int:
         "SELECT (public.aamaz_create_stocktake_correction("
         f"'{BUSINESS}','{take}','Synthetic PostgreSQL linked correction','pkg-a-correction-001')->>'stocktake_id')"
         "||'|'||(public.aamaz_create_stocktake_correction("
+        f"'{BUSINESS}','{take}','Synthetic PostgreSQL linked correction','pkg-a-correction-001')->>'stocktake_id')"
+        "||'|'||(public.aamaz_create_stocktake_correction("
         f"'{BUSINESS}','{take}','Synthetic PostgreSQL linked correction','pkg-a-correction-001')->>'replayed');"
     )
     values = [line.strip() for line in correction.splitlines() if "|" in line]
-    if not values or not values[-1].endswith("|true"):
-        raise RuntimeError("Linked correction retry did not return the original draft")
-    correction_id, _ = values[-1].split("|", 1)
+    if not values:
+        raise RuntimeError("Linked correction RPC returned no identity/replay evidence")
+    correction_id, replay_id, replayed = values[-1].split("|", 2)
+    if correction_id != replay_id or replayed != "true":
+        raise RuntimeError("Linked correction retry did not return the same draft identity as its original request")
     link = run(
-        "SELECT (c.original_stocktake_id=s.id)::int::text||'|'||"
-        "(s.correction_of_stocktake_id=c.original_stocktake_id)::int::text||'|'||"
+        "SELECT (c.original_stocktake_id=o.id)::int::text||'|'||"
+        "(s.correction_of_stocktake_id=o.id)::int::text||'|'||"
+        "(s.id<>o.id)::int::text||'|'||"
         "(SELECT count(*)::text FROM public.business_stock_movements WHERE source_stocktake_id=c.correction_stocktake_id) "
         "FROM public.business_stocktake_corrections c JOIN public.business_stocktakes s "
         "ON s.business_id=c.business_id AND s.id=c.correction_stocktake_id "
+        "JOIN public.business_stocktakes o ON o.business_id=c.business_id AND o.id=c.original_stocktake_id "
         f"WHERE c.business_id='{BUSINESS}' AND c.correction_stocktake_id='{correction_id}'"
     )
-    if link != "1|1|0":
+    if link != "1|1|1|0":
         raise RuntimeError(f"Correction link or no-posting evidence failed: {link}")
-    print("PASS linked correction is idempotent, preserves the original link, and creates no movement")
+    print("PASS correction replay preserves its draft ID; original and correction IDs remain distinct, both backlinks match, and no movement is posted")
     print("PASS PostgreSQL 17 identity and exact database target verified")
     return 0
 
