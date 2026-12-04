@@ -41,6 +41,10 @@ Draft PR #67 advanced to `2cb0545702258b335011b16688191fdb47e4f136`. C7 synchron
 
 [Independent QA](https://github.com/aaronpalmer1978-dev/aamaz-erp/pull/106#issuecomment-7399704566) passed at verified head `0a07961c4f2d4db048e6f116dc46027484ecaa1f` on PR #103 base bae62bd. C6 confirmed merge ancestry, disabled production mutations with zero requests, and passed Stocktake 51/51, Opening Stock 16/16, barcode 7/7, build, lint (nine unrelated warnings), and diff checks. Native PostgreSQL, connected and hosted acceptance remain open.
 
+## Services v0.4 review handoff — 4 December
+
+[Draft PR #49](https://github.com/aaronpalmer1978-dev/aamaz-erp/pull/49#issuecomment-7399732527) at `6fbd6b6b389f97bd2cfa1856ef84f0b652d1bcc9` is proposal-only. Explicit zero fixed price and quote required rules are reflected. C1 permission and price contract, C4 POS projection and C6 independent proposal QA reviews are requested. Price-basis/UOM and Mod 7 tax remain open. C5's earlier boundary review was on v0.3. Owner supplied C6 confirmation that PR #103 native suites have not started and await recorded authorization and C8 environment handoff.
+
 ## Maintain this checkpoint
 
 Update this file during active Monitor turns after significant findings, scope clarifications and handoffs. Record the date, exact source commits and evidence links, what was verified, unresolved decisions and gates, and the next verification step. Keep this handover concise and use Git history for prior checkpoints. This file tracks monitoring continuity. Assignment and approval records remain with their existing owners.
