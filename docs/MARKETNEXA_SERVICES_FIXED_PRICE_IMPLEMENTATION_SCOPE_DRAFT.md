@@ -1,16 +1,16 @@
 # MarketNexa Services Fixed-Price Implementation Scope — Planning Draft
 
-**Status:** Internal planning draft only. **Not submitted for Owner approval.** Do not use this scope to begin implementation. Reconcile it against C1's authoritative Core currency metadata proposal after its source/version and supported code/scale manifest are published.
+**Status:** Internal planning draft only. **Not authorized for implementation and not yet submitted for Owner approval.** The proposal/fixture can be returned for separate Owner scope review after exact-head C1/C4/C6 review. The Core metadata prerequisite is now pinned as a data artifact; that does not authorize runtime work.
 
-**Basis:** PR #49 v0.9 proposal; C1 source/manifest finding #7408837467 and C1→C9 handoff #7408921641; Owner-approved explicit-free/quote-required rules #7183391707 and currency-change rule #7408446880.
+**Basis:** PR #49 Services proposal v1.0; C1 Core Currency Manifest v1.0.0 at PR #108 exact head `f94919205b97918bdea79b844ed1fe67a137f464` (artifact SHA-256 `ce52b8358d1905949b354ba005caac320694e0c6878d76e1d0932d4d18414bdf`; source snapshot SHA-256 `33139b438657d1cee116ba737807ea71d19d6de4b90f799a09c56f0cc6a1b0ff`); Owner currency-list approval #7409156030; explicit-free/quote-required rules #7183391707; currency-change rule #7408446880; C4 v0.9 corrective finding #7409388050.
 
-## Gate before this scope can be presented for approval
+## Current status and remaining gates
 
-C1/Core must identify and publish the immutable currency metadata artifact/path and version or content hash, provenance/effective-date semantics, complete supported code/scale manifest, and exact validation/fail-closed rules. C1's latest finding and handoff (#7408887389, #7408921641) report that no such source or manifest has been located; no finalized source/manifest proposal is linked in the checked coordination record yet. The current `businesses.currency_code` field's alpha-3 shape check/default does not establish supported codes or scale. Until the source/manifest is pinned, currency-code support remains unverified, the shared Services contract is not final, and implementation must not start.
+The approved initial scope is pinned to Core manifest v1.0.0: AUD → scale 2 only; general scale validation remains integer 0–6 inclusive. Unsupported codes fail closed and an unsupported tenant currency/change produces a POS quote-required/no-price projection. The artifact is not runtime-enabled. C6 finding #7409425609 identified Windows checkout EOL conversion; C1 published the checksum contract at PR #108 head `f94919205b97918bdea79b844ed1fe67a137f464`: strict UTF-8 without BOM, normalize CRLF pairs to LF only, reject bare CR/invalid UTF-8/missing or multiple final LF, and do not parse/reserialize JSON. C6 exact-head retest of the Core artifact is pending.
 
-After that dependency is met, Codex 1 must review/pin the shared schema/API/security contract, C4 must confirm the POS consumer boundary, C6 must complete exact-head proposal QA, and the Owner must separately approve a bounded implementation package. This draft requests none of those approvals.
+Before final exact-head review and separate Owner scope review: C1 must approve the Services shared schema/API/security contract, and C1/C4/C6 must confirm the v1.0 behavior and proposal/fixtures at the exact source head; C6’s separate Core artifact checksum retest must also be recorded. Keep per-unit/per-time UOM and Mod 7 tax/reference/display deferred. The Owner must separately approve any bounded implementation package. This document requests no runtime/schema/migration authorization and is not an implementation plan to execute.
 
-## Candidate files and layers (subject to repository ownership review)
+## Candidate files and layers (subject to later Owner approval and repository ownership review)
 
 | Layer | Candidate scope | Ownership/dependency |
 |---|---|---|
@@ -34,7 +34,7 @@ Candidate paths are planning placeholders, not claims that these files or APIs c
 
 1. Two synthetic tenants: tenant-scoped service IDs, price history, foreign-reference denial and no cross-tenant listing or mutation.
 2. JWT, active membership, Owner/Admin/Staff grants and direct PostgREST/RLS tests for each mapped operation, including denial without the mapped grant.
-3. Currency source and registry tests only after C1 pins the artifact: supported-code lookup, scales 0–6, unknown/missing/malformed metadata fail-closed, client currency/scale rejection, exact scale validation, overflow and decimal-string serialization.
+3. Currency contract tests bind to the exact pinned manifest v1.0.0 and checksum above: AUD → 2 only; general integer scale validation 0–6; unsupported code, missing/malformed artifact or checksum mismatch fail closed; explicit check that v1.0.0 is data-only and not runtime-enabled.
 4. Scale-aware explicit-free cases (`"0"` through `"0.000000"`) distinct from quote-required/null; negative, excess precision, exponent and binary-float rejection.
 5. Immutable currency/scale snapshot and tenant currency change: preserve old revision, suppress it from current POS, return quote-required until explicit new-currency pricing; prove no FX or historical relabeling.
 6. Effective-date selection, immutable revision chain, duplicate/concurrent revision conflict, same-key replay, changed-payload conflict and atomic audit behavior.
