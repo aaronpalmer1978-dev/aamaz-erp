@@ -30,7 +30,7 @@ Migration 051 is not approved for native replay. Sequence: C1 technical sign-off
 
 ## C7 planning retest
 
-Draft PR #67 advanced to `2cb0545702258b335011b16688191fdb47e4f136`. C7 synchronized the Task Board, Module 3 checkpoint and handover to PR #103 at bae62bd and C6’s scoped PASS, preserving historical findings and open database and connected acceptance gates. [C6 documentation retest requested](https://github.com/aaronpalmer1978-dev/aamaz-erp/pull/67#issuecomment-7399592074). This retest is independent of migration 051 execution approval.
+Draft PR #67 advanced to `2cb0545702258b335011b16688191fdb47e4f136`. C7 synchronized the Task Board, Module 3 checkpoint and handover to PR #103 at bae62bd and C6’s scoped PASS, preserving historical findings and open database and connected acceptance gates. [C6 documentation retest requested](https://github.com/aaronpalmer1978-dev/aamaz-erp/pull/67#issuecomment-7399592074). The request cites 2cb0545a2f67f6e4e95935f20d513e225dddb772, which differs from the live full SHA above. The review request needs the corrected full SHA before C6 records an exact-head result. This retest is independent of migration 051 execution approval.
 
 ## Maintain this checkpoint
 
