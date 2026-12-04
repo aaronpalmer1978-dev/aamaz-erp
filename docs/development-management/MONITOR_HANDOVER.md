@@ -87,6 +87,10 @@ Draft PR #67 advanced to `2cb0545702258b335011b16688191fdb47e4f136`. C7 synchron
 
 [C6 scoped proposal/fixture PASS](https://github.com/aaronpalmer1978-dev/aamaz-erp/pull/49#issuecomment-7402548407) at 77b6a09d3bee928097203eea2b7c5413da9e2090: Services Contract 13/13, Master Data 10/10, diff check passed. Shared contract approval, runtime acceptance, currency configuration and precision beyond two decimals, non-fixed UOM, tax/display remain open. [C4 POS retest](https://github.com/aaronpalmer1978-dev/aamaz-erp/pull/49#issuecomment-7402545996) resolved the POS findings at the same exact head.
 
+## Services coordination checkpoint — 4 December, 1:44 pm Perth
+
+[Draft delivery board PR #107](https://github.com/aaronpalmer1978-dev/aamaz-erp/pull/107) verified at `0b2e16d753d73f459e5ef98dc81089a745577a00`. C9 reports C2-SERVICES-01 proposal/fixture scope complete after C4 and C6 results on PR #49 v0.6. Next eligible scope is coordinating shared-contract approval, canonical tenant currency and precision, non-fixed UOM with C5, and Mod 7 tax/display. Runtime/schema approval remains open. Stocktake remains separate.
+
 ## Maintain this checkpoint
 
 Update this file during active Monitor turns after significant findings, scope clarifications and handoffs. Record the date, exact source commits and evidence links, what was verified, unresolved decisions and gates, and the next verification step. Keep this handover concise and use Git history for prior checkpoints. This file tracks monitoring continuity. Assignment and approval records remain with their existing owners.
