@@ -65,6 +65,8 @@ Draft PR #67 advanced to `2cb0545702258b335011b16688191fdb47e4f136`. C7 synchron
 
 [C6 preflight](https://github.com/aaronpalmer1978-dev/aamaz-erp/pull/103#issuecomment-7400204743) measured 1.22 GiB free RAM against the 2.0 GiB MigrationReplay requirement. The marked PostgreSQL instance stayed stopped; no suite, SQL or database set creation occurred. C6 had already acted on the runner handoff before the Owner sent any duplicate prompt. Retry preflight under the existing authorization once resources are available and follow C6's fresh set ID instruction.
 
+[C8 consolidated closeout](https://github.com/aaronpalmer1978-dev/aamaz-erp/issues/34#issuecomment-7400246657) confirms infrastructure handover complete and native QA still pending the C6 resource gate. C8 needs no additional action for the current retry.
+
 ## Maintain this checkpoint
 
 Update this file during active Monitor turns after significant findings, scope clarifications and handoffs. Record the date, exact source commits and evidence links, what was verified, unresolved decisions and gates, and the next verification step. Keep this handover concise and use Git history for prior checkpoints. This file tracks monitoring continuity. Assignment and approval records remain with their existing owners.
