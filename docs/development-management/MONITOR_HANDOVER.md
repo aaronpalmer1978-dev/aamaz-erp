@@ -24,6 +24,10 @@ Owner-supplied C9 coordination update. C1 prepares the PR #103 exact-commit sign
 
 Migration 051 is not approved for native replay. Sequence: C1 technical sign-off on exact commit bae62bd136c44edc50eed0061de8f2054e88df2d and proposed manifest, then Business Owner authorization for isolated testing, then C8 pins and verifies the approved local manifest (049 excluded), then C6 runs MigrationReplay → Database → Concurrency in a separate disposable set. The gate applies to these suites; C5’s UI/mock work can proceed.
 
+## C2 contract confirmation
+
+[C2 confirmed TPL promotion v0.1](https://github.com/aaronpalmer1978-dev/aamaz-erp/issues/34#issuecomment-7399565520) for one stock-tracked base product with a positive initial price, without stock quantity or financial posting. Nested response fields and client conflict handling remain adapter documentation clarifications for C9 coordination with C1. C2’s current C9 assignment is the PR #49 Services Catalog proposal.
+
 ## Maintain this checkpoint
 
 Update this file during active Monitor turns after significant findings, scope clarifications and handoffs. Record the date, exact source commits and evidence links, what was verified, unresolved decisions and gates, and the next verification step. Keep this handover concise and use Git history for prior checkpoints. This file tracks monitoring continuity. Assignment and approval records remain with their existing owners.
