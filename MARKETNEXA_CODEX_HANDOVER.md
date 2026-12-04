@@ -8,6 +8,12 @@ Regression coverage adds a synthetic alternate-key replay assertion with a singl
 
 The correction is not yet independently QA accepted. See the latest PR #103/Issue #34 handoff for the exact commit and C6 request before relying on the updated migration boundary.
 
+### C6 follow-up — linked-correction fixture lifecycle
+
+C6's native rerun at `210806ce1c090e90fd32fdbde0d258320a3d4636` independently passed migration replay through 052, database acceptance and the duplicate-post race (one apply, one replay, one movement, balance 5.000). The overall concurrency suite then failed only because the harness created a linked correction immediately after posting, without first closing the original stocktake. This is a harness sequence defect: migration 046 intentionally requires the source stocktake status `closed`, and the existing correction acceptance test already performs the approved explicit close before correction creation.
+
+The PostgreSQL concurrency harness now calls the authorized Admin close RPC, verifies its `closed` result and persisted status, then creates/replays the correction draft. No RPC rule, migration or posting behavior changed. C1 has not rerun native PostgreSQL or touched C6 sets `c6qa20261204c`/`c6qa20261204d`; C6 should rerun the full Concurrency suite at the new exact PR head using a fresh set.
+
 **Updated:** 26 November 2026 (Perth)
 **Current update status:** C8's clean/populated PostgreSQL migration replay through 050 passed, but acceptance exposed the V2 stale-snapshot gap described below. C1 added forward-only migration 051 and synthetic regression coverage. Package A awaits exact-head C6 review and C8 PostgreSQL replay through 051; this update supersedes earlier status paragraphs that conflict with it. Earlier source and test rows remain historical evidence.
 

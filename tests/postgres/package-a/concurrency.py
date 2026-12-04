@@ -104,6 +104,25 @@ def main() -> int:
         raise RuntimeError(f"Unexpected post/movement/balance evidence: {evidence}")
     print("PASS exactly one -1.000 movement and final synthetic location balance 5.000")
 
+    close = run(
+        "SET ROLE authenticated; "
+        f"SELECT set_config('request.jwt.claim.sub','{ADMIN}',false); "
+        "SELECT (public.aamaz_close_stocktake("
+        f"'{BUSINESS}','{take}','pkg-a-concurrent-close-001')->>'status')"
+        "||'|'||(public.aamaz_close_stocktake("
+        f"'{BUSINESS}','{take}','pkg-a-concurrent-close-001')->>'replayed');"
+    )
+    close_rows = [line.strip() for line in close.splitlines() if line.strip().startswith("closed|")]
+    if not close_rows or close_rows[-1] != "closed|true":
+        raise RuntimeError("Authorized close did not leave the posted stocktake closed with an idempotent replay")
+    closed_status = run(
+        "SELECT status FROM public.business_stocktakes "
+        f"WHERE business_id='{BUSINESS}' AND id='{take}'"
+    )
+    if closed_status != "closed":
+        raise RuntimeError(f"Stocktake must be closed before correction creation; received {closed_status!r}")
+    print("PASS Admin explicitly closes the posted stocktake before requesting a linked correction")
+
     correction = run(
         "SET ROLE authenticated; "
         f"SELECT set_config('request.jwt.claim.sub','{ADMIN}',false); "
