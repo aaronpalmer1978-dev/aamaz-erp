@@ -10,7 +10,7 @@
     "lint": "oxlint",
     "test:barcode": "node --test tests/stockBarcodes.test.mjs tests/stockBarcodeTemplates.test.mjs",
     "test:master-data": "node --experimental-strip-types --test tests/masterDataPaging.test.mjs tests/auditDialogAccessibility.test.mjs tests/debouncedValue.test.mjs",
-    "test:services-contract": "node --test tests/servicesCatalogContract.test.mjs tests/servicesCatalogContract.v0.7.test.mjs tests/servicesCatalogContract.v0.8.test.mjs",
+    "test:services-contract": "node --test tests/servicesCatalogContract.test.mjs tests/servicesCatalogContract.v0.7.test.mjs tests/servicesCatalogContract.v0.8.test.mjs tests/servicesCatalogContract.v0.9.test.mjs",
     "test:demo": "node --experimental-strip-types --test tests/demoWorkflows.test.mjs",
     "preview": "vite preview"
   },

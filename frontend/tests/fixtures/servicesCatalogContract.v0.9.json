@@ -1,0 +1,275 @@
+{
+  "metadata": {
+    "status": "proposal-fixture",
+    "version": "0.9",
+    "supported_visibility": ["internal", "point_of_sale"],
+    "synthetic_only": true,
+    "runtime_implementation_present": false,
+    "posting_authorized": false,
+    "permission_model": "existing_generic_module_action_registry",
+    "new_permission_keys_proposed": false,
+    "service_read_permission_mapping": "confirmed_by_c1_response_7400067222",
+    "currency_source": "businesses.currency_code",
+    "currency_scale_source": "versioned_core_currency_metadata_registry",
+    "currency_scale_minimum": 0,
+    "currency_scale_maximum": 6,
+    "currency_scale_must_be_integer": true,
+    "currency_scale_registry_status": "authoritative_source_path_version_and_manifest_not_located_by_c1_review_7408837467",
+    "currency_registry_source_path": null,
+    "currency_registry_version": null,
+    "supported_currency_manifest_present": false,
+    "currency_code_to_scale_mapping_embedded": false,
+    "currency_examples_are_not_support_claims": true,
+    "currency_storage": "numeric(18,6)",
+    "currency_scale_snapshot_per_price_version": true,
+    "client_may_supply_currency_or_scale": false,
+    "unsupported_currency_or_scale": "fail_closed",
+    "currency_change_rule": "preserve_old_revision_suppress_until_explicit_new_currency_price_no_fx",
+    "currency_snapshot_per_price_version": true,
+    "multi_minor_unit_currency_support": "not_verified_pending_authoritative_core_manifest",
+    "contract_scope": "fixed_price_only_tax_neutral",
+    "non_fixed_uom": "deferred_pending_c5_contract",
+    "mod7_tax_reference_and_display": "deferred",
+    "price_basis_fixed_only_for_executable_consumers": true,
+    "non_fixed_uom_status": "open",
+    "zero_price_eligibility": "approved_explicit_free_fixed_price",
+    "quote_required_policy": "approved_staff_discovery_fixed_checkout_waits_for_price",
+    "effective_price_selection": "c1_technical_response_incorporated",
+    "price_conflict_handling": "c1_technical_response_incorporated",
+    "tax_owner": "Mod 7 (Tax)",
+    "codex_7_role": "Development Planner"
+  },
+  "tenantA": {
+    "id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+    "name": "Synthetic Repair Studio",
+    "currency_code": "AUD"
+  },
+  "tenantB": {
+    "id": "dddddddd-dddd-4ddd-8ddd-dddddddddddd",
+    "name": "Synthetic Print Works",
+    "currency_code": "USD",
+    "service_id": "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee"
+  },
+  "currencyMetadataContractFixture": {
+    "source_status": "authoritative_registry_not_identified_in_review_7408837467",
+    "required_registry_source": "versioned_core_currency_metadata_registry",
+    "authoritative_source_path": null,
+    "authoritative_registry_version": null,
+    "supported_code_scale_manifest_present": false,
+    "currency_code_to_scale_mapping_included": false,
+    "scaleBoundaryExamples": { "minimum": 0, "maximum": 6, "validAtMaximum": "45.123456", "invalidAtNegative": -1, "invalidAboveMaximum": 7 },
+    "zeroSerializationExamples": [
+      { "scale": 0, "amount": "0" },
+      { "scale": 1, "amount": "0.0" },
+      { "scale": 2, "amount": "0.00" },
+      { "scale": 3, "amount": "0.000" },
+      { "scale": 4, "amount": "0.0000" },
+      { "scale": 5, "amount": "0.00000" },
+      { "scale": 6, "amount": "0.000000" }
+    ],
+    "failureCases": [
+      { "condition": "tenant_currency_absent_from_authoritative_manifest", "reason": "unsupported_code", "expected": "fail_closed" },
+      { "condition": "scale_metadata_missing", "scale": null, "expected": "fail_closed" },
+      { "condition": "scale_below_bound", "scale": -1, "expected": "fail_closed" },
+      { "condition": "scale_above_bound", "scale": 7, "expected": "fail_closed" },
+      { "condition": "non_integer_scale", "scale": 1.5, "expected": "fail_closed" }
+    ]
+  },
+  "createRequest": {
+    "service_code": "REPAIR-01",
+    "service_name": "Small item repair",
+    "description": "Assessment and repair service",
+    "category": "Repair",
+    "sub_category": "Small items",
+    "visibility": "point_of_sale",
+    "is_active": true
+  },
+  "service": {
+    "id": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+    "business_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+    "service_code": "REPAIR-01",
+    "service_name": "Small item repair",
+    "description": "Assessment and repair service",
+    "category": "Repair",
+    "sub_category": "Small items",
+    "visibility": "point_of_sale",
+    "is_active": true,
+    "created_at": "2026-12-04T08:00:00Z",
+    "updated_at": "2026-12-04T08:00:00Z"
+  },
+  "posProjection": {
+    "id": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+    "service_code": "REPAIR-01",
+    "service_name": "Small item repair",
+    "description": "Assessment and repair service",
+    "category": "Repair",
+    "is_active": true,
+    "visibility": "point_of_sale",
+    "price": {
+      "id": "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
+      "effective_on": "2026-12-04",
+      "amount": "45.00",
+      "currency_code": "AUD",
+      "currency_scale": 2,
+      "price_basis": "fixed"
+    },
+    "pricing_status": "fixed_price"
+  },
+  "freePricePosProjection": {
+    "id": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+    "service_code": "REPAIR-FREE",
+    "service_name": "Free basic adjustment",
+    "is_active": true,
+    "visibility": "point_of_sale",
+    "pricing_status": "fixed_price",
+    "price": {
+      "id": "ffffffff-ffff-4fff-8fff-ffffffffffff",
+      "effective_on": "2026-12-04",
+      "amount": "0.00",
+      "currency_code": "AUD",
+      "currency_scale": 2,
+      "price_basis": "fixed"
+    }
+  },
+  "priceRequest": {
+    "effective_on": "2026-12-04",
+    "amount": "45.00",
+    "price_basis": "fixed",
+    "reason": "Initial synthetic catalog price",
+    "idempotency_key": "synthetic-service-price-001"
+  },
+  "zeroPriceCandidate": {
+    "amount": "0.00",
+    "currency_code": "AUD",
+    "currency_scale": 2,
+    "price_basis": "fixed",
+    "owner_decision_comment": 7183391707
+  },
+  "quoteRequiredProjection": {
+    "id": "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee",
+    "service_code": "REPAIR-QUOTE",
+    "service_name": "Specialist repair assessment",
+    "is_active": true,
+    "visibility": "point_of_sale",
+    "pricing_status": "quote_required",
+    "price": null
+  },
+  "quoteRequiredBehavior": {
+    "staff_discovery_permission": "sales_markets:view",
+    "staff_can_discover_when_granted": true,
+    "fixed_price_checkout_allowed": false
+  },
+  "posDiscoveryDenial": {
+    "http_status": 403,
+    "reason": "missing_sales_markets_view"
+  },
+  "permissionGrants": {
+    "managementCatalogRead": "inventory_products:view",
+    "serviceDefinitionCreate": "inventory_products:create",
+    "serviceDefinitionEditArchive": "inventory_products:edit",
+    "priceCurrentHistoryRead": "inventory_products:view",
+    "priceCreateRevise": ["inventory_products:view", "inventory_products:edit"],
+    "posDiscovery": "sales_markets:view",
+    "new_permission_keys_proposed": false,
+    "service_table_readable_with_pos_grant_only": false
+  },
+  "existingRoleDefaults": {
+    "owner_has_registered_actions": true,
+    "admin_has_catalog_write_default": false,
+    "manager_has_catalog_write_default": false,
+    "staff_has_catalog_write_default": false,
+    "admin_manager_staff_have_existing_inventory_view_default": true,
+    "admin_manager_staff_have_existing_pos_view_default": true,
+    "owner_controlled_explicit_grants_supported": true
+  },
+  "priceWriteRules": {
+    "database_type": "numeric(18,6)",
+    "minimum": "zero_serialized_at_snapped_currency_scale",
+    "maximum_storage_value": "999999999999.999999",
+    "decimal_places_max": "snapped_currency_scale_from_versioned_core_registry",
+    "response_scale": "snapped_currency_scale",
+    "write_date_rule": "effective_on_gte_current_date",
+    "reject_exponent_nan_infinity_negative_binary_float": true,
+    "currency_source": "businesses.currency_code",
+    "currency_scale_source": "versioned_core_currency_metadata_registry",
+    "currency_scale_bounds": { "minimum": 0, "maximum": 6, "inclusive": true, "type": "integer" },
+    "client_currency_or_scale_accepted": false,
+    "snapshot_currency_and_scale_per_version": true,
+    "validate_exact_scale": true,
+    "unsupported_currency_or_scale": "fail_closed"
+  },
+  "revisionIntegrity": {
+    "same_business_service_effective_date": true,
+    "one_root_per_business_service_date": true,
+    "one_child_per_predecessor": true,
+    "lock_strategy": "transaction_advisory_business_service_date",
+    "unique_constraint_race_guard": true,
+    "same_key_same_fingerprint_replayed": true,
+    "same_key_changed_fingerprint_conflict": true,
+    "conflict_response": "409_generic_reload"
+  },
+  "effectivePriceSelectionProposal": {
+    "as_of": "2026-12-04",
+    "eligible_effective_on_rule": "less_than_or_equal_to_as_of",
+    "primary_order": "effective_on_descending",
+    "revision_selection": "terminal_revision_for_selected_date",
+    "duplicate_root_status": 409,
+    "ambiguous_revision_status": 409,
+    "codex1_technical_response": "incorporated_from_7400067222",
+    "shared_contract_approval": "pending"
+  },
+  "price": {
+    "id": "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
+    "business_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+    "service_id": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+    "effective_on": "2026-12-04",
+    "amount": "45.00",
+    "currency_code": "AUD",
+    "currency_scale": 2,
+    "price_basis": "fixed",
+    "supersedes_price_id": null,
+    "created_at": "2026-12-04T08:05:00Z"
+  },
+  "crossTenantAttempt": {
+    "business_id": "dddddddd-dddd-4ddd-8ddd-dddddddddddd",
+    "service_id": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
+  },
+  "currencyChangeScenario": {
+    "tenant_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+    "configured_currency_before": "AUD",
+    "configured_currency_after": "NZD",
+    "oldImmutablePrice": { "amount": "45.00", "currency_code": "AUD", "currency_scale": 2 },
+    "history_preserved_without_relabel_or_fx": true,
+    "currentProjectionBeforeNewPrice": {
+      "pricing_status": "quote_required",
+      "price": null
+    },
+    "newPriceMustBeExplicitlyEntered": true,
+    "newCurrencyPriceExample": { "amount": "45.00", "currency_code": "NZD", "currency_scale": 2 },
+    "fx_conversion_performed": false
+  },
+  "currencyScaleAmountExamples": [
+    { "scale": 0, "valid": ["45", "0"], "invalid": ["45.0"] },
+    { "scale": 2, "valid": ["45", "45.00", "0.00"], "invalid": ["45.000"] },
+    { "scale": 3, "valid": ["45", "45.000", "0.000"], "invalid": ["45.0000"] },
+    { "scale": 6, "valid": ["45", "45.123456", "0.000000"], "invalid": ["45.1234560"] }
+  ],
+  "authorizationDenials": [
+    {
+      "http_status": 401,
+      "reason": "unauthenticated"
+    },
+    {
+      "http_status": 403,
+      "reason": "no_active_membership"
+    },
+    {
+      "http_status": 403,
+      "reason": "missing_module_view_permission"
+    }
+  ],
+  "denial": {
+    "http_status": 404,
+    "discloses_foreign_existence": false
+  }
+}
