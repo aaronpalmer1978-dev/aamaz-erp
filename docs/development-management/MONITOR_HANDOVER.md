@@ -71,6 +71,10 @@ Draft PR #67 advanced to `2cb0545702258b335011b16688191fdb47e4f136`. C7 synchron
 
 [C6 retry](https://github.com/aaronpalmer1978-dev/aamaz-erp/pull/103#issuecomment-7400331645) recorded 1.26 GiB free after a 1.40 GiB retry, both below 2.0 GiB. No PostgreSQL startup, SQL or suites. [PR #107](https://github.com/aaronpalmer1978-dev/aamaz-erp/pull/107) live head `4ee83d44c23b97d2ba4663d02a0f3756d51d6f7d` records the earlier 1.22 GiB checkpoint and C3 blocked, C5 mock complete, C7 documentation PASS. Hold redundant retries until memory availability changes; the gate is specific to PR #103.
 
+## Native replay runner mismatch — 4 December
+
+[Latest C6 checkpoint](https://github.com/aaronpalmer1978-dev/aamaz-erp/pull/103#issuecomment-7400589101): preflight passed at 3.29 GiB. MigrationReplay then stopped before database setup or SQL because the C8 runner still expects 45 entries while the authorized manifest for bae62bd contains 46, through 051, excluding 049. PostgreSQL was stopped and no database set or suite evidence was created. C8 infrastructure follow-up is needed to reconcile both count checks and verify the guard against the approved manifest before C6 retries.
+
 ## Maintain this checkpoint
 
 Update this file during active Monitor turns after significant findings, scope clarifications and handoffs. Record the date, exact source commits and evidence links, what was verified, unresolved decisions and gates, and the next verification step. Keep this handover concise and use Git history for prior checkpoints. This file tracks monitoring continuity. Assignment and approval records remain with their existing owners.
