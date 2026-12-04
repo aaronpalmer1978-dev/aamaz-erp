@@ -10,6 +10,8 @@ The Monitor independently verifies progress, QA evidence, blockers, dependencies
 
 ## Last reviewed evidence
 
+- [PR #103 retest request](https://github.com/aaronpalmer1978-dev/aamaz-erp/pull/103#issuecomment-7398119454): GitHub confirms current head `bae62bd136c44edc50eed0061de8f2054e88df2d`. C1 published the global stock revision check for reviewed-to-return and regression evidence for stale posting rejection without a movement or balance change, followed by successful return for recount. Developer PGlite checks passed: 16 correction assertions, 34 workflow assertions and 22 database scripts. C6 independent source retest is pending. Native PostgreSQL and connected authorization remain open. C1's comment refers to C8 for native validation; the Owner-supplied C9 handoff below assigns independent suites to C6 after commit and manifest approval, with C8 supplying infrastructure.
+
 - C9 reported its initial management baseline at local commit `93c5c43`. It was unavailable on GitHub when checked. The reported 31 January 2027 target is at risk.
 - [PR #103 C6 finding](https://github.com/aaronpalmer1978-dev/aamaz-erp/pull/103#issuecomment-7189508141): Medium correction required at `9fbcfc299099588e4f07a0946082b994f78b8115`. Source review found a reviewed stocktake could become stale after stock changes at another location and then have no supported return for recount.
 - [Issue #34 database checkpoint](https://github.com/aaronpalmer1978-dev/aamaz-erp/issues/34#issuecomment-7189508591): replay through 050 passed on the prior source per published developer evidence. Migration 051 needs a corrected and reviewed source plus a separately approved manifest update. Native acceptance and concurrency remain open. The C6 review was source-only.
