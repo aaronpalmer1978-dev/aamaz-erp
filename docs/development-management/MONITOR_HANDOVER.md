@@ -105,6 +105,14 @@ Draft PR #67 advanced to `2cb0545702258b335011b16688191fdb47e4f136`. C7 synchron
 
 [C6 Services v0.8 scoped PASS](https://github.com/aaronpalmer1978-dev/aamaz-erp/pull/49#issuecomment-7408864307), 46/46 at 9bf32abd983e373bb3a9410d66cd4103dede9ff1. [C1 provenance follow-up](https://github.com/aaronpalmer1978-dev/aamaz-erp/issues/34#issuecomment-7408887389) found no authoritative Core registry; C9 coordination precedes final shared-contract and implementation approval. [C6 Stocktake preflight](https://github.com/aaronpalmer1978-dev/aamaz-erp/pull/103#issuecomment-7408609803) blocked at 0.39 GiB versus 2.0 GiB for fresh Replay setup. C8 handoff verified at 2c788de; candidate set f unused, prior c/d/e preserved, no suites run.
 
+## Owner approvals — Services PR #49
+
+Owner explicitly approved both decisions in C9’s packet:
+1. Approve the fixed-price-only, tax-neutral Services shared contract, behavior at dca39f517ff3522e9a5ef08e9648e725ea498da2, pinned to Core currency manifest v1.0.0 (AUD only, scale 2).
+2. Authorize the [bounded implementation package](https://github.com/aaronpalmer1978-dev/aamaz-erp/blob/8fe81016fc89492d21369de5eba919530c9ee6bc/docs/MARKETNEXA_SERVICES_FIXED_PRICE_IMPLEMENTATION_SCOPE_DRAFT.md) at 8fe81016fc89492d21369de5eba919530c9ee6bc: Services database, backend, catalog UI, read-only POS adapter, and local synthetic acceptance. Scope excludes checkout/payment, non-fixed UOM/conversion, Mod 7 tax, inventory/consumables, accounting/posting, and hosted/production work.
+
+C9 owns recording the approvals in the delivery workflow, confirming file ownership and migration sequence, and coordinating direct handoffs. See [contract QA](https://github.com/aaronpalmer1978-dev/aamaz-erp/pull/49#issuecomment-7409900787) and [scope/status QA](https://github.com/aaronpalmer1978-dev/aamaz-erp/pull/49#issuecomment-7409999520).
+
 ## Maintain this checkpoint
 
 Update this file during active Monitor turns after significant findings, scope clarifications and handoffs. Record the date, exact source commits and evidence links, what was verified, unresolved decisions and gates, and the next verification step. Keep this handover concise and use Git history for prior checkpoints. This file tracks monitoring continuity. Assignment and approval records remain with their existing owners.
