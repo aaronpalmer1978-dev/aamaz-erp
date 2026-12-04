@@ -91,6 +91,8 @@ Draft PR #67 advanced to `2cb0545702258b335011b16688191fdb47e4f136`. C7 synchron
 
 [Draft delivery board PR #107](https://github.com/aaronpalmer1978-dev/aamaz-erp/pull/107) verified at `0b2e16d753d73f459e5ef98dc81089a745577a00`. C9 reports C2-SERVICES-01 proposal/fixture scope complete after C4 and C6 results on PR #49 v0.6. Next eligible scope is coordinating shared-contract approval, canonical tenant currency and precision, non-fixed UOM with C5, and Mod 7 tax/display. Runtime/schema approval remains open. Stocktake remains separate.
 
+[C4 consolidated Services checkpoint](https://github.com/aaronpalmer1978-dev/aamaz-erp/issues/34#issuecomment-7402705299) records both exact-head review results and confirms no Ready Services runtime task. C9’s next eligible work is contract preparation. Stocktake retest remains separate.
+
 ## Maintain this checkpoint
 
 Update this file during active Monitor turns after significant findings, scope clarifications and handoffs. Record the date, exact source commits and evidence links, what was verified, unresolved decisions and gates, and the next verification step. Keep this handover concise and use Git history for prior checkpoints. This file tracks monitoring continuity. Assignment and approval records remain with their existing owners.
