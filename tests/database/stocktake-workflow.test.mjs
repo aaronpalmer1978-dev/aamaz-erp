@@ -204,11 +204,19 @@ try {
     'SELECT public.aamaz_post_stocktake_v2($1,$2,$3) AS result', [businessA, fullId, 'stocktake-post-001']);
   const replay = await asUser('authenticated', ownerA,
     'SELECT public.aamaz_post_stocktake_v2($1,$2,$3) AS result', [businessA, fullId, 'stocktake-post-001']);
+  const alternateKeyReplay = await asUser('authenticated', ownerA,
+    'SELECT public.aamaz_post_stocktake_v2($1,$2,$3) AS result', [businessA, fullId, 'stocktake-post-overlap-002']);
   const afterFull = await db.query(`SELECT s.quantity_on_hand::text FROM public.business_stock_control s
     JOIN public.business_product_variants v ON v.business_id=s.business_id AND v.inventory_item_id=s.inventory_item_id
     WHERE s.business_id=$1 AND v.id=$2`, [businessA, variantA]);
-  check('approved stocktake posts once and retry is idempotent', posted.rows[0].result.posted_lines === 1
-    && posted.rows[0].result.replayed === false && replay.rows[0].result.replayed === true
+  const fullPostMovements = await db.query(`SELECT count(*)::int AS count FROM public.business_stock_movements
+    WHERE business_id=$1 AND source_stocktake_id=$2`, [businessA, fullId]);
+  check('approved stocktake posts once and same-key retry is idempotent', posted.rows[0].result.posted_lines === 1
+    && posted.rows[0].result.replayed === false && replay.rows[0].result.replayed === true);
+  check('already-posted stocktake returns replay for another request key without a second movement',
+    alternateKeyReplay.rows[0].result.replayed === true
+    && alternateKeyReplay.rows[0].result.status === 'posted'
+    && fullPostMovements.rows[0].count === 1
     && afterFull.rows[0].quantity_on_hand === '4.000');
   const secondLocationAfterFull = await db.query(`SELECT b.quantity_on_hand::text FROM public.business_stock_location_balances b
     JOIN public.business_product_variants v ON v.business_id=b.business_id AND v.inventory_item_id=b.inventory_item_id

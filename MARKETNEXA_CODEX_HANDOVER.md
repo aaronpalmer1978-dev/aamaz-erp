@@ -1,5 +1,13 @@
 # MarketNexa C1 Handover — P1 Baseline and Migration 049 Proposal
 
+## PR #103 — concurrent duplicate stocktake-post correction (4 December 2026)
+
+**Current correction:** added forward-only migration `202612040052_stocktake_post_race_replay.sql`; migration 051 remains unchanged and migration 049 remains excluded. The new public V2 posting RPC retains the existing Owner/Admin gate, takes the established tenant-scoped idempotency-key advisory lock followed by a tenant/stocktake advisory lock, then rechecks both the request event and any successful post after waiting. A losing concurrent retry now returns the already committed posted result (`replayed: true`) instead of entering the inner reviewed-status guard. The underlying 051 freshness, movement, audit, transaction and no-negative-stock behavior remains the implementation path for the first post.
+
+Regression coverage adds a synthetic alternate-key replay assertion with a single movement/balance effect. The existing independent-session PostgreSQL harness exercises two simultaneous authenticated calls, then verifies one movement and the final balance. Local PGlite validation: stocktake workflow **35 assertions passed** and posted corrections **16 assertions passed**; these sequential tests are not PostgreSQL concurrency evidence. The native concurrency test remains for C6 to rerun on a fresh approved disposable set after C9/C8 refreshes its manifest through 052; failed set `c6qa20261204c` remains untouched. No PostgreSQL service, container, hosted service or live data was accessed for this correction.
+
+The correction is not yet independently QA accepted. See the latest PR #103/Issue #34 handoff for the exact commit and C6 request before relying on the updated migration boundary.
+
 **Updated:** 26 November 2026 (Perth)
 **Current update status:** C8's clean/populated PostgreSQL migration replay through 050 passed, but acceptance exposed the V2 stale-snapshot gap described below. C1 added forward-only migration 051 and synthetic regression coverage. Package A awaits exact-head C6 review and C8 PostgreSQL replay through 051; this update supersedes earlier status paragraphs that conflict with it. Earlier source and test rows remain historical evidence.
 
