@@ -1,6 +1,7 @@
 from types import SimpleNamespace
 
 import inventory
+import pytest
 import users
 from test_security import BUSINESS, OTHER, TestClient, set_context
 
@@ -705,25 +706,71 @@ def test_stocktake_list_surfaces_exact_movement_revision_and_variance(monkeypatc
     set_context('staff')
     line_id = '44444444-4444-4444-8444-444444444444'
     stocktake_id = '55555555-5555-4555-8555-555555555555'
+    location_id = '66666666-6666-4666-8666-666666666666'
+    observation_id = '77777777-7777-4777-8777-777777777777'
+    template_id = '88888888-8888-4888-8888-888888888888'
+    correction_id = '99999999-9999-4999-8999-999999999999'
+    original_id = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'
     permission_rows(monkeypatch, tables={
         'business_stocktakes': [{
-            'id': stocktake_id, 'status': 'draft', 'created_by': OTHER,
+            'id': stocktake_id, 'status': 'submitted', 'workflow_type': 'quick',
+            'template_revision_id': template_id, 'submission_revision': 1,
+            'correction_of_stocktake_id': original_id,
+            'created_by': OTHER,
             'created_at': '2026-11-07T00:00:00Z', 'reviewed_by': None,
             'reviewed_at': None, 'posted_by': None, 'posted_at': None,
+            'closed_at': None, 'cancelled_at': None,
+        }, {
+            'id': original_id, 'status': 'posted', 'workflow_type': 'full',
+            'template_revision_id': None, 'submission_revision': 1,
+            'correction_of_stocktake_id': None,
+            'created_by': OTHER, 'created_at': '2026-11-06T00:00:00Z',
+            'reviewed_by': OTHER, 'reviewed_at': '2026-11-06T01:00:00Z',
+            'posted_by': OTHER, 'posted_at': '2026-11-06T02:00:00Z',
             'closed_at': None, 'cancelled_at': None,
         }],
         'business_stocktake_lines': [{
             'id': line_id, 'stocktake_id': stocktake_id, 'product_id': OTHER,
+            'variant_id': None, 'location_id': location_id,
             'inventory_item_id': BUSINESS,
             'opening_quantity': '4.000', 'counted_quantity': '6.000',
             'baseline_quantity': '4.000', 'baseline_revision': 2,
+            'baseline_location_revision': 3, 'baseline_reserved_quantity': '0.000',
             'count_recorded_at': '2026-11-07T00:00:00Z', 'is_selected': False,
         }],
+        'business_stocktake_aggregate_observations': [{
+            'id': observation_id, 'stocktake_id': stocktake_id, 'product_id': OTHER,
+            'location_id': location_id, 'unit': 'each', 'expected_quantity': '4.000',
+            'counted_quantity': '5.000', 'baseline_revision_snapshot': {},
+            'baseline_location_revision': 3, 'baseline_reserved_quantity': '0.000',
+        }],
+        'business_stocktake_corrections': [{
+            'correction_stocktake_id': stocktake_id, 'original_stocktake_id': original_id,
+            'reason': 'Synthetic correction reason', 'requested_by': OTHER,
+            'created_at': '2026-11-07T00:30:00Z',
+        }],
+        'business_stocktake_review_lines': [{
+            'line_id': line_id, 'is_selected': True,
+            'variance_classification': 'inventory_adjustment',
+            'review_comment': 'Synthetic review explanation', 'reviewed_by': OTHER,
+            'reviewed_at': '2026-11-07T01:00:00Z',
+        }],
+        'business_stocktake_reconciliation_cases': [],
+        'business_product_variants': [],
         'business_products': [{
-            'id': OTHER, 'inventory_item_id': BUSINESS, 'sku': 'SYN-001', 'product_name': 'Synthetic Product', 'is_active': True,
+            'id': OTHER, 'inventory_item_id': BUSINESS, 'sku': 'SYN-001',
+            'product_name': 'Synthetic Product', 'inventory_tracking_mode': 'aggregate',
+            'is_active': True,
+        }],
+        'business_stock_location_balances': [{
+            'location_id': location_id, 'inventory_item_id': BUSINESS,
+            'quantity_on_hand': '5.000', 'stock_revision': 4,
         }],
         'business_stock_control': [{
-            'product_id': OTHER, 'inventory_item_id': BUSINESS, 'quantity_on_hand': '5.000', 'stock_revision': 3,
+            'product_id': OTHER, 'inventory_item_id': BUSINESS, 'stock_revision': 3,
+        }],
+        'business_stock_locations': [{
+            'id': location_id, 'name': 'Synthetic Market Box', 'is_default': False, 'is_active': True,
         }],
     })
     calls = []
@@ -738,13 +785,261 @@ def test_stocktake_list_surfaces_exact_movement_revision_and_variance(monkeypatc
         response = client.get(f'/api/business/{BUSINESS}/inventory/stocktakes')
 
     assert response.status_code == 200
-    line = response.json()['active']['lines'][0]
+    body = response.json()
+    line = body['active']['lines'][0]
     assert line['variance'] == '2.000'
     assert line['movement_count_since_count'] == 1
+    assert line['location_revision_delta'] == 1
     assert line['stock_changed_after_count'] is True
     assert line['current_quantity'] == '5.000'
     assert line['product']['sku'] == 'SYN-001'
+    assert line['location']['id'] == location_id
+    assert line['review']['variance_classification'] == 'inventory_adjustment'
+    assert body['active']['observations'][0]['location']['id'] == location_id
+    assert body['active']['observations'][0]['variance'] == '1.000'
+    assert body['active']['correction']['original_stocktake_id'] == original_id
+    original = next(row for row in body['history'] if row['id'] == original_id)
+    assert original['linked_corrections'][0]['correction_stocktake_id'] == stocktake_id
     assert all(params['business_id'] == f'eq.{BUSINESS}' for _, params in calls)
+
+
+def test_stocktake_locations_and_template_reads_are_tenant_and_permission_scoped(monkeypatch):
+    set_context('staff')
+    location_id = '66666666-6666-4666-8666-666666666666'
+    template_id = '88888888-8888-4888-8888-888888888888'
+    revision_id = '77777777-7777-4777-8777-777777777777'
+    permission_rows(monkeypatch, [{'module_key': 'inventory_products', 'can_view': True}], tables={
+        'business_stock_locations': [{
+            'id': location_id, 'business_id': BUSINESS, 'name': 'Synthetic Market Box',
+            'is_default': True, 'is_active': True,
+        }],
+        'business_stocktake_templates': [{
+            'id': template_id, 'business_id': BUSINESS, 'name': 'Synthetic Quick Count',
+            'description': '', 'current_revision': 1, 'is_archived': False,
+        }],
+        'business_stocktake_template_revisions': [{
+            'id': revision_id, 'business_id': BUSINESS, 'template_id': template_id,
+            'revision_no': 1, 'scope': {'product_ids': [OTHER], 'location_ids': [location_id]},
+            'reason': 'Synthetic fixture',
+        }],
+    })
+    calls = []
+    original = inventory.query_rows
+
+    async def capture(table, token, params, **kwargs):
+        calls.append((table, params.copy()))
+        return await original(table, token, params, **kwargs)
+
+    monkeypatch.setattr(inventory, 'query_rows', capture)
+    with TestClient(__import__('main').app) as client:
+        locations = client.get(f'/api/business/{BUSINESS}/inventory/locations')
+        templates = client.get(f'/api/business/{BUSINESS}/inventory/stocktake-templates')
+
+    assert locations.status_code == 200
+    assert locations.json()['locations'][0]['id'] == location_id
+    assert templates.status_code == 200
+    assert templates.json()['templates'][0]['revisions'][0]['id'] == revision_id
+    assert all(params['business_id'] == f'eq.{BUSINESS}' for _, params in calls)
+
+    set_context('staff')
+    permission_rows(monkeypatch, [{'module_key': 'inventory_products', 'can_view': False}])
+    calls.clear()
+    monkeypatch.setattr(inventory, 'query_rows', capture)
+    with TestClient(__import__('main').app) as client:
+        denied = client.get(f'/api/business/{BUSINESS}/inventory/locations')
+    assert denied.status_code == 403
+    assert calls == []
+    assert all(params['business_id'] == f'eq.{BUSINESS}' for _, params in calls)
+
+
+def test_stocktake_physical_variant_read_includes_variant_identity(monkeypatch):
+    set_context('staff')
+    stocktake_id = '55555555-5555-4555-8555-555555555555'
+    line_id = '44444444-4444-4444-8444-444444444444'
+    location_id = '66666666-6666-4666-8666-666666666666'
+    variant_id = '77777777-7777-4777-8777-777777777777'
+    permission_rows(monkeypatch, tables={
+        'business_stocktakes': [{
+            'id': stocktake_id, 'status': 'submitted', 'workflow_type': 'full',
+            'template_revision_id': None, 'scope_snapshot': {}, 'location_scope_snapshot': [location_id],
+            'correction_of_stocktake_id': None, 'submission_revision': 1,
+            'created_by': OTHER, 'created_at': '2026-11-07T00:00:00Z',
+            'submitted_by': OTHER, 'submitted_at': '2026-11-07T00:01:00Z',
+        }],
+        'business_stocktake_corrections': [],
+        'business_stocktake_lines': [{
+            'id': line_id, 'stocktake_id': stocktake_id, 'product_id': OTHER,
+            'variant_id': variant_id, 'inventory_item_id': BUSINESS, 'location_id': location_id,
+            'opening_quantity': '2.000', 'stock_unit': 'each', 'counted_quantity': '2.000',
+            'baseline_quantity': '2.000', 'baseline_revision': 1,
+            'baseline_location_revision': 1, 'baseline_reserved_quantity': '0.000',
+        }],
+        'business_stocktake_aggregate_observations': [],
+        'business_stocktake_review_lines': [],
+        'business_stocktake_reconciliation_cases': [],
+        'business_product_variants': [{
+            'id': variant_id, 'business_id': BUSINESS, 'product_id': OTHER,
+            'variant_number': 1, 'variant_code': 'SYN-VAR-A',
+            'option_values': {'colour': 'red'}, 'inventory_item_id': BUSINESS,
+            'lifecycle_status': 'active',
+        }],
+        'business_products': [{
+            'id': OTHER, 'sku': 'SYN-001', 'product_name': 'Synthetic Spider',
+            'base_unit': 'each', 'inventory_tracking_mode': 'variants',
+            'track_stock': True, 'inventory_item_id': None, 'is_active': True,
+        }],
+        'business_stock_location_balances': [{
+            'location_id': location_id, 'inventory_item_id': BUSINESS,
+            'quantity_on_hand': '2.000', 'stock_revision': 1,
+        }],
+        'business_stock_control': [{'inventory_item_id': BUSINESS, 'stock_revision': 1}],
+        'business_stock_locations': [{
+            'id': location_id, 'name': 'Synthetic default', 'is_default': True, 'is_active': True,
+        }],
+    })
+    with TestClient(__import__('main').app) as client:
+        response = client.get(f'/api/business/{BUSINESS}/inventory/stocktakes')
+
+    assert response.status_code == 200
+    line = response.json()['active']['lines'][0]
+    assert line['variant']['id'] == variant_id
+    assert line['variant']['variant_code'] == 'SYN-VAR-A'
+    assert line['variant']['option_values'] == {'colour': 'red'}
+    assert line['location']['id'] == location_id
+
+
+def test_v2_count_rpc_response_does_not_require_a_status_field(monkeypatch):
+    """The SQL count RPC returns IDs and replay state, not the parent status."""
+    set_context('staff')
+    permission_rows(monkeypatch, [{'module_key': 'inventory_products', 'can_view': True, 'can_create': True}])
+    real_async_client = inventory.httpx.AsyncClient
+
+    rpc_result = {
+        'stocktake_id': OTHER, 'line_id': BUSINESS,
+        'observation_id': None, 'replayed': False,
+    }
+
+    class FakeClient:
+        def __new__(cls, **kwargs):
+            if 'transport' in kwargs:
+                return real_async_client(**kwargs)
+            return super().__new__(cls)
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *args):
+            pass
+
+        async def post(self, url, *, headers, json):
+            assert url.endswith('/rpc/aamaz_save_stocktake_count_v2')
+            return SimpleNamespace(status_code=200, json=lambda: rpc_result.copy())
+
+    monkeypatch.setattr(inventory.httpx, 'AsyncClient', FakeClient)
+    with TestClient(__import__('main').app) as client:
+        response = client.request('POST',
+            f'/api/business/{BUSINESS}/inventory/stocktakes/{OTHER}/lines/{BUSINESS}/count',
+            json={'workflow_version': 2, 'counted_quantity': '3.250', 'idempotency_key': 'count-shape-001'},
+        )
+
+    assert response.status_code == 200
+    assert response.json() == {
+        'stocktake_id': OTHER, 'line_id': BUSINESS,
+        'observation_id': None, 'replayed': False,
+    }
+
+    rpc_result.clear()
+    rpc_result.update({'stocktake_id': OTHER, 'replayed': True})
+    with TestClient(__import__('main').app) as client:
+        replay = client.request('POST',
+            f'/api/business/{BUSINESS}/inventory/stocktakes/{OTHER}/lines/{BUSINESS}/count',
+            json={'workflow_version': 2, 'counted_quantity': '3.250', 'idempotency_key': 'count-shape-001'},
+        )
+    assert replay.status_code == 200
+    assert replay.json() == {'stocktake_id': OTHER, 'replayed': True}
+
+
+def test_v2_count_rpc_rejects_malformed_success_response(monkeypatch):
+    set_context('staff')
+    permission_rows(monkeypatch, [{'module_key': 'inventory_products', 'can_view': True, 'can_create': True}])
+    real_async_client = inventory.httpx.AsyncClient
+
+    class FakeClient:
+        def __new__(cls, **kwargs):
+            if 'transport' in kwargs:
+                return real_async_client(**kwargs)
+            return super().__new__(cls)
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *args):
+            pass
+
+        async def post(self, *args, **kwargs):
+            return SimpleNamespace(status_code=200, json=lambda: {
+                'stocktake_id': OTHER, 'line_id': BUSINESS,
+                'observation_id': None,
+            })
+
+    monkeypatch.setattr(inventory.httpx, 'AsyncClient', FakeClient)
+    with TestClient(__import__('main').app) as client:
+        response = client.request('POST',
+            f'/api/business/{BUSINESS}/inventory/stocktakes/{OTHER}/lines/{BUSINESS}/count',
+            json={'workflow_version': 2, 'counted_quantity': '3.250', 'idempotency_key': 'count-shape-002'},
+        )
+
+    assert response.status_code == 503
+    assert response.json()['detail'] == 'Invalid stocktake service response'
+
+
+@pytest.mark.parametrize('rpc_result', [
+    {'stocktake_id': 'not-a-uuid', 'line_id': BUSINESS, 'observation_id': None, 'replayed': False},
+    {'stocktake_id': OTHER, 'line_id': None, 'observation_id': 'not-a-uuid', 'replayed': False},
+    {'stocktake_id': OTHER, 'line_id': None, 'observation_id': None, 'replayed': False},
+    {'stocktake_id': OTHER, 'line_id': BUSINESS, 'observation_id': OTHER, 'replayed': False},
+    {'stocktake_id': OTHER, 'line_id': BUSINESS, 'observation_id': None, 'replayed': 0},
+])
+def test_v2_count_rpc_rejects_malformed_identifiers_and_values(monkeypatch, rpc_result):
+    set_context('staff')
+    permission_rows(monkeypatch, [{'module_key': 'inventory_products', 'can_view': True, 'can_create': True}])
+    real_async_client = inventory.httpx.AsyncClient
+
+    class FakeClient:
+        def __new__(cls, **kwargs):
+            if 'transport' in kwargs:
+                return real_async_client(**kwargs)
+            return super().__new__(cls)
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *args):
+            pass
+
+        async def post(self, *args, **kwargs):
+            return SimpleNamespace(status_code=200, json=lambda: rpc_result)
+
+    monkeypatch.setattr(inventory.httpx, 'AsyncClient', FakeClient)
+    with TestClient(__import__('main').app) as client:
+        response = client.request('POST',
+            f'/api/business/{BUSINESS}/inventory/stocktakes/{OTHER}/lines/{BUSINESS}/count',
+            json={'workflow_version': 2, 'counted_quantity': '3.250', 'idempotency_key': 'count-bad-rpc-shape'},
+        )
+
+    assert response.status_code == 503
+    assert response.json()['detail'] == 'Invalid stocktake service response'
+
+
+@pytest.mark.parametrize('rpc_result', [
+    {'stocktake_id': OTHER, 'status': 'draft', 'line_count': '1', 'replayed': False},
+    {'stocktake_id': OTHER, 'status': [], 'line_count': 1, 'replayed': False},
+    {'stocktake_id': OTHER, 'status': 'draft', 'line_count': True, 'replayed': False},
+    {'stocktake_id': OTHER, 'status': 'draft', 'line_count': -1, 'replayed': False},
+    {'stocktake_id': OTHER, 'status': 'draft', 'line_count': True, 'replayed': True},
+])
+def test_stocktake_rpc_response_validator_rejects_invalid_operation_values(rpc_result):
+    assert not inventory._valid_stocktake_rpc_response('aamaz_create_stocktake_v2', rpc_result)
 
 
 def test_stale_stocktake_rpc_error_is_returned_as_conflict(monkeypatch):

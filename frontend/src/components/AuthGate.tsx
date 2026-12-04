@@ -147,8 +147,8 @@ export default function AuthGate({ children }: Props) {
 
   if (demoMode) {
     return <>{children({
-      id: '10000000-0000-0000-0000-000000000001',
-      name: 'AAMAZ Synthetic Demo',
+      id: '91000000-0000-0000-0000-000000000001',
+      name: 'Synthetic Clothing Co',
       role: 'owner',
       email: 'demo@example.invalid',
     }, async () => {})}</>
