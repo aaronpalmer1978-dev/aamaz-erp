@@ -1,6 +1,6 @@
 # MarketNexa Live Development Monitor handover
 
-Checkpoint: 26 November 2026, Perth.
+Checkpoint: 4 December 2026, Perth.
 
 ## Resume here
 
@@ -13,7 +13,8 @@ The Monitor independently verifies progress, QA evidence, blockers, dependencies
 - C9 reported its initial management baseline at local commit `93c5c43`. It was unavailable on GitHub when checked. The reported 31 January 2027 target is at risk.
 - [PR #103 C6 finding](https://github.com/aaronpalmer1978-dev/aamaz-erp/pull/103#issuecomment-7189508141): Medium correction required at `9fbcfc299099588e4f07a0946082b994f78b8115`. Source review found a reviewed stocktake could become stale after stock changes at another location and then have no supported return for recount.
 - [Issue #34 database checkpoint](https://github.com/aaronpalmer1978-dev/aamaz-erp/issues/34#issuecomment-7189508591): replay through 050 passed on the prior source per published developer evidence. Migration 051 needs a corrected and reviewed source plus a separately approved manifest update. Native acceptance and concurrency remain open. The C6 review was source-only.
-- A Codex usage-limit notice showed retry at 7:47 pm Perth time. The interrupted workstream was not identified. Keep the usage notice separate from project evidence until its session is known.
+- The Owner reported that C9 is running again on 4 December. C9’s interrupted task was to confirm the C1/C6 handoff and identify the authorized runner and entry conditions for the independent PostgreSQL suites. No new C9 allocation or result was found in the GitHub records checked.
+- [C8 infrastructure handover](https://github.com/aaronpalmer1978-dev/aamaz-erp/issues/34#issuecomment-7189575318) is published. The isolated PostgreSQL instance was stopped at handover; independent replay, database acceptance and concurrency remained outstanding. C8 reported its exit conditions were still open.
 
 ## Maintain this checkpoint
 
