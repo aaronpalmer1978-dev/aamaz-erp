@@ -37,6 +37,10 @@ Draft PR #67 advanced to `2cb0545702258b335011b16688191fdb47e4f136`. C7 synchron
 - [C1 technical sign-off packet](https://github.com/aaronpalmer1978-dev/aamaz-erp/issues/34#issuecomment-7399634812) is published for PR #103 at bae62bd. Proposed isolated manifest increases from 45 to 46 files through 051, excluding 049. Owner authorization and C8 pin/verification remain outstanding before native suites.
 - [C5 targeted retest request](https://github.com/aaronpalmer1978-dev/aamaz-erp/pull/106#issuecomment-7399635284) matches verified draft head `0a07961c4f2d4db048e6f116dc46027484ecaa1f` after history-preserving sync to bae62bd. C5 reported 51/51 Stocktake, 16/16 Opening Stock, 7/7 barcode and build passing. Mock scope, writes disabled. C6 retest can proceed independently of migration authorization. C7’s PR #67 retest SHA mismatch was still present when checked.
 
+## C6 PR #106 scoped pass — 4 December
+
+[Independent QA](https://github.com/aaronpalmer1978-dev/aamaz-erp/pull/106#issuecomment-7399704566) passed at verified head `0a07961c4f2d4db048e6f116dc46027484ecaa1f` on PR #103 base bae62bd. C6 confirmed merge ancestry, disabled production mutations with zero requests, and passed Stocktake 51/51, Opening Stock 16/16, barcode 7/7, build, lint (nine unrelated warnings), and diff checks. Native PostgreSQL, connected and hosted acceptance remain open.
+
 ## Maintain this checkpoint
 
 Update this file during active Monitor turns after significant findings, scope clarifications and handoffs. Record the date, exact source commits and evidence links, what was verified, unresolved decisions and gates, and the next verification step. Keep this handover concise and use Git history for prior checkpoints. This file tracks monitoring continuity. Assignment and approval records remain with their existing owners.
