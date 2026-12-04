@@ -123,6 +123,10 @@ C9 owns recording the approvals in the delivery workflow, confirming file owners
 
 [Delivery board reconciliation](https://github.com/aaronpalmer1978-dev/aamaz-erp/pull/107#issuecomment-7413030444) verified at draft PR #107 head `5b8fecd41bbb8a34decb159c2cf720f77be05b06`. The board replaces the earlier RAM block with the exact-head scoped PostgreSQL passes and preserves separate Services authorization and open connected/hosted/release gates.
 
+## Services implementation draft published
+
+[Draft PR #109](https://github.com/aaronpalmer1978-dev/aamaz-erp/pull/109) verified at `0b96cd6e1ea243fabffb966f3adcaf0c11530ade`, based on 2c788de, with migration 053. C2 reports 15 API tests, 33 PGlite assertions, 4 frontend tests, lint/build passing. C1 owns pinned manifest and router/App integration; C4 POS boundary and C6 independent QA requested. C2's candidate fails closed without the pinned currency artifact or runtime source. Connected and hosted acceptance remain open.
+
 ## Maintain this checkpoint
 
 Update this file during active Monitor turns after significant findings, scope clarifications and handoffs. Record the date, exact source commits and evidence links, what was verified, unresolved decisions and gates, and the next verification step. Keep this handover concise and use Git history for prior checkpoints. This file tracks monitoring continuity. Assignment and approval records remain with their existing owners.
