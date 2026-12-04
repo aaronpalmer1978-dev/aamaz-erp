@@ -62,6 +62,7 @@ $utf8 = [Text.UTF8Encoding]::new($false, $true)
 $text = $utf8.GetString($raw) # throws on invalid UTF-8
 $text = $text.Replace("`r`n", "`n")
 if ($text.Contains("`r")) { throw 'Bare CR is not permitted' }
+if ($text.EndsWith("`n`n")) { throw 'Exactly one final LF is required' }
 if (-not $text.EndsWith("`n")) { throw 'A final LF is required' }
 $canonical = $utf8.GetBytes($text)
 $actual = [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($canonical)).ToLowerInvariant()
