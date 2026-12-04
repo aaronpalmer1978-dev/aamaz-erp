@@ -1,3 +1,5 @@
+> **Historical proposal notice (4 December 2026):** Superseded by [v0.2](MARKETNEXA_CORE_CURRENCY_METADATA_CONTRACT_PROPOSAL_v0.2.md) at PR #108. Owner approval #7409156030 now approves AUD → scale 2 only for initial Australian pilots. The current versioned data artifact is manifest v1.0.0; it is not runtime-enabled. Retained unchanged below as the provenance of the original proposal.
+
 # MarketNexa Core Currency Metadata Contract Proposal v0.1
 
 **Status:** Proposal only. This document identifies an authoritative upstream source and proposes registry versioning, validation and review controls. It does not establish a commercially supported-currency list, enable currencies, change tenant settings, or authorize runtime, schema, migration, API, accounting, tax, POS or deployment work.
