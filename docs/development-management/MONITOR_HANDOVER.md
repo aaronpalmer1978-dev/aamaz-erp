@@ -32,6 +32,11 @@ Migration 051 is not approved for native replay. Sequence: C1 technical sign-off
 
 Draft PR #67 advanced to `2cb0545702258b335011b16688191fdb47e4f136`. C7 synchronized the Task Board, Module 3 checkpoint and handover to PR #103 at bae62bd and C6’s scoped PASS, preserving historical findings and open database and connected acceptance gates. [C6 documentation retest requested](https://github.com/aaronpalmer1978-dev/aamaz-erp/pull/67#issuecomment-7399592074). The request cites 2cb0545a2f67f6e4e95935f20d513e225dddb772, which differs from the live full SHA above. The review request needs the corrected full SHA before C6 records an exact-head result. This retest is independent of migration 051 execution approval.
 
+## C1 and C5 checkpoints — 4 December
+
+- [C1 technical sign-off packet](https://github.com/aaronpalmer1978-dev/aamaz-erp/issues/34#issuecomment-7399634812) is published for PR #103 at bae62bd. Proposed isolated manifest increases from 45 to 46 files through 051, excluding 049. Owner authorization and C8 pin/verification remain outstanding before native suites.
+- [C5 targeted retest request](https://github.com/aaronpalmer1978-dev/aamaz-erp/pull/106#issuecomment-7399635284) matches verified draft head `0a07961c4f2d4db048e6f116dc46027484ecaa1f` after history-preserving sync to bae62bd. C5 reported 51/51 Stocktake, 16/16 Opening Stock, 7/7 barcode and build passing. Mock scope, writes disabled. C6 retest can proceed independently of migration authorization. C7’s PR #67 retest SHA mismatch was still present when checked.
+
 ## Maintain this checkpoint
 
 Update this file during active Monitor turns after significant findings, scope clarifications and handoffs. Record the date, exact source commits and evidence links, what was verified, unresolved decisions and gates, and the next verification step. Keep this handover concise and use Git history for prior checkpoints. This file tracks monitoring continuity. Assignment and approval records remain with their existing owners.
