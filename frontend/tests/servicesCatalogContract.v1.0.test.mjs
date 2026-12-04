@@ -84,6 +84,20 @@ test('free fixed price appears in the POS projection as a fixed 0.00 price', () 
   assert.equal(free.price.price_basis, 'fixed')
 })
 
+test('inactive services remain readable in management/history and are excluded from new selection', () => {
+  const behavior = contract.inactiveServiceBehavior
+  assert.equal(behavior.service.is_active, false)
+  assert.equal(behavior.managementListWithIncludeInactive.http_status, 200)
+  assert.equal(behavior.managementListWithIncludeInactive.returns_inactive, true)
+  assert.equal(behavior.managementDetailRead.http_status, 200)
+  assert.equal(behavior.managementDetailRead.returns_inactive, true)
+  assert.equal(behavior.priceHistoryRead.http_status, 200)
+  assert.equal(behavior.priceHistoryRead.returns_immutable_history, true)
+  assert.equal(behavior.posDiscovery.included, false)
+  assert.equal(behavior.newSaleSelection.http_status, 404)
+  assert.equal(behavior.newSaleSelection.indistinguishable_from_unknown, true)
+})
+
 test('quote-required discovery is distinct from a zero-price service', () => {
   const quote = contract.quoteRequiredProjection
   assert.equal(contract.metadata.quote_required_policy, 'approved_staff_discovery_fixed_checkout_waits_for_price')

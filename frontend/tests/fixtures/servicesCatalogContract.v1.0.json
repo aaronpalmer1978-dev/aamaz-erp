@@ -423,5 +423,36 @@
   "denial": {
     "http_status": 404,
     "discloses_foreign_existence": false
+  },
+  "inactiveServiceBehavior": {
+    "service": {
+      "id": "99999999-9999-4999-8999-999999999999",
+      "business_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      "is_active": false
+    },
+    "managementListWithIncludeInactive": {
+      "permission": "inventory_products:view",
+      "include_inactive": true,
+      "http_status": 200,
+      "returns_inactive": true
+    },
+    "managementDetailRead": {
+      "permission": "inventory_products:view",
+      "http_status": 200,
+      "returns_inactive": true
+    },
+    "priceHistoryRead": {
+      "permission": "inventory_products:view",
+      "http_status": 200,
+      "returns_immutable_history": true
+    },
+    "posDiscovery": {
+      "permission": "sales_markets:view",
+      "included": false
+    },
+    "newSaleSelection": {
+      "http_status": 404,
+      "indistinguishable_from_unknown": true
+    }
   }
 }
