@@ -38,12 +38,23 @@ test('price reference is separate, exact-decimal, tenant-scoped, and synthetic',
   assert.equal('accounting_event_id' in price, false)
 })
 
-test('zero-price fixture preserves the unresolved policy gate without accepting or rejecting it', () => {
-  assert.equal(contract.metadata.zero_price_eligibility, 'unresolved')
+test('approved zero-price rule distinguishes an explicit free fixed price from missing price', () => {
+  assert.equal(contract.metadata.zero_price_eligibility, 'approved_explicit_free_fixed_price')
   assert.equal(contract.zeroPriceCandidate.amount, '0.00')
   assert.equal(typeof contract.zeroPriceCandidate.amount, 'string')
-  assert.equal(contract.zeroPriceCandidate.eligible_for_sale, null)
-  assert.equal(contract.zeroPriceCandidate.purpose, 'shape_only_policy_unresolved')
+  assert.equal(contract.zeroPriceCandidate.price_basis, 'fixed')
+  assert.equal(contract.zeroPriceCandidate.owner_decision_comment, 7183391707)
+})
+
+test('quote-required discovery is distinct from a zero-price service', () => {
+  const quote = contract.quoteRequiredProjection
+  assert.equal(contract.metadata.quote_required_policy, 'approved_staff_discovery_fixed_checkout_waits_for_price')
+  assert.equal(quote.is_active, true)
+  assert.equal(quote.visibility, 'point_of_sale')
+  assert.equal(quote.pricing_status, 'quote_required')
+  assert.equal(quote.price, null)
+  assert.equal(contract.quoteRequiredBehavior.staff_can_discover, true)
+  assert.equal(contract.quoteRequiredBehavior.fixed_price_checkout_allowed, false)
 })
 
 test('proposal uses existing generic permissions and leaves price selection/conflicts gated', () => {
@@ -82,7 +93,7 @@ test('the contract fixture declares synthetic-only and non-production scope', ()
   assert.equal(contract.metadata.synthetic_only, true)
   assert.equal(contract.metadata.runtime_implementation_present, false)
   assert.equal(contract.metadata.posting_authorized, false)
-  assert.equal(contract.metadata.version, '0.3')
+  assert.equal(contract.metadata.version, '0.4')
   assert.deepEqual(contract.metadata.supported_visibility, ['internal', 'point_of_sale'])
   assert.equal(contract.metadata.supported_visibility.includes('public_catalog'), false)
 })
@@ -91,6 +102,7 @@ test('POS discovery projection is read-only catalog data without tax or fulfillm
   const { posProjection } = contract
   assert.equal(posProjection.visibility, 'point_of_sale')
   assert.equal(posProjection.is_active, true)
+  assert.equal(posProjection.pricing_status, 'fixed_price')
   assert.equal(posProjection.price.amount, '45.00')
   assert.equal(typeof posProjection.price.amount, 'string')
   assert.equal('tax_treatment_ref' in posProjection.price, false)

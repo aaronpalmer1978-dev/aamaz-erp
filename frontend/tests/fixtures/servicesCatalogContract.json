@@ -1,14 +1,15 @@
 {
   "metadata": {
     "status": "proposal-fixture",
-    "version": "0.3",
+    "version": "0.4",
     "supported_visibility": ["internal", "point_of_sale"],
     "synthetic_only": true,
     "runtime_implementation_present": false,
     "posting_authorized": false,
     "permission_model": "existing_generic_module_action_registry",
     "new_permission_keys_proposed": false,
-    "zero_price_eligibility": "unresolved",
+    "zero_price_eligibility": "approved_explicit_free_fixed_price",
+    "quote_required_policy": "approved_staff_discovery_fixed_checkout_waits_for_price",
     "effective_price_selection": "proposal_pending_codex1_review",
     "price_conflict_handling": "proposal_pending_codex1_review",
     "tax_owner": "Mod 7 (Tax)",
@@ -59,7 +60,8 @@
       "amount": "45.00",
       "currency_code": "AUD",
       "price_basis": "fixed"
-    }
+    },
+    "pricing_status": "fixed_price"
   },
   "priceRequest": {
     "effective_on": "2026-11-17",
@@ -72,8 +74,21 @@
   },
   "zeroPriceCandidate": {
     "amount": "0.00",
-    "purpose": "shape_only_policy_unresolved",
-    "eligible_for_sale": null
+    "price_basis": "fixed",
+    "owner_decision_comment": 7183391707
+  },
+  "quoteRequiredProjection": {
+    "id": "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee",
+    "service_code": "REPAIR-QUOTE",
+    "service_name": "Specialist repair assessment",
+    "is_active": true,
+    "visibility": "point_of_sale",
+    "pricing_status": "quote_required",
+    "price": null
+  },
+  "quoteRequiredBehavior": {
+    "staff_can_discover": true,
+    "fixed_price_checkout_allowed": false
   },
   "effectivePriceSelectionProposal": {
     "as_of": "2026-11-20",
