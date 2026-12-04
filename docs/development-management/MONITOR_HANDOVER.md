@@ -61,6 +61,10 @@ Draft PR #67 advanced to `2cb0545702258b335011b16688191fdb47e4f136`. C7 synchron
 
 [Owner authorization](https://github.com/aaronpalmer1978-dev/aamaz-erp/issues/34#issuecomment-7399879333) and [C8 verified runner handoff](https://github.com/aaronpalmer1978-dev/aamaz-erp/issues/34#issuecomment-7400158909) are posted for isolated testing at PR #103 bae62bd (46 entries through 051, 049 excluded). C6 native runs are eligible in handoff order; no PASS inferred. PR #49 v0.5 dd1cc4f has [C1 technical feedback](https://github.com/aaronpalmer1978-dev/aamaz-erp/pull/49#issuecomment-7400067222), with tenant currency and UOM dependencies outstanding. Prior C6 v0.4 PASS is historical for this head. [C3](https://github.com/aaronpalmer1978-dev/aamaz-erp/issues/34#issuecomment-7400054478) confirms PR #100 scoped PASS and P3-NEXT-02 blocked pending board/dependency reconciliation. [C5](https://github.com/aaronpalmer1978-dev/aamaz-erp/issues/34#issuecomment-7400045781) confirms mock slice complete and no eligible follow-on. Earlier C7 waiting state is superseded by C6's published PR #67 documentation PASS.
 
+## Native PostgreSQL preflight blocked — 4 December
+
+[C6 preflight](https://github.com/aaronpalmer1978-dev/aamaz-erp/pull/103#issuecomment-7400204743) measured 1.22 GiB free RAM against the 2.0 GiB MigrationReplay requirement. The marked PostgreSQL instance stayed stopped; no suite, SQL or database set creation occurred. C6 had already acted on the runner handoff before the Owner sent any duplicate prompt. Retry preflight under the existing authorization once resources are available and follow C6's fresh set ID instruction.
+
 ## Maintain this checkpoint
 
 Update this file during active Monitor turns after significant findings, scope clarifications and handoffs. Record the date, exact source commits and evidence links, what was verified, unresolved decisions and gates, and the next verification step. Keep this handover concise and use Git history for prior checkpoints. This file tracks monitoring continuity. Assignment and approval records remain with their existing owners.
