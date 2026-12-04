@@ -39,13 +39,37 @@ The upstream URL is mutable; the retained snapshot and hash identify the exact b
 
 - Path: **docs/reference/currencies/marketnexa-currency-manifest-v1.0.0.json**
 - Manifest version: **1.0.0**
-- SHA-256 of exact UTF-8 manifest bytes: **ce52b8358d1905949b354ba005caac320694e0c6878d76e1d0932d4d18414bdf**
+- SHA-256 over canonical UTF-8/LF manifest bytes: **ce52b8358d1905949b354ba005caac320694e0c6878d76e1d0932d4d18414bdf**
 - Owner approval: Issue #34 comment #7409156030
 - Status: owner-approved data artifact; **not runtime-enabled**
 
 | Currency code | ISO numeric code | Minor-unit scale | Approved scope |
 |---|---:|---:|---|
 | AUD | 036 | 2 | Initial Australian pilots only |
+
+### Checksum byte contract (C6 Low correction)
+
+The SHA-256 above is defined over the exact manifest file bytes as stored in the Git blob after canonical newline handling: valid UTF-8, no byte-order mark (BOM), LF line endings only, and the existing single final LF. This is **not** generic JSON canonicalization: do not parse and reserialize JSON, reorder keys, change whitespace, or normalize any content other than CRLF pairs. Reject invalid UTF-8, a BOM, any remaining/bare CR, or a missing final LF. Hash the resulting UTF-8 bytes. Thus an LF checkout and a CRLF Windows checkout produce the same digest; any other byte change, including changing the AUD-only allowlist, changes the digest and requires a reviewed artifact update. The v1.0.0 manifest bytes, version and digest above remain unchanged.
+
+PowerShell 7 verification for a checked-out copy (set the path as needed):
+
+~~~powershell
+$path = 'docs/reference/currencies/marketnexa-currency-manifest-v1.0.0.json'
+$expected = 'ce52b8358d1905949b354ba005caac320694e0c6878d76e1d0932d4d18414bdf'
+$raw = [IO.File]::ReadAllBytes($path)
+if ($raw.Length -ge 3 -and $raw[0] -eq 0xEF -and $raw[1] -eq 0xBB -and $raw[2] -eq 0xBF) { throw 'UTF-8 BOM is not permitted' }
+$utf8 = [Text.UTF8Encoding]::new($false, $true)
+$text = $utf8.GetString($raw) # throws on invalid UTF-8
+$text = $text.Replace("`r`n", "`n")
+if ($text.Contains("`r")) { throw 'Bare CR is not permitted' }
+if (-not $text.EndsWith("`n")) { throw 'A final LF is required' }
+$canonical = $utf8.GetBytes($text)
+$actual = [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($canonical)).ToLowerInvariant()
+if ($actual -ne $expected) { throw "Manifest SHA-256 mismatch: $actual" }
+$actual
+~~~
+
+The verifier changes line endings only; it does not alter or write the file. Before consumer adoption, verify the committed LF blob and a synthetic CRLF rendering yield the same declared digest. The declared digest remains the SHA-256 of the canonical LF bytes, independent of core.autocrlf and checkout settings.
 
 No other code is present in v1.0.0. All other codes remain unsupported unless added through a separately reviewed and approved manifest version.
 
