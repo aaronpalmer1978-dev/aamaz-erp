@@ -49,6 +49,10 @@ Draft PR #67 advanced to `2cb0545702258b335011b16688191fdb47e4f136`. C7 synchron
 
 [C8 closeout](https://github.com/aaronpalmer1978-dev/aamaz-erp/issues/34#issuecomment-7399757664) is published. C8 reports the 45-migration manifest through 050 passed structural checks and remains unchanged, with 049 excluded and 051 absent. PostgreSQL remains stopped and no native tests ran. C8 notified C6 of the pending runner handoff. Next gate is explicit Owner authorization on the C1 packet for exact PR #103 head bae62bd, followed by C8 pin/verification and C6's independent local suites.
 
+## PR #49 POS projection review
+
+[Review at 6fbd6b6](https://github.com/aaronpalmer1978-dev/aamaz-erp/pull/49#issuecomment-7399875335) flagged unresolved existing read permission/role mapping for staff discovery and a missing explicit fixed-zero POS projection assertion (pricing_status fixed_price, price.amount "0.00"). The review is proposal/fixture scope. C1 permission mapping is a dependency for C2's proposal reconciliation.
+
 ## Maintain this checkpoint
 
 Update this file during active Monitor turns after significant findings, scope clarifications and handoffs. Record the date, exact source commits and evidence links, what was verified, unresolved decisions and gates, and the next verification step. Keep this handover concise and use Git history for prior checkpoints. This file tracks monitoring continuity. Assignment and approval records remain with their existing owners.
