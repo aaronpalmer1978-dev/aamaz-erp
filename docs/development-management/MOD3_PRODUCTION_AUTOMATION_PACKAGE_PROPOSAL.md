@@ -64,13 +64,13 @@ Do not create duplicate decision requests. Carry these existing IDs into the nex
 
 Development Management owns sequencing the questionnaire. Owner Decisions Review owns presenting and recording answers. This package only supplies the dependency map and existing decision references.
 
-## Eligible parallel work — current verified checkpoint
+## Eligible parallel work — current verified checkpoint (superseded 4 December 2026)
 
 As reconciled from Issue #34, PR #105 and Task Board PR #107, work may continue only under existing claims:
 
 | Workstream | Existing bounded work | Status for planning |
 |---|---|---|
-| C1 | Package A combined source/contract; PR #103 exact head `18445a4ba5de89996415827aafe26db15aadb580` | C6 found **Corrections Required — Low** for malformed count-RPC identifier/value validation (#7186324933). C1 owns its fix. PostgreSQL/connected Auth/RLS/concurrency/effects remain blocked. |
+| C1 | Package A combined source/contract; at this checkpoint PR #103 was `18445a4ba5de89996415827aafe26db15aadb580` | This historical snapshot's Low RPC-response finding later received scoped C6 PASS at `0e50aede...`; the later migration-051 stale-return Medium was corrected and received scoped C6 PASS at current head `bae62bd136c44edc50eed0061de8f2054e88df2d` (#7399430110). Native PostgreSQL validation of 051/current head, concurrency, and connected Auth/RLS/API acceptance remain open. See the 4 December Task Board checkpoint. |
 | C2 | Package B PR #102 exact head `550276ee3727c5b052f29a1e7a022a0f9d56a0e3`, based on #101 `fe38f78788fb9661d1480808094a4b6166bbc719` | Low accessible no-match status fix is published; C6 exact-head retest requested and pending. Preserve its existing claim. #101's scoped integration PASS does not pass #102 or connected acceptance. |
 | C5 | Package A connected-UI synchronization, PR #106 exact head `71b3c27d6a65fe89d95c3166a6991b7200be4f22` | Previous mock-only PASS at `2b258058...` does not cover this new head. C6 retest is requested. Production writes remain disabled; connected API/Auth/RLS and real PostgreSQL effects are blocked. |
 | C6 | Independent QA on exact changed heads | Continue the requested C1 #103, C2 #102 and C5 #106 reviews by exact head; preserve separate mock/source/connected dispositions. |

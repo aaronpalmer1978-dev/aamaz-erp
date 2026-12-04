@@ -5,11 +5,17 @@
 
 ## Current Development Productivity Reset — 26 November 2026
 
+### PR #103 QA and gate refresh — 4 December 2026
+
+PR #103 remains a draft at exact head `bae62bd136c44edc50eed0061de8f2054e88df2d`. Codex 6 recorded **PASS — scoped** for the migration-051 stale-post/return-for-recount correction at [PR #103 comment #7399430110](https://github.com/aaronpalmer1978-dev/aamaz-erp/pull/103#issuecomment-7399430110). The earlier malformed RPC-response Low and the subsequent stale-return Medium are retained in history; their respective corrections have scoped PASS evidence. The Task Board's 4 December checkpoint and the linked [Module 3 proposal](docs/development-management/MOD3_PRODUCTION_AUTOMATION_PACKAGE_PROPOSAL.md) now reflect this current status.
+
+This C6 result is sequential synthetic PGlite/PostgreSQL-WASM evidence, not native PostgreSQL replay or independent-session concurrency. C8's prior native PostgreSQL replay through migration 050 applies only to its older exact head/manifest; it did not apply migration 051. Native PostgreSQL replay/concurrency at the current head and connected API/Auth/PostgREST/RLS and acceptance remain open. Migration 049 remains excluded. No hosted/live data, merge or deployment was involved.
+
 ### Phase 1 primary programme and Module 3 planning update
 
 Owner primary programme direction is Shared Core + Mods 1–3, then controlled AAMAZ pilot (#7184895950). PR #105 `bccdf46dd3b5db5b78a9b46fe2e4939816eb224f` contains the Phase 1 P01–P08 Module 3 function plan; PR #107 `7877f49aae1c713103a5ca460b897520a6aa0401` is the current Task Board overlay and explicitly creates no new Ready row or claim. C7 consolidated those existing functions in [`MOD3_PRODUCTION_AUTOMATION_PACKAGE_PROPOSAL.md`](docs/development-management/MOD3_PRODUCTION_AUTOMATION_PACKAGE_PROPOSAL.md) for Development Management review. It proposes equipment/safety eligibility and non-posting plan snapshots first, then queue/release/scheduling, then actuals and failure/rework/quality. No implementer, claim or code authority was assigned.
 
-Owner decisions D-34 (#7185038203) and D-24/D-26/D-35 (#7185064361) are reflected as settled; D-16 is already resolved. D-36/D-37/D-39/D-40 remain the existing grouped Owner Decisions Review items; D-38/D-05 retain professional/accounting gates. No duplicate requests were created. Current published progress: C1 PR #103 `18445a4` has C6 Corrections Required — Low; C2 PR #102 `550276e` awaits C6 retest after its Low correction; C5 PR #106 `71b3c27` awaits exact-head C6 retest; C4 PR #93 `2289b2c` remains scoped PASS with no next authorized Ready item. Existing claims remain with their owners. Details and exact SHAs are in the top Phase 1 reconciliation section of the Task Board.
+Owner decisions D-34 (#7185038203) and D-24/D-26/D-35 (#7185064361) are reflected as settled; D-16 is already resolved. D-36/D-37/D-39/D-40 remain the existing grouped Owner Decisions Review items; D-38/D-05 retain professional/accounting gates. No duplicate requests were created. **Historical 26 November status:** C1 PR #103 `18445a4` had C6 Corrections Required — Low; this is superseded by the 4 December exact-head refresh above. C2 PR #102 `550276e` awaited C6 retest after its Low correction; C5 PR #106 `71b3c27` awaited exact-head C6 retest; C4 PR #93 `2289b2c` remained scoped PASS with no next authorized Ready item. Existing claims remain with their owners. Current #103 details and gates are in the top Task Board refresh section.
 
 ### Core Permissions Enhancement — approval and design package update
 
