@@ -18,6 +18,12 @@ The Monitor independently verifies progress, QA evidence, blockers, dependencies
 - On 4 December the Owner supplied C9’s resumed management response. C9 confirmed C1 owns the migration 051 correction and regression evidence. C6 owns independent review of the corrected commit and will run MigrationReplay, Database and Concurrency once the corrected commit and manifest are approved, using a clean detached worktree and separate database set. C8 supplies the local infrastructure and resource controls. The infrastructure handover can close; independent database validation remains open. No new business-policy decision is needed.
 - [C8 infrastructure handover](https://github.com/aaronpalmer1978-dev/aamaz-erp/issues/34#issuecomment-7189575318) is published. The isolated PostgreSQL instance was stopped at handover; independent replay, database acceptance and concurrency remained outstanding. C8 reported its exit conditions were still open.
 
+## C9 restart list — 4 December, 10:59 am Perth
+
+Owner-supplied C9 coordination update. C1 prepares the PR #103 exact-commit sign-off and proposed manifest; C2 advances the PR #49 Services Catalog proposal only; C5 syncs PR #106 to PR #103 at bae62bd with writes disabled and requests targeted C6 review; C7 reconciles PR #67/#107 planning records; C8 closes the infrastructure handover. C3/C4 have no current assignment. C6 can review C5’s sync once published.
+
+Migration 051 is not approved for native replay. Sequence: C1 technical sign-off on exact commit bae62bd136c44edc50eed0061de8f2054e88df2d and proposed manifest, then Business Owner authorization for isolated testing, then C8 pins and verifies the approved local manifest (049 excluded), then C6 runs MigrationReplay → Database → Concurrency in a separate disposable set. The gate applies to these suites; C5’s UI/mock work can proceed.
+
 ## Maintain this checkpoint
 
 Update this file during active Monitor turns after significant findings, scope clarifications and handoffs. Record the date, exact source commits and evidence links, what was verified, unresolved decisions and gates, and the next verification step. Keep this handover concise and use Git history for prior checkpoints. This file tracks monitoring continuity. Assignment and approval records remain with their existing owners.
