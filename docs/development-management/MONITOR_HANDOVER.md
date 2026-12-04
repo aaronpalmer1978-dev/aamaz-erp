@@ -97,6 +97,10 @@ Draft PR #67 advanced to `2cb0545702258b335011b16688191fdb47e4f136`. C7 synchron
 
 [C1 published migration 052](https://github.com/aaronpalmer1978-dev/aamaz-erp/issues/34#issuecomment-7402263365) at verified draft PR #103 head 210806ce1c090e90fd32fdbde0d258320a3d4636. Await verified 47-entry manifest (049 excluded) and runner handoff before independent native retest; preserve failed set c6qa20261204c. [C2 status](https://github.com/aaronpalmer1978-dev/aamaz-erp/issues/34#issuecomment-7402711400) records Services review completion and open contract prerequisites; no new proposal changes or tests were reported.
 
+## Services brief delivered — 4 December
+
+[C2 contract-readiness brief](https://github.com/aaronpalmer1978-dev/aamaz-erp/issues/34#issuecomment-7402752334) is posted for C9 coordination. Bounded fixed-price contract review can be considered; currency/precision, non-fixed UOM, Mod 7 tax/display and shared-contract approval remain open. C4, C5 and C7 reported standby for eligible work. Services changes and Stocktake test execution remain separate.
+
 ## Maintain this checkpoint
 
 Update this file during active Monitor turns after significant findings, scope clarifications and handoffs. Record the date, exact source commits and evidence links, what was verified, unresolved decisions and gates, and the next verification step. Keep this handover concise and use Git history for prior checkpoints. This file tracks monitoring continuity. Assignment and approval records remain with their existing owners.
