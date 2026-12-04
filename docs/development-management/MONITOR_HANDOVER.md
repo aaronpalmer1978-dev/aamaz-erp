@@ -83,6 +83,10 @@ Draft PR #67 advanced to `2cb0545702258b335011b16688191fdb47e4f136`. C7 synchron
 
 [Draft PR #107](https://github.com/aaronpalmer1978-dev/aamaz-erp/pull/107) is at `9cacb64c350173282f448efcacf83896742c3940`, superseding the earlier RAM status. [Owner authorization](https://github.com/aaronpalmer1978-dev/aamaz-erp/issues/34#issuecomment-7402168249) covers C1's correction and isolated C6 retest. C9 reports both handoffs sent and the Owner confirms C1 is running. C6 waits for the corrected commit, then uses a fresh unused set after resource preflight to verify one successful post, one idempotent replay, and final movement count and balance. Preserve c6qa20261204c and keep migration 049 excluded.
 
+## Services v0.6 QA — 4 December, 1:36 pm Perth
+
+[C6 scoped proposal/fixture PASS](https://github.com/aaronpalmer1978-dev/aamaz-erp/pull/49#issuecomment-7402548407) at 77b6a09d3bee928097203eea2b7c5413da9e2090: Services Contract 13/13, Master Data 10/10, diff check passed. Shared contract approval, runtime acceptance, currency configuration and precision beyond two decimals, non-fixed UOM, tax/display remain open. C4 POS confirmation was requested separately.
+
 ## Maintain this checkpoint
 
 Update this file during active Monitor turns after significant findings, scope clarifications and handoffs. Record the date, exact source commits and evidence links, what was verified, unresolved decisions and gates, and the next verification step. Keep this handover concise and use Git history for prior checkpoints. This file tracks monitoring continuity. Assignment and approval records remain with their existing owners.
