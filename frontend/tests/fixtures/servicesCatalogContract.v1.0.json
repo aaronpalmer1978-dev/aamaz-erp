@@ -46,7 +46,7 @@
     "owner_approved_currency_scope_comment": 7409156030,
     "manifest_hash_sha256": "ce52b8358d1905949b354ba005caac320694e0c6878d76e1d0932d4d18414bdf",
     "manifest_hash_basis": "strict_utf8_no_bom_canonical_lf_crlf_pairs_normalized_only",
-    "manifest_hash_portability_status": "c1_rule_published_c6_core_artifact_retest_pending",
+    "manifest_hash_portability_status": "c6_passed_pr108_f949192",
     "currency_registry_core_pr108_head": "f94919205b97918bdea79b844ed1fe67a137f464"
   },
   "tenantA": {
@@ -163,7 +163,7 @@
     ],
     "manifest_hash_basis": "strict_utf8_no_bom_canonical_lf_crlf_pairs_normalized_only",
     "windows_checkout_raw_bytes_may_differ": true,
-    "portability_gate": "c1_rule_published_on_f949192_c6_core_artifact_retest_pending",
+    "portability_gate": "c6_passed_pr108_f949192",
     "core_pr108_head": "f94919205b97918bdea79b844ed1fe67a137f464",
     "manifest_git_blob_oid": "874c9263a923f1e0a4c6f42ed70c50dca959d617"
   },
