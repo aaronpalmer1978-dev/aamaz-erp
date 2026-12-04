@@ -48,6 +48,8 @@ test('approved zero-price rule distinguishes an explicit free fixed price from m
 
 test('free fixed price appears in the POS projection as a fixed 0.00 price', () => {
   const free = contract.freePricePosProjection
+  assert.equal(free.is_active, true)
+  assert.equal(free.visibility, 'point_of_sale')
   assert.equal(free.pricing_status, 'fixed_price')
   assert.equal(free.price.amount, '0.00')
   assert.equal(typeof free.price.amount, 'string')
@@ -61,17 +63,66 @@ test('quote-required discovery is distinct from a zero-price service', () => {
   assert.equal(quote.visibility, 'point_of_sale')
   assert.equal(quote.pricing_status, 'quote_required')
   assert.equal(quote.price, null)
-  assert.equal(contract.quoteRequiredBehavior.staff_discovery_access, 'conditional_on_c1_confirmed_existing_read_grant')
-  assert.equal(contract.quoteRequiredBehavior.permission_mapping_status, 'pending_c1_confirmation')
-  assert.deepEqual(contract.quoteRequiredBehavior.candidate_existing_read_grants, ['inventory_products:view', 'sales_markets:view'])
+  assert.equal(contract.quoteRequiredBehavior.staff_discovery_permission, 'sales_markets:view')
+  assert.equal(contract.quoteRequiredBehavior.staff_can_discover_when_granted, true)
   assert.equal(contract.quoteRequiredBehavior.fixed_price_checkout_allowed, false)
+  assert.equal(contract.posDiscoveryDenial.http_status, 403)
+  assert.equal(contract.posDiscoveryDenial.reason, 'missing_sales_markets_view')
 })
 
-test('proposal uses existing generic permissions and leaves price selection/conflicts gated', () => {
+test('proposal uses only C1-confirmed existing module/action grants', () => {
   assert.equal(contract.metadata.permission_model, 'existing_generic_module_action_registry')
   assert.equal(contract.metadata.new_permission_keys_proposed, false)
-  assert.equal(contract.metadata.effective_price_selection, 'proposal_pending_codex1_review')
-  assert.equal(contract.metadata.price_conflict_handling, 'proposal_pending_codex1_review')
+  assert.deepEqual(contract.permissionGrants, {
+    managementCatalogRead: 'inventory_products:view',
+    serviceDefinitionCreate: 'inventory_products:create',
+    serviceDefinitionEditArchive: 'inventory_products:edit',
+    priceCurrentHistoryRead: 'inventory_products:view',
+    priceCreateRevise: ['inventory_products:view', 'inventory_products:edit'],
+    posDiscovery: 'sales_markets:view',
+    new_permission_keys_proposed: false,
+    service_table_readable_with_pos_grant_only: false,
+  })
+  assert.equal(contract.existingRoleDefaults.admin_has_catalog_write_default, false)
+  assert.equal(contract.existingRoleDefaults.manager_has_catalog_write_default, false)
+  assert.equal(contract.existingRoleDefaults.staff_has_catalog_write_default, false)
+  assert.equal(contract.existingRoleDefaults.admin_manager_staff_have_existing_inventory_view_default, true)
+  assert.equal(contract.existingRoleDefaults.admin_manager_staff_have_existing_pos_view_default, true)
+  assert.equal(contract.existingRoleDefaults.owner_controlled_explicit_grants_supported, true)
+  assert.equal(contract.permissionGrants.service_table_readable_with_pos_grant_only, false)
+})
+
+test('C1 money, date, revision, retry and conflict mechanics are captured while currency stays open', () => {
+  const rules = contract.priceWriteRules
+  assert.equal(rules.database_type, 'numeric(14,2)')
+  assert.equal(rules.minimum, '0.00')
+  assert.equal(rules.maximum, '999999999999.99')
+  assert.equal(rules.decimal_places_max, 2)
+  assert.equal(rules.response_scale, 2)
+  assert.equal(rules.write_date_rule, 'effective_on_gte_current_date')
+  assert.equal(rules.reject_exponent_nan_infinity_negative_binary_float, true)
+  assert.equal(rules.currency_source, 'canonical_tenant_setting_unresolved')
+  assert.equal(rules.snapshot_currency_per_version, true)
+
+  const chain = contract.revisionIntegrity
+  assert.equal(chain.same_business_service_effective_date, true)
+  assert.equal(chain.one_root_per_business_service_date, true)
+  assert.equal(chain.one_child_per_predecessor, true)
+  assert.equal(chain.lock_strategy, 'transaction_advisory_business_service_date')
+  assert.equal(chain.unique_constraint_race_guard, true)
+  assert.equal(chain.same_key_same_fingerprint_replayed, true)
+  assert.equal(chain.same_key_changed_fingerprint_conflict, true)
+  assert.equal(chain.conflict_response, '409_generic_reload')
+
+  assert.equal(contract.metadata.currency_source_status, 'canonical_tenant_setting_unconfirmed')
+  assert.equal(contract.metadata.multi_minor_unit_currency_support, 'not_established')
+  assert.equal(contract.metadata.price_basis_fixed_only_for_executable_consumers, true)
+  assert.equal(contract.metadata.non_fixed_uom_status, 'open')
+})
+
+test('effective-date selection records the C1 response but shared approval remains pending', () => {
+  assert.equal(contract.metadata.effective_price_selection, 'c1_technical_response_incorporated')
+  assert.equal(contract.metadata.price_conflict_handling, 'c1_technical_response_incorporated')
   assert.equal(contract.metadata.tax_owner, 'Mod 7 (Tax)')
   assert.equal(contract.metadata.codex_7_role, 'Development Planner')
   const selection = contract.effectivePriceSelectionProposal
@@ -80,7 +131,8 @@ test('proposal uses existing generic permissions and leaves price selection/conf
   assert.equal(selection.revision_selection, 'terminal_revision_for_selected_date')
   assert.equal(selection.duplicate_root_status, 409)
   assert.equal(selection.ambiguous_revision_status, 409)
-  assert.equal(selection.codex1_approval, 'pending')
+  assert.equal(selection.codex1_technical_response, 'incorporated_from_7400067222')
+  assert.equal(selection.shared_contract_approval, 'pending')
 })
 
 test('cross-tenant reference example uses a distinct tenant and remains a denial case', () => {
@@ -91,7 +143,7 @@ test('cross-tenant reference example uses a distinct tenant and remains a denial
   assert.equal(denial.discloses_foreign_existence, false)
 })
 
-test('authorization failures are denied without asserting unresolved role defaults', () => {
+test('authorization denial examples do not leak role or tenant data', () => {
   assert.deepEqual(contract.authorizationDenials.map((denial) => denial.http_status), [401, 403, 403])
   assert.deepEqual(contract.authorizationDenials.map((denial) => denial.reason), [
     'unauthenticated', 'no_active_membership', 'missing_module_view_permission',
@@ -103,10 +155,10 @@ test('the contract fixture declares synthetic-only and non-production scope', ()
   assert.equal(contract.metadata.synthetic_only, true)
   assert.equal(contract.metadata.runtime_implementation_present, false)
   assert.equal(contract.metadata.posting_authorized, false)
-  assert.equal(contract.metadata.version, '0.5')
+  assert.equal(contract.metadata.version, '0.6')
   assert.deepEqual(contract.metadata.supported_visibility, ['internal', 'point_of_sale'])
   assert.equal(contract.metadata.supported_visibility.includes('public_catalog'), false)
-  assert.equal(contract.metadata.service_read_permission_mapping, 'pending_c1_confirmation')
+  assert.equal(contract.metadata.service_read_permission_mapping, 'confirmed_by_c1_response_7400067222')
   assert.equal(contract.metadata.new_permission_keys_proposed, false)
 })
 

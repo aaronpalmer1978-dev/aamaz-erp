@@ -1,18 +1,23 @@
 {
   "metadata": {
     "status": "proposal-fixture",
-    "version": "0.5",
+    "version": "0.6",
     "supported_visibility": ["internal", "point_of_sale"],
     "synthetic_only": true,
     "runtime_implementation_present": false,
     "posting_authorized": false,
     "permission_model": "existing_generic_module_action_registry",
     "new_permission_keys_proposed": false,
-    "service_read_permission_mapping": "pending_c1_confirmation",
+    "service_read_permission_mapping": "confirmed_by_c1_response_7400067222",
+    "currency_source_status": "canonical_tenant_setting_unconfirmed",
+    "currency_snapshot_per_price_version": true,
+    "multi_minor_unit_currency_support": "not_established",
+    "price_basis_fixed_only_for_executable_consumers": true,
+    "non_fixed_uom_status": "open",
     "zero_price_eligibility": "approved_explicit_free_fixed_price",
     "quote_required_policy": "approved_staff_discovery_fixed_checkout_waits_for_price",
-    "effective_price_selection": "proposal_pending_codex1_review",
-    "price_conflict_handling": "proposal_pending_codex1_review",
+    "effective_price_selection": "c1_technical_response_incorporated",
+    "price_conflict_handling": "c1_technical_response_incorporated",
     "tax_owner": "Mod 7 (Tax)",
     "codex_7_role": "Development Planner"
   },
@@ -44,8 +49,8 @@
     "sub_category": "Small items",
     "visibility": "point_of_sale",
     "is_active": true,
-    "created_at": "2026-11-17T08:00:00Z",
-    "updated_at": "2026-11-17T08:00:00Z"
+    "created_at": "2026-12-04T08:00:00Z",
+    "updated_at": "2026-12-04T08:00:00Z"
   },
   "posProjection": {
     "id": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
@@ -57,7 +62,7 @@
     "visibility": "point_of_sale",
     "price": {
       "id": "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
-      "effective_on": "2026-11-17",
+      "effective_on": "2026-12-04",
       "amount": "45.00",
       "currency_code": "AUD",
       "price_basis": "fixed"
@@ -73,14 +78,14 @@
     "pricing_status": "fixed_price",
     "price": {
       "id": "ffffffff-ffff-4fff-8fff-ffffffffffff",
-      "effective_on": "2026-11-17",
+      "effective_on": "2026-12-04",
       "amount": "0.00",
       "currency_code": "AUD",
       "price_basis": "fixed"
     }
   },
   "priceRequest": {
-    "effective_on": "2026-11-17",
+    "effective_on": "2026-12-04",
     "amount": "45.00",
     "currency_code": "AUD",
     "price_basis": "fixed",
@@ -103,31 +108,75 @@
     "price": null
   },
   "quoteRequiredBehavior": {
-    "staff_discovery_access": "conditional_on_c1_confirmed_existing_read_grant",
-    "candidate_existing_read_grants": ["inventory_products:view", "sales_markets:view"],
-    "permission_mapping_status": "pending_c1_confirmation",
+    "staff_discovery_permission": "sales_markets:view",
+    "staff_can_discover_when_granted": true,
     "fixed_price_checkout_allowed": false
   },
+  "posDiscoveryDenial": {
+    "http_status": 403,
+    "reason": "missing_sales_markets_view"
+  },
+  "permissionGrants": {
+    "managementCatalogRead": "inventory_products:view",
+    "serviceDefinitionCreate": "inventory_products:create",
+    "serviceDefinitionEditArchive": "inventory_products:edit",
+    "priceCurrentHistoryRead": "inventory_products:view",
+    "priceCreateRevise": ["inventory_products:view", "inventory_products:edit"],
+    "posDiscovery": "sales_markets:view",
+    "new_permission_keys_proposed": false,
+    "service_table_readable_with_pos_grant_only": false
+  },
+  "existingRoleDefaults": {
+    "owner_has_registered_actions": true,
+    "admin_has_catalog_write_default": false,
+    "manager_has_catalog_write_default": false,
+    "staff_has_catalog_write_default": false,
+    "admin_manager_staff_have_existing_inventory_view_default": true,
+    "admin_manager_staff_have_existing_pos_view_default": true,
+    "owner_controlled_explicit_grants_supported": true
+  },
+  "priceWriteRules": {
+    "database_type": "numeric(14,2)",
+    "minimum": "0.00",
+    "maximum": "999999999999.99",
+    "decimal_places_max": 2,
+    "response_scale": 2,
+    "write_date_rule": "effective_on_gte_current_date",
+    "reject_exponent_nan_infinity_negative_binary_float": true,
+    "currency_source": "canonical_tenant_setting_unresolved",
+    "snapshot_currency_per_version": true
+  },
+  "revisionIntegrity": {
+    "same_business_service_effective_date": true,
+    "one_root_per_business_service_date": true,
+    "one_child_per_predecessor": true,
+    "lock_strategy": "transaction_advisory_business_service_date",
+    "unique_constraint_race_guard": true,
+    "same_key_same_fingerprint_replayed": true,
+    "same_key_changed_fingerprint_conflict": true,
+    "conflict_response": "409_generic_reload"
+  },
   "effectivePriceSelectionProposal": {
-    "as_of": "2026-11-20",
+    "as_of": "2026-12-04",
     "eligible_effective_on_rule": "less_than_or_equal_to_as_of",
     "primary_order": "effective_on_descending",
     "revision_selection": "terminal_revision_for_selected_date",
     "duplicate_root_status": 409,
     "ambiguous_revision_status": 409,
-    "codex1_approval": "pending"
+    "codex1_technical_response": "incorporated_from_7400067222",
+    "shared_contract_approval": "pending"
   },
   "price": {
     "id": "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
     "business_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
     "service_id": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
-    "effective_on": "2026-11-17",
+    "effective_on": "2026-12-04",
     "amount": "45.00",
     "currency_code": "AUD",
     "price_basis": "fixed",
     "tax_treatment_ref": null,
     "supersedes_price_id": null,
-    "created_at": "2026-11-17T08:05:00Z"
+    "created_at": "2026-12-04T08:05:00Z"
   },
   "crossTenantAttempt": {
     "business_id": "dddddddd-dddd-4ddd-8ddd-dddddddddddd",
