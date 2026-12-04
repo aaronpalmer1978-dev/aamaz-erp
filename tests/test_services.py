@@ -2,7 +2,6 @@ import asyncio
 import hashlib
 import json
 from datetime import date
-from pathlib import Path
 from uuid import UUID
 
 import httpx
@@ -214,7 +213,7 @@ def test_service_price_request_accepts_free_string_but_rejects_float_exponent_cu
             services.ServicePriceCreate(**body)
 
 
-def test_currency_manifest_parser_pins_shape_checksum_and_fail_closed():
+def test_currency_manifest_parser_pins_shape_checksum_and_loader_accepts_matching_file(tmp_path, monkeypatch):
     manifest = {
         'manifest_schema_version': 1,
         'manifest_version': '1.0.0',
@@ -226,6 +225,12 @@ def test_currency_manifest_parser_pins_shape_checksum_and_fail_closed():
     expected = hashlib.sha256(raw).hexdigest()
     assert services.parse_currency_manifest(raw, expected) == {'AUD': 2}
     assert services.parse_currency_manifest(raw.replace(b'\n', b'\r\n'), expected) == {'AUD': 2}
+    manifest_path = tmp_path / 'synthetic-currency-manifest.json'
+    manifest_path.write_bytes(raw)
+    parser = services.parse_currency_manifest
+    monkeypatch.setattr(services, 'parse_currency_manifest', lambda content: parser(content, expected))
+    assert services.load_currency_manifest(manifest_path) == {'AUD': 2}
+    monkeypatch.setattr(services, 'parse_currency_manifest', parser)
     with pytest.raises(ValueError):
         services.parse_currency_manifest(raw + b'\n', expected)
     with pytest.raises(ValueError):
@@ -236,9 +241,11 @@ def test_currency_manifest_parser_pins_shape_checksum_and_fail_closed():
         services.parse_currency_manifest(unsupported, hashlib.sha256(unsupported).hexdigest())
 
 
-def test_currency_resolution_fails_closed_when_pinned_manifest_is_not_in_base():
+def test_currency_resolution_fails_closed_when_injected_manifest_path_is_missing(tmp_path):
+    missing_path = tmp_path / 'missing-synthetic-manifest.json'
+    assert not missing_path.exists()
     with pytest.raises(Exception) as error:
-        services.load_currency_manifest(Path('missing-synthetic-manifest.json'))
+        services.load_currency_manifest(missing_path)
     assert getattr(error.value, 'status_code', None) == 503
 
 
