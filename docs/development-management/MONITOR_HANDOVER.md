@@ -101,6 +101,10 @@ Draft PR #67 advanced to `2cb0545702258b335011b16688191fdb47e4f136`. C7 synchron
 
 [C2 contract-readiness brief](https://github.com/aaronpalmer1978-dev/aamaz-erp/issues/34#issuecomment-7402752334) is posted for C9 coordination. Bounded fixed-price contract review can be considered; currency/precision, non-fixed UOM, Mod 7 tax/display and shared-contract approval remain open. C4, C5 and C7 reported standby for eligible work. Services changes and Stocktake test execution remain separate.
 
+## Services v0.8 and Stocktake preflight
+
+[C6 Services v0.8 scoped PASS](https://github.com/aaronpalmer1978-dev/aamaz-erp/pull/49#issuecomment-7408864307), 46/46 at 9bf32abd983e373bb3a9410d66cd4103dede9ff1. [C1 provenance follow-up](https://github.com/aaronpalmer1978-dev/aamaz-erp/issues/34#issuecomment-7408887389) found no authoritative Core registry; C9 coordination precedes final shared-contract and implementation approval. [C6 Stocktake preflight](https://github.com/aaronpalmer1978-dev/aamaz-erp/pull/103#issuecomment-7408609803) blocked at 0.39 GiB versus 2.0 GiB for fresh Replay setup. C8 handoff verified at 2c788de; candidate set f unused, prior c/d/e preserved, no suites run.
+
 ## Maintain this checkpoint
 
 Update this file during active Monitor turns after significant findings, scope clarifications and handoffs. Record the date, exact source commits and evidence links, what was verified, unresolved decisions and gates, and the next verification step. Keep this handover concise and use Git history for prior checkpoints. This file tracks monitoring continuity. Assignment and approval records remain with their existing owners.
