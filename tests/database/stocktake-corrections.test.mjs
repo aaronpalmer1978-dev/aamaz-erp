@@ -183,6 +183,9 @@ try {
   await asUser('authenticated', admin,
     'SELECT public.aamaz_review_stocktake_v2($1,$2,$3,$4,NULL,$5)',
     [business, correction2Id, 'return', 'Stock moved after correction count; recount before posting.', 'correction-two-return']);
+  check('reviewed stale stocktake can be returned after a global stock revision changes',
+    (await db.query(`SELECT status FROM public.business_stocktakes WHERE business_id=$1 AND id=$2`,
+      [business, correction2Id])).rows[0].status === 'returned');
   await asUser('authenticated', staff,
     'SELECT public.aamaz_save_stocktake_count_v2($1,$2,$3,NULL,$4,$5)',
     [business, correction2Id, correction2Line, 8, 'correction-two-recount']);

@@ -87,10 +87,12 @@ BEGIN
 
   IF v_take.status='reviewed' AND p_decision='return' AND NOT (
     EXISTS(SELECT 1 FROM public.business_stocktake_lines l
+      LEFT JOIN public.business_stock_control s ON s.business_id=l.business_id AND s.inventory_item_id=l.inventory_item_id
       LEFT JOIN public.business_stock_location_balances b ON b.business_id=l.business_id
         AND b.location_id=l.location_id AND b.inventory_item_id=l.inventory_item_id
       WHERE l.business_id=p_business_id AND l.stocktake_id=p_stocktake_id AND l.counted_quantity IS NOT NULL
-        AND (b.inventory_item_id IS NULL OR b.stock_revision IS DISTINCT FROM l.baseline_location_revision
+        AND (s.inventory_item_id IS NULL OR s.stock_revision IS DISTINCT FROM l.baseline_revision
+          OR b.inventory_item_id IS NULL OR b.stock_revision IS DISTINCT FROM l.baseline_location_revision
           OR public.aamaz_stocktake_reserved_quantity(p_business_id,l.inventory_item_id,l.location_id)
              IS DISTINCT FROM l.baseline_reserved_quantity))
     OR EXISTS(SELECT 1 FROM public.business_stocktake_aggregate_observations o
