@@ -2,11 +2,11 @@
 
 ## Source and ownership
 
-- C1 combined baseline synchronized into this branch: `18445a4ba5de89996415827aafe26db15aadb580` (PR #103).
+- C1 combined baseline synchronized into this branch: `bae62bd136c44edc50eed0061de8f2054e88df2d` (PR #103).
 - C5 reviewed starting head: `2b2580585c2bdb3c7728e2fe661753b098f0ff8d` (PR #106); changes are layered on it without rewriting history.
 - Pinned contract: `docs/contracts/MARKETNEXA_SHARED_CONTRACTS_P1.md`, §4.
 - C5 owns the Stocktake UI, HTTP adapter consumption, workflow presentation and frontend tests. C1 owns routes, API, security, migrations and database contracts. C6 owns independent QA.
-- Migration 049 remains excluded.
+- Migration 051 is inherited from C1's combined baseline; C5 adds no migrations. Migration 049 remains excluded.
 
 ## Integrated C1 read contract
 
@@ -36,4 +36,4 @@ Run from `frontend`:
 
 ## Remaining independent gates
 
-C6 must review the exact updated PR #106 head. Connected local Auth/PostgREST, real PostgreSQL persistent-stock effects, role parity and any connected authorization acceptance remain gated until C6 confirms the applicable prerequisites. Production mutations, hosted/live access, migration 049, merge and deployment remain outside this work.
+C6 must review the exact updated PR #106 head. Connected local Auth/PostgREST, real PostgreSQL persistent-stock effects through migration 051, role parity and any connected authorization acceptance remain gated until C6 confirms the applicable prerequisites. Production mutations, hosted/live access, migration 049, merge and deployment remain outside this work.
