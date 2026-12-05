@@ -176,3 +176,4 @@ def test_profile_read_never_infers_tax_collection_from_legacy_flag(monkeypatch):
 
     assert response.status_code == 200
     assert response.json()['tax_collection_enabled'] is False
+    assert 'gst_registered' not in response.json()

@@ -21,7 +21,6 @@ type SettingsRecord = {
   suburb: string | null
   state_region: string | null
   postcode: string | null
-  gst_registered: boolean
   registration_status: string | null
   registration_effective_from: string | null
   tax_collection_enabled: boolean

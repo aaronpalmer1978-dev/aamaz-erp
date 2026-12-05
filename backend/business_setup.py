@@ -277,6 +277,9 @@ async def read_business_profile(
     if len(business_rows) != 1 or len(settings_rows) != 1:
         raise HTTPException(status_code=404, detail='Business profile unavailable')
     result = {**business_rows[0], **settings_rows[0]}
+    # The legacy boolean is a derived compatibility field. Do not expose it as
+    # the authoritative registration/collection state in the profile API.
+    result.pop('gst_registered', None)
     result.update({
         'registration_status': None,
         'registration_effective_from': None,
@@ -299,7 +302,7 @@ async def _read_identity_and_settings(business_id: UUID, token: str) -> tuple[li
         'id': f'eq.{business_id}', 'limit': '1',
     })
     settings = await read_rows('business_settings', token, {
-        'select': 'business_id,abn,contact_email,contact_phone,website,address_line_1,address_line_2,suburb,state_region,postcode,gst_registered,invoice_prefix,invoice_due_days,invoice_notes',
+        'select': 'business_id,abn,contact_email,contact_phone,website,address_line_1,address_line_2,suburb,state_region,postcode,invoice_prefix,invoice_due_days,invoice_notes',
         'business_id': f'eq.{business_id}', 'limit': '1',
     })
     return businesses, settings
