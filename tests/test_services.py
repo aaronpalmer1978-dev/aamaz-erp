@@ -2,6 +2,7 @@ import asyncio
 import hashlib
 import json
 from datetime import date
+from pathlib import Path
 from uuid import UUID
 
 import httpx
@@ -249,8 +250,10 @@ def test_currency_resolution_fails_closed_when_injected_manifest_path_is_missing
     assert getattr(error.value, 'status_code', None) == 503
 
 
-def test_pos_route_is_specific_and_fails_closed_until_manifest_is_integrated(monkeypatch):
+def test_pos_route_fails_closed_when_manifest_loader_path_is_missing(monkeypatch, tmp_path):
     stub_permission_queries(monkeypatch)
+    missing_path = tmp_path / 'missing-pos-currency-manifest.json'
+    monkeypatch.setattr(services, 'MANIFEST_RELATIVE_PATH', missing_path)
     rpc_called = False
 
     async def unexpected_rpc(*args, **kwargs):
