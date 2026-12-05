@@ -1,3 +1,4 @@
+import asyncio
 import json
 from pathlib import Path
 
@@ -273,3 +274,150 @@ def test_duplicate_product_response_is_sanitized(monkeypatch):
         )
     assert response.status_code == 409
     assert response.json()['detail'] == 'Product request rejected'
+
+
+@pytest.mark.parametrize(('value', 'expected'), [
+    ('12', '12.00'), ('12.5', '12.50'), ('12.50', '12.50'),
+])
+def test_manual_gross_amount_normalizes_to_two_decimal_places(value, expected):
+    assert products.ProductManualGrossAmount(gross_amount_aud=value).gross_amount_aud == expected
+
+
+@pytest.mark.parametrize('value', [
+    '0', '0.00', '-1.00', '1.001', '1e2', '1,25', '1000000000000.00', 12.5, None,
+])
+def test_manual_gross_amount_rejects_zero_invalid_precision_and_non_string_values(value):
+    with pytest.raises(ValidationError):
+        products.ProductManualGrossAmount(gross_amount_aud=value)
+
+
+def test_postgrest_numeric_json_is_returned_as_an_exact_decimal_string(monkeypatch):
+    captured = {}
+    class Response:
+        status_code = 200
+        text = '[{"id":"price-id","gross_amount_aud":999999999999.99,"currency_code":"AUD"}]'
+    class Client:
+        def __init__(self, **kwargs): pass
+        async def __aenter__(self): return self
+        async def __aexit__(self, *args): return None
+        async def request(self, method, url, **kwargs):
+            captured.update(method=method, url=url, **kwargs)
+            return Response()
+    monkeypatch.setattr(products.httpx, 'AsyncClient', Client)
+    result = asyncio.run(products.manual_gross_price_request('GET', BUSINESS, OTHER, 'test-token'))
+    assert result[0]['gross_amount_aud'] == '999999999999.99'
+    assert captured['url'].endswith('/rest/v1/business_product_manual_gross_prices')
+    assert captured['params']['business_id'] == f'eq.{BUSINESS}'
+    assert captured['params']['product_id'] == f'eq.{OTHER}'
+
+
+def test_manual_gross_save_uses_tenant_product_upsert_and_authenticated_token(monkeypatch):
+    captured = {}
+    class Response:
+        status_code = 201
+        text = '[{"gross_amount_aud":18.70,"currency_code":"AUD"}]'
+    class Client:
+        def __init__(self, **kwargs): pass
+        async def __aenter__(self): return self
+        async def __aexit__(self, *args): return None
+        async def request(self, method, url, **kwargs):
+            captured.update(method=method, url=url, **kwargs)
+            return Response()
+    monkeypatch.setattr(products.httpx, 'AsyncClient', Client)
+    result = asyncio.run(products.manual_gross_price_request(
+        'POST', BUSINESS, OTHER, 'synthetic-owner-jwt', gross_amount_aud='18.70',
+    ))
+    assert result[0]['gross_amount_aud'] == '18.70'
+    assert captured['headers']['Authorization'] == 'Bearer synthetic-owner-jwt'
+    assert captured['headers']['Prefer'] == 'resolution=merge-duplicates,return=representation'
+    assert captured['params']['on_conflict'] == 'business_id,product_id'
+    assert captured['json'] == {
+        'business_id': BUSINESS, 'product_id': OTHER, 'gross_amount_aud': '18.70', 'currency_code': 'AUD',
+    }
+
+
+def test_owner_can_reload_manual_gross_amount_with_exact_saved_string(monkeypatch):
+    set_context('owner')
+    product_rows(monkeypatch)
+    async def query_business(table, token, params, **kwargs):
+        assert (table, token, params['id']) == ('businesses', 'test-token', f'eq.{BUSINESS}')
+        return [{'id': BUSINESS, 'currency_code': 'AUD'}]
+    async def product_request(method, business_id, token, **kwargs):
+        assert (method, str(business_id), token, str(kwargs['product_id'])) == ('GET', BUSINESS, 'test-token', OTHER)
+        assert kwargs['params'] == {'select': 'id', 'limit': '2'}
+        return [{'id': OTHER}]
+    async def amount_request(method, business_id, product_id, token, **kwargs):
+        assert (method, str(business_id), str(product_id), token) == ('GET', BUSINESS, OTHER, 'test-token')
+        return [{'gross_amount_aud': '12.50', 'currency_code': 'AUD'}]
+    monkeypatch.setattr(products, 'query_rows', query_business)
+    monkeypatch.setattr(products, 'product_request', product_request)
+    monkeypatch.setattr(products, 'manual_gross_price_request', amount_request)
+    with TestClient(main.app) as client:
+        response = client.request('GET', f'/api/business/{BUSINESS}/products/{OTHER}/manual-gross-amount')
+    assert response.status_code == 200
+    assert response.json()['amount']['gross_amount_aud'] == '12.50'
+    assert response.json()['amount']['currency_code'] == 'AUD'
+
+
+def test_owner_saves_only_tax_neutral_manual_gross_amount(monkeypatch):
+    set_context('owner')
+    product_rows(monkeypatch)
+    calls = []
+    async def query_business(*args, **kwargs):
+        return [{'id': BUSINESS, 'currency_code': 'AUD'}]
+    async def product_request(*args, **kwargs):
+        return [{'id': OTHER}]
+    async def amount_request(method, business_id, product_id, token, **kwargs):
+        calls.append((method, str(business_id), str(product_id), token, kwargs))
+        return [{'gross_amount_aud': kwargs['gross_amount_aud'], 'currency_code': 'AUD'}]
+    monkeypatch.setattr(products, 'query_rows', query_business)
+    monkeypatch.setattr(products, 'product_request', product_request)
+    monkeypatch.setattr(products, 'manual_gross_price_request', amount_request)
+    with TestClient(main.app) as client:
+        response = client.request('PUT',
+            f'/api/business/{BUSINESS}/products/{OTHER}/manual-gross-amount',
+            json={'gross_amount_aud': '18.7'},
+        )
+    assert response.status_code == 200
+    assert response.json()['amount'] == {'gross_amount_aud': '18.70', 'currency_code': 'AUD'}
+    assert calls == [('POST', BUSINESS, OTHER, 'test-token', {'gross_amount_aud': '18.70'})]
+
+
+def test_manual_gross_amount_is_owner_only_and_denies_other_tenant_product(monkeypatch):
+    set_context('admin')
+    product_rows(monkeypatch)
+    with TestClient(main.app) as client:
+        response = client.request('PUT',
+            f'/api/business/{BUSINESS}/products/{OTHER}/manual-gross-amount',
+            json={'gross_amount_aud': '18.70'},
+        )
+    assert response.status_code == 403
+
+    set_context('owner')
+    product_rows(monkeypatch)
+    async def query_business(*args, **kwargs):
+        return [{'id': BUSINESS, 'currency_code': 'AUD'}]
+    async def product_request(*args, **kwargs):
+        return []
+    monkeypatch.setattr(products, 'query_rows', query_business)
+    monkeypatch.setattr(products, 'product_request', product_request)
+    with TestClient(main.app) as client:
+        response = client.request('PUT',
+            f'/api/business/{BUSINESS}/products/{OTHER}/manual-gross-amount',
+            json={'gross_amount_aud': '18.70'},
+        )
+    assert response.status_code == 404
+
+
+def test_manual_gross_amount_fails_closed_for_non_aud_business(monkeypatch):
+    set_context('owner')
+    product_rows(monkeypatch)
+    async def query_business(*args, **kwargs):
+        return [{'id': BUSINESS, 'currency_code': 'NZD'}]
+    async def unexpected(*args, **kwargs):
+        raise AssertionError('Non-AUD trial must fail before querying the product price')
+    monkeypatch.setattr(products, 'query_rows', query_business)
+    monkeypatch.setattr(products, 'product_request', unexpected)
+    with TestClient(main.app) as client:
+        response = client.request('GET', f'/api/business/{BUSINESS}/products/{OTHER}/manual-gross-amount')
+    assert response.status_code == 409

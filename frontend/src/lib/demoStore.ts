@@ -32,6 +32,13 @@ export type DemoPrice = {
   rate_snapshot: Record<string, { id: string; rate_value: string; rate_unit: string; effective_on: string }>
 }
 
+export type DemoManualGrossAmount = {
+  product_id: string
+  gross_amount_aud: string
+  currency_code: 'AUD'
+  updated_at: string
+}
+
 export type DemoProductTemplate = {
   id: string
   business_id: string
@@ -83,6 +90,7 @@ type DemoState = {
   version: 1
   products: DemoProduct[]
   prices: DemoPrice[]
+  manualGrossAmounts: DemoManualGrossAmount[]
   productTemplates: DemoProductTemplate[]
   rateVersions: DemoRateVersion[]
   closeouts: DemoMarketCloseout[]
@@ -122,6 +130,7 @@ function seededState(): DemoState {
       product('30000000-0000-0000-0000-000000000004', 'STAND-BLK', 'Display stand · black', 'Accessories'),
     ],
     prices: [],
+    manualGrossAmounts: [],
     productTemplates: [],
     rateVersions: defaults.map(([rate_key, rate_value, rate_unit]) => ({
       id: `demo-initial-${rate_key}`, business_id: BUSINESS_ID, rate_key, rate_value, rate_unit,
@@ -147,6 +156,7 @@ function getState(): DemoState {
       const seed = seededState()
       return {
         ...parsed,
+          manualGrossAmounts: Array.isArray(parsed.manualGrossAmounts) ? parsed.manualGrossAmounts : [],
           productTemplates: Array.isArray(parsed.productTemplates)
             ? parsed.productTemplates.map(template => ({ ...template, revision_history: template.revision_history ?? [] }))
             : [],
@@ -172,6 +182,26 @@ export function listDemoProducts(options: { includeInactive?: boolean; query?: s
     .filter(product => options.includeInactive || product.is_active)
     .filter(product => !query || `${product.sku} ${product.legacy_sku ?? ''} ${product.product_name} ${product.category ?? ''}`.toLocaleLowerCase().includes(query))
     .sort((a, b) => a.sku.localeCompare(b.sku))
+}
+
+export function getDemoManualGrossAmount(productId: string): DemoManualGrossAmount | null {
+  return getState().manualGrossAmounts.find(amount => amount.product_id === productId) ?? null
+}
+
+export function saveDemoManualGrossAmount(productId: string, amountText: string): DemoManualGrossAmount {
+  const text = amountText.trim()
+  if (!/^(?:0|[1-9][0-9]{0,11})(?:\.[0-9]{1,2})?$/.test(text)) {
+    throw new Error('Enter an AUD amount with no more than two decimal places.')
+  }
+  const [whole, fraction = ''] = text.split('.')
+  const normalized = `${whole}.${fraction.padEnd(2, '0')}`
+  if (/^0\.00$/.test(normalized)) throw new Error('The manual catalog amount must be greater than zero.')
+  const state = getState()
+  if (!state.products.some(product => product.id === productId)) throw new Error('Product was not found in the local synthetic demo.')
+  const saved = { product_id: productId, gross_amount_aud: normalized, currency_code: 'AUD' as const, updated_at: now() }
+  state.manualGrossAmounts = [...state.manualGrossAmounts.filter(item => item.product_id !== productId), saved]
+  saveState(state)
+  return saved
 }
 
 export function listDemoProductTemplates(options: { includeArchived?: boolean; query?: string } = {}): DemoProductTemplate[] {
