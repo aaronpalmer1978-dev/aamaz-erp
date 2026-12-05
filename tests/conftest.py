@@ -36,12 +36,13 @@ def offline(monkeypatch):
         supabase_url='https://supabase.invalid',
         supabase_publishable_key='test-public-key',
         supabase_secret_key=None,
+        business_creation_enabled=False,
         temporary_access_enabled=False,
     )
     monkeypatch.setattr(auth, 'get_settings', lambda: settings)
     # Modules import this function directly; replace each reference too.
-    import access_management, accounting, inventory, invitation_onboarding, main, market_events, products, product_costing, product_templates, procurement_plans, sales, temporary_access, user_profiles, users
-    for module in (access_management, accounting, inventory, invitation_onboarding, main, market_events, products, product_costing, product_templates, procurement_plans, sales, temporary_access, user_profiles, users):
+    import access_management, accounting, business_setup, inventory, invitation_onboarding, main, market_events, products, product_costing, product_templates, procurement_plans, sales, temporary_access, user_profiles, users
+    for module in (access_management, accounting, business_setup, inventory, invitation_onboarding, main, market_events, products, product_costing, product_templates, procurement_plans, sales, temporary_access, user_profiles, users):
         monkeypatch.setattr(module, 'get_settings', lambda: settings)
     main.app.dependency_overrides.clear()
     yield
