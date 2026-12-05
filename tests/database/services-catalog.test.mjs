@@ -33,6 +33,35 @@ async function expectError(name, role, userId, sql, params, code) {
   check(name, actual === code)
 }
 
+async function withManifestOverride({ missing = false, digest, bytes }, callback) {
+  const original = (await db.query(`
+    SELECT manifest_version,canonical_sha256,canonical_bytes
+    FROM public.core_currency_manifest_versions WHERE manifest_version='1.0.0'
+  `)).rows[0]
+  assert.ok(original, 'pinned Core manifest row exists before synthetic mutation')
+  await db.exec('ALTER TABLE public.core_currency_manifest_versions DISABLE TRIGGER core_currency_manifest_versions_immutable')
+  if (missing) {
+    await db.query("DELETE FROM public.core_currency_manifest_versions WHERE manifest_version='1.0.0'")
+  } else {
+    await db.query(`
+      UPDATE public.core_currency_manifest_versions
+      SET canonical_sha256=$1,canonical_bytes=$2 WHERE manifest_version='1.0.0'
+    `, [digest ?? original.canonical_sha256, bytes ?? original.canonical_bytes])
+  }
+  await db.exec('ALTER TABLE public.core_currency_manifest_versions ENABLE TRIGGER core_currency_manifest_versions_immutable')
+  try {
+    await callback()
+  } finally {
+    await db.exec('ALTER TABLE public.core_currency_manifest_versions DISABLE TRIGGER core_currency_manifest_versions_immutable')
+    await db.query("DELETE FROM public.core_currency_manifest_versions WHERE manifest_version='1.0.0'")
+    await db.query(`
+      INSERT INTO public.core_currency_manifest_versions(manifest_version,canonical_sha256,canonical_bytes)
+      VALUES ($1,$2,$3)
+    `, [original.manifest_version, original.canonical_sha256, original.canonical_bytes])
+    await db.exec('ALTER TABLE public.core_currency_manifest_versions ENABLE TRIGGER core_currency_manifest_versions_immutable')
+  }
+}
+
 const businessA = '10000000-0000-4000-8000-000000000001'
 const businessB = '10000000-0000-4000-8000-000000000002'
 const ownerA = '20000000-0000-4000-8000-000000000001'
@@ -67,7 +96,7 @@ try {
     await db.exec(await readFile(path.join(repo, 'supabase', 'migrations', migration), 'utf8'))
   }
   await db.exec('GRANT INSERT ON public.business_service_price_versions TO service_role')
-  check('full committed migration chain through reserved Services 053 applies (049 excluded)', true)
+  check('full committed migration chain through reserved Services 055 applies (049 excluded)', true)
 
   await db.exec(`
     INSERT INTO auth.users(id,email,email_confirmed_at) VALUES
@@ -149,8 +178,8 @@ try {
     saveSql,[businessA,serviceA,yesterday,'1.00','Backdated synthetic','synthetic-backdated-001'],'22023')
   await expectError('staff cannot write service price without existing edit grant','authenticated',staffA,
     saveSql,[businessA,serviceA,today,'1.00','Unauthorized synthetic','synthetic-staff-001'],'42501')
-  await expectError('unsupported tenant currency fails closed','authenticated',ownerB,
-    saveSql,[businessB,serviceB,today,'1.00','Unsupported tenant currency','synthetic-sgd-001'],'23514')
+  await expectError('unsupported tenant currency fails closed at direct price-write RPC','authenticated',ownerB,
+    saveSql,[businessB,serviceB,today,'1.00','Unsupported tenant currency','synthetic-sgd-001'],'22023')
   await expectError('inactive service cannot receive new price','authenticated',ownerA,
     saveSql,[businessA,serviceArchived,today,'1.00','Archived service','synthetic-archived-001'],'P0002')
 
@@ -224,6 +253,54 @@ try {
     `SELECT count(*)::int AS events FROM public.business_audit_events WHERE business_id=$1::uuid AND entity_type='service_price'`,[businessA])
   check('failed audited write leaves neither price row nor audit event',
     rolledBack.rows[0].prices===0 && auditAfterFailure.rows[0].events===2)
+
+  const manifestFailureSql = {
+    price: saveSql,
+    pos: `SELECT public.aamaz_list_business_services_for_pos($1::uuid,CURRENT_DATE,50,0) AS result`,
+    current: `SELECT public.aamaz_get_effective_business_service_price($1::uuid,$2::uuid,CURRENT_DATE) AS result`,
+  }
+  const countPrices = async () => (await db.query(
+    'SELECT count(*)::int AS count FROM public.business_service_price_versions'
+  )).rows[0].count
+  const pricesBeforeManifestFailures = await countPrices()
+
+  for (const scenario of [
+    { name: 'missing registry pin', override: { missing: true } },
+    { name: 'mismatched registry digest', override: { digest: '0'.repeat(64) } },
+    { name: 'corrupted registry bytes', override: { bytes: Buffer.concat([Buffer.from((await db.query("SELECT canonical_bytes FROM public.core_currency_manifest_versions WHERE manifest_version='1.0.0'")).rows[0].canonical_bytes), Buffer.from([0])]) } },
+  ]) {
+    await withManifestOverride(scenario.override, async () => {
+      await expectError(`${scenario.name} blocks authenticated price-write RPC`, 'authenticated', ownerA,
+        manifestFailureSql.price,
+        [businessA,serviceQuote,today,'5.00',`Synthetic ${scenario.name}`,`manifest-${scenario.name}-write`], '55000')
+      await expectError(`${scenario.name} blocks authenticated POS-list RPC`, 'authenticated', staffA,
+        manifestFailureSql.pos,[businessA], '55000')
+      await expectError(`${scenario.name} blocks authenticated current-price RPC`, 'authenticated', ownerA,
+        manifestFailureSql.current,[businessA,serviceA], '55000')
+      check(`${scenario.name} creates no price or audit side effect`,
+        await countPrices() === pricesBeforeManifestFailures
+          && (await db.query("SELECT count(*)::int AS count FROM public.business_audit_events WHERE entity_type='service_price'")).rows[0].count === 2)
+    })
+  }
+
+  // An unsupported tenant currency cannot receive a price. Existing AUD history remains, but POS/current reads fail closed to quote-required.
+  await db.query("UPDATE public.businesses SET currency_code='AUD' WHERE id=$1::uuid", [businessB])
+  const tenantBPrice = await asUser('authenticated', ownerB, saveSql,
+    [businessB,serviceB,today,'4.25','Synthetic supported-currency revision','synthetic-tenant-b-aud-001'])
+  check('direct authenticated price-write RPC accepts the verified pinned manifest',
+    tenantBPrice.rows[0].result.price.currency_code === 'AUD' && tenantBPrice.rows[0].result.price.currency_scale === 2)
+  await db.query("UPDATE public.businesses SET currency_code='SGD' WHERE id=$1::uuid", [businessB])
+  await expectError('unsupported tenant currency prevents direct authenticated price write', 'authenticated', ownerB,
+    saveSql,[businessB,serviceB,today,'5.00','Unsupported tenant currency','synthetic-tenant-b-sgd-001'],'22023')
+  const unsupportedCurrent = await asUser('authenticated', ownerB, manifestFailureSql.current,[businessB,serviceB])
+  check('unsupported tenant currency yields no current-price eligibility',
+    unsupportedCurrent.rows[0].result.pricing_status === 'quote_required' && unsupportedCurrent.rows[0].result.price === null)
+  const unsupportedPos = await asUser('authenticated', ownerB, manifestFailureSql.pos,[businessB])
+  check('unsupported tenant currency yields quote-required in direct POS projection',
+    unsupportedPos.rows[0].result.services.length === 1
+      && unsupportedPos.rows[0].result.services[0].pricing_status === 'quote_required'
+      && unsupportedPos.rows[0].result.services[0].price === null)
+  check('unsupported tenant currency creates no new price revision', await countPrices() === pricesBeforeManifestFailures + 1)
 
   console.log(`PASS services catalog PGlite suite: ${passed} assertions`)
 } finally {

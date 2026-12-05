@@ -250,19 +250,95 @@ def test_currency_resolution_fails_closed_when_injected_manifest_path_is_missing
     assert getattr(error.value, 'status_code', None) == 503
 
 
-def test_pos_route_fails_closed_when_manifest_loader_path_is_missing(monkeypatch, tmp_path):
+@pytest.mark.parametrize('route', ['pos', 'current', 'write'])
+def test_http_price_routes_accept_the_pinned_manifest_file(monkeypatch, route):
     stub_permission_queries(monkeypatch)
-    missing_path = tmp_path / 'missing-pos-currency-manifest.json'
-    monkeypatch.setattr(services, 'MANIFEST_RELATIVE_PATH', missing_path)
+    rpc_call = {}
+
+    async def rows(method, resource, business_id, token, **kwargs):
+        if resource == services.SERVICE_TABLE:
+            return [{'id': str(SERVICE_A), 'business_id': str(BUSINESS_A), 'is_active': True}]
+        if resource == 'businesses':
+            return [{'id': str(BUSINESS_A), 'currency_code': 'AUD'}]
+        raise AssertionError(resource)
+
+    async def rpc(name, token, payload):
+        rpc_call.update(name=name, payload=payload)
+        if name == 'aamaz_list_business_services_for_pos':
+            return {'services': [], 'limit': 50, 'offset': 0, 'has_more': False}
+        if name == 'aamaz_get_effective_business_service_price':
+            return {'price': {'id': 'synthetic-price', 'amount': '0.00', 'currency_code': 'AUD', 'currency_scale': 2, 'effective_on': '2026-12-05', 'price_basis': 'fixed'}, 'pricing_status': 'fixed_price', 'as_of': '2026-12-05'}
+        if name == 'aamaz_save_business_service_price':
+            return {'price': {'id': 'synthetic-price', 'amount': '0.00'}, 'replayed': False}
+        raise AssertionError(name)
+
+    monkeypatch.setattr(services, 'service_request', rows)
+    monkeypatch.setattr(services, 'services_rpc', rpc)
+    client = make_client(role='staff' if route == 'pos' else 'owner')
+    if route == 'pos':
+        response = client.get(f'/api/business/{BUSINESS_A}/services/pos')
+        assert response.status_code == 200
+        assert response.json()['services'] == []
+        assert rpc_call['name'] == 'aamaz_list_business_services_for_pos'
+    elif route == 'current':
+        response = client.get(f'/api/business/{BUSINESS_A}/services/{SERVICE_A}/pricing/current?as_of=2026-12-05')
+        assert response.status_code == 200
+        assert response.json()['pricing_status'] == 'fixed_price'
+        assert rpc_call['name'] == 'aamaz_get_effective_business_service_price'
+    else:
+        response = client.post(
+            f'/api/business/{BUSINESS_A}/services/{SERVICE_A}/pricing',
+            json={'effective_on': '2026-12-05', 'amount': '0.00', 'reason': 'Synthetic file-backed price', 'idempotency_key': 'manifest-file-backed-001'},
+        )
+        assert response.status_code == 201
+        assert rpc_call['name'] == 'aamaz_save_business_service_price'
+
+
+@pytest.mark.parametrize('route', ['pos', 'current', 'write'])
+@pytest.mark.parametrize('manifest_state', ['missing', 'mismatched', 'unsupported'])
+def test_http_price_routes_fail_closed_before_rpc_for_unverifiable_manifest(monkeypatch, tmp_path, route, manifest_state):
+    stub_permission_queries(monkeypatch)
+    manifest_path = tmp_path / f'{route}-{manifest_state}-currency-manifest.json'
+    if manifest_state == 'missing':
+        assert not manifest_path.exists()
+    elif manifest_state == 'mismatched':
+        manifest_path.write_bytes(b'{"manifest_schema_version":1}\n')
+    else:
+        unsupported = {
+            'manifest_schema_version': 1,
+            'manifest_version': '1.0.0',
+            'unsupported_currency_behavior': 'fail_closed',
+            'scale_contract': {'minimum': 0, 'maximum': 6, 'inclusive': True, 'type': 'integer'},
+            'supported_currencies': [{'alphabetic_code': 'NZD', 'numeric_code': '554', 'minor_unit_scale': 2}],
+        }
+        manifest_path.write_bytes((json.dumps(unsupported, separators=(',', ':')) + '\n').encode())
+    monkeypatch.setattr(services, 'MANIFEST_RELATIVE_PATH', manifest_path)
     rpc_called = False
+
+    async def rows(method, resource, business_id, token, **kwargs):
+        if resource == services.SERVICE_TABLE:
+            return [{'id': str(SERVICE_A), 'business_id': str(BUSINESS_A), 'is_active': True}]
+        if resource == 'businesses':
+            return [{'id': str(BUSINESS_A), 'currency_code': 'AUD'}]
+        raise AssertionError(resource)
 
     async def unexpected_rpc(*args, **kwargs):
         nonlocal rpc_called
         rpc_called = True
-        raise AssertionError('POS RPC must not run without pinned manifest')
+        raise AssertionError('RPC must not run when the pinned manifest is missing or invalid')
 
+    monkeypatch.setattr(services, 'service_request', rows)
     monkeypatch.setattr(services, 'services_rpc', unexpected_rpc)
-    response = make_client(role='staff').get(f'/api/business/{BUSINESS_A}/services/pos')
+    client = make_client(role='staff' if route == 'pos' else 'owner')
+    if route == 'pos':
+        response = client.get(f'/api/business/{BUSINESS_A}/services/pos')
+    elif route == 'current':
+        response = client.get(f'/api/business/{BUSINESS_A}/services/{SERVICE_A}/pricing/current?as_of=2026-12-05')
+    else:
+        response = client.post(
+            f'/api/business/{BUSINESS_A}/services/{SERVICE_A}/pricing',
+            json={'effective_on': '2026-12-05', 'amount': '1.00', 'reason': 'Synthetic rejected price', 'idempotency_key': 'manifest-invalid-001'},
+        )
     assert response.status_code == 503
     assert response.json()['detail'] == 'Currency configuration unavailable'
     assert rpc_called is False

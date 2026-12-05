@@ -25,13 +25,14 @@ import ProcurementPlanDrafts from './components/ProcurementPlanDrafts'
 import ProductCosting from './components/ProductCosting'
 import MarketPOS from './components/MarketPOS'
 import MarketReconciliation from './components/MarketReconciliation'
+import ServicesCatalog from './components/ServicesCatalog'
 import './App.css'
 
 const demoMode = import.meta.env.VITE_DEMO_MODE === 'true'
 
 const sections = [
   { name: 'Dashboard', icon: LayoutDashboard, items: ['Business Overview', 'Operations Overview'] },
-  { name: 'Sales & Markets', icon: ShoppingCart, items: ['Customers', 'Customer Orders', 'Market POS', 'Invoices & Payments', 'Market Reconciliation'] },
+  { name: 'Sales & Markets', icon: ShoppingCart, items: ['Customers', 'Customer Orders', 'Services Catalog', 'Market POS', 'Invoices & Payments', 'Market Reconciliation'] },
   { name: 'Production', icon: Factory, items: ['Production Schedule', 'Print Queue', 'Printer Management', 'Maintenance'] },
   { name: 'Inventory & Products', icon: Package, items: ['Products & SKUs', 'Print Stock Barcodes', 'Components & BOMs', 'Stock Control', ...(demoMode ? ['Inventory Draft Workbench'] : []), 'Procurement Planning', 'Product Costing'] },
   { name: 'Finance & Accounting', icon: CircleDollarSign, items: ['Suppliers', 'Supplier Product Catalog', 'Expenses & Purchases', 'Bank Reconciliation', 'General Ledger', 'GST & BAS', 'Financial Reports'] },
@@ -161,6 +162,8 @@ function Dashboard({ business, logout }: DashboardProps) {
             <ProductCosting key={business.id} business={business} />
           ) : page === 'Customer Orders' ? (
             <SalesOrders key={business.id} business={business} />
+          ) : page === 'Services Catalog' ? (
+            <ServicesCatalog key={business.id} business={business} />
           ) : page === 'Market POS' ? (
             <MarketPOS key={business.id} business={business} />
           ) : page === 'Market Reconciliation' ? (
