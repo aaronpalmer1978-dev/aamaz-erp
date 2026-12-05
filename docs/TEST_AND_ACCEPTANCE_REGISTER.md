@@ -1,8 +1,9 @@
 # MarketNexa Test and Acceptance Register
 
-Updated 10 Nov 2026 (Australia/Perth). This is the canonical test/acceptance register. It records verified scope separately from design requirements. A passing unit/fixture test is not proof of a complete user workflow or production readiness.
+Updated 17 Nov 2026
 
 ## Latest execution record
+Coordination refresh on 17 Nov: live GitHub and local documentation review only. No application, database, frontend or browser test ran in this update. Test evidence below is attributed to its cited developer or independent QA record; it is not new execution evidence.
 
 | Date | Scope | Result |
 |---|---|---|
@@ -587,16 +588,16 @@ Codex 3 was asked to refresh PR #37 metadata from the old f41ce4a/40-path snapsh
 - **Available price API:** `GET /api/business/{business_id}/products/{product_id}/pricing/current?as_of=YYYY-MM-DD` in `backend/product_costing.py` is read-only and returns an effective price or null. It does not decide tax treatment.
 - **Existing write boundary:** `POST /api/business/{business_id}/sales/orders` persists a sales order; `POST /api/business/{business_id}/market/events/{event_id}/sales` persists a pending event sale. They must not be called by an unsaved draft preview.
 - **Services:** No canonical services table or service-specific API was located in the reviewed migrations/backend. C2 owns a proposal for C1/C4/C5 review before implementation.
-- **Opening Stock:** No dedicated Opening Stock route/RPC was found. Canonical inventory UUID/product mapping/base unit are identity prerequisites only; adjustments and stocktakes are not approved substitutes for an opening-balance lifecycle. C5-INV-01 remains read-only readiness; a separate Owner authorization permits C5-INV-02 only for synthetic local draft/validation/review UI and tests at PR #48 exact head `548fe8a1677c5e5ef4f36f638c9baa2295f06327`. Posting, valuation, accounting and integration remain unauthorized.
+- **Opening Stock:** No dedicated Opening Stock route/RPC was found. Canonical inventory UUID/product mapping/base unit are identity prerequisites only; adjustments and stocktakes are not approved substitutes for an opening-balance lifecycle. C5-INV-01 remains read-only readiness; Owner authorization permits C5-INV-02 only for synthetic local draft/validation/review UI and tests at PR #48 current head `0e6ec6f35f13baa6d00c08cc398bb0beb8b7b0a5`. Codex 6 found a selected-tenant draft-list isolation defect and separate Low findings; posting, valuation, accounting and integration remain unauthorized.
 
 **Allowed C4 acceptance scope:** Authenticated product/price reads; transient in-memory preview; explicit null-price/read-error behavior; tenant/auth boundary behavior; no backend or browser-storage writes. Services, order persistence, market-sale writes, tenders, receipts, tax, stock and accounting effects are excluded.
 
 **Checks performed in this coordination task:** `rg -n` read-only source search and line-level inspection of product, pricing, sales, market-event and inventory APIs plus `MarketPOS.tsx`; searched migrations/backend for service and opening-stock schema/routes. Result: source facts above confirmed. No automated test command was run and no behavior is claimed tested by this documentation update. Codex 6 QA-07 exact-head retest is requested on the resulting PR #35 head; QA-06 remains BLOCKED.
 
-**Related active master-data work (Issue #34 refresh):** C2-MASTER-03 is published at PR #43 exact head `99ad2b22649af4f7fe4dc0c6966572d965cddda5`; Issue #34 reports backend 41 passed, 8 focused frontend tests, lint/build with 9 pre-existing unrelated warnings and 6/6 GitHub checks. Independent Codex 6 QA is pending; this coordination update did not rerun those tests. C2-MASTER-04 is a separate active claim on branch `codex/master-data-search-debounce`, based on PR #43; no result commit/PR was visible at this source refresh. The Services contract proposal follows those existing claims, avoiding an idle/available status misstatement.
+**Related master-data status (superseded by the latest snapshot below):** C2-MASTER-03/#43 and C2-MASTER-04/#47 have scoped Codex 6 QA PASS at Issue #34 comment #6950915850. PR #49 v0.2 is the published Services proposal; its runtime implementation remains gated by shared-contract approval.
 
 
-## Coordination snapshot update — 17 November 2026
+## Historical coordination snapshot — superseded by latest QA/task snapshot below
 
 Owner-provided subsequent activity is recorded here as the newest snapshot. Earlier exact-head QA findings and correction history above remain historical evidence and are not overwritten.
 
@@ -617,6 +618,44 @@ Owner-provided subsequent activity is recorded here as the newest snapshot. Earl
 
 **C4 handover:** C1 issued the exact read contract on Issue #34 for a product-only in-memory unsaved preview, with no browser storage or write request. The preview must handle null price/read errors, remain tenant/auth scoped, and prove no writes. No automated test was run for this documentation/source review.
 
-**C5-INV-02:** Owner-authorised only for synthetic local Opening Stock draft/validation/review UI and automated tests. PR #48 exact head `548fe8a1677c5e5ef4f36f638c9baa2295f06327`; independent Codex 6 QA is pending. Developer-reported results are recorded in the Task Board; this register does not treat them as independent QA. Posting, valuation, accounting and integration remain out of scope.
+**C5-INV-02:** Owner-authorised only for synthetic local Opening Stock draft/validation/review UI and automated tests. PR #48 current head is `0e6ec6f35f13baa6d00c08cc398bb0beb8b7b0a5`; Codex 6 reported Corrections Required — Medium for selected-tenant draft-list isolation plus separate Low findings in comment #6951430306. Posting, valuation, accounting and integration remain out of scope.
 
 **QA-07:** The prior scoped PASS is at PR #35 `a86542d0adf1cb24d8dc07eff66af7f73c3fc236` only. The pre-refresh published head was `9e4d674b2a77c3a54f3acd75924b4a3a6cc02e94`; exact-head applicability review is requested for this publication, with its resulting SHA recorded on Issue #34. No full integration, hosted acceptance or production readiness is claimed.
+
+## Latest coordination QA and task snapshot — 17 November 2026
+
+This live snapshot supersedes earlier current-status text in this register. Earlier QA evidence remains historical and exact-head scoped.
+
+| Item | Exact head | Verified disposition | Limit / next action |
+|---|---|---|---|
+| PR #43 / C2-MASTER-03 | `99ad2b22649af4f7fe4dc0c6966572d965cddda5` | Codex 6 scoped QA PASS, Issue #34 comment #6950915850. | Integration remains pending. |
+| PR #47 / C2-MASTER-04 | `8e9e6c17b2eb6487f0d6405c4d61663d4b08b34e` | Codex 6 scoped QA PASS, Issue #34 comment #6950915850. | Integration remains pending. |
+| PR #51 / C2-MASTER-05 | `e28dd626aaf4e7581d8242998d68a90f95c48ecf` | Developer reports 14/14 tests, build/lint and 6/6 CI; exact-head independent QA pending. | No data/API/security change claimed. |
+| PR #55 / C2-MASTER-06 | `13b3b4a87bbca3a53bebe4bedb0dea01a6143700` | Developer reports frontend 17/17, backend 26/26 and build/lint; exact-head QA pending. | No integration or hosted acceptance. |
+| PR #49 / C2-SERVICES-01 | `fc1466ec26fa64c1b1f0e5472d2351780081aa0f` | Codex 6 Corrections Required — Low: amount is described as positive while zero-price eligibility is unresolved, comment #6952337221. C1 directional review posted in #6952564139; C4 review incorporated; C5 review outstanding. | Clarify candidate validation only; do not settle zero-price policy or implement schema/API. Align to generic permission registry; no unregistered permission keys. |
+| PR #44 / C3-SUPPORT-02 | Initial scoped PASS `026256d56c2853140839eac7cbe5353376b8ec68`; correction `0c2974867b63f3a25cbf520744e4632213e94d87` | Original empty-state Low closed; separate browser-suite reliability Low remains open, comment #6950040260. | Do not claim full browser-suite pass. |
+| PR #46 / C3-SUPPORT-03 | `6e95a287904293af0e029699b5042a4ba90b9639` | Corrections Required — Low metadata: PR text says 3 browser tests vs developer evidence 4, comment #6950892699. | C3 should reconcile description and request exact-head retest. |
+| PR #50 / C3-SUPPORT-04 | `8440d072c3486f086e93252ead08384b01d75eec` | Developer reports backend/security 53, PGlite 9, browser 5, build/lint, checks 3/3. | Exact-head Codex 6 QA pending; automated bot review is not independent QA. |
+| PR #53 / C3-SUPPORT-05 | `51c4a869c4bc70f20c49d97f159c0c913c755aae` | Developer reports backend/security 53, PGlite 9, browser 6, build/lint and diff check. | Exact-head Codex 6 QA pending. |
+| PR #52 / C4-POS-01 | `6c418cfdd0b5b1b5fe751e212090034b3f1e2b12` | Developer reports POS 6/6, barcode 7/7, master-data 2/2, build/lint; demo 5/7 with two synthetic costing failures reproduced on base. | Product-only in-memory preview; exact-head QA pending; no writes/posting. |
+| PR #57 / C4-POS-02 | `e7c59711103c6dc5b394e98d31cd216f92b4ff91` | Developer reports POS 9/9, build/lint, CI 6/6; exact-head QA pending. | Non-posting preview hardening only. |
+| PR #48 / C5-INV-02 | `0e6ec6f35f13baa6d00c08cc398bb0beb8b7b0a5` | Corrections Required — Medium selected-tenant draft-list isolation plus separate Low findings, comment #6951430306. | Correct/retest; no stock posting/valuation/accounting. |
+| PR #59 / C5-INV-03 | `51afacb3e7108064157976c544064235165b33b9` | Corrections Required — Medium nested persisted-line tenant/item/location validation and `lines:null`; separate 923px overflow Low, comment #6952051528. | Correct/retest; C5-INV-04 depends on this fix. |
+| PR #35 / QA-07 | Pre-refresh head `9fa23209198da09a9c7304502092001b3c3f025e`; QA claim #6952137913 | Exact-head review claimed/in progress; previous PASS at `a86542d0adf1cb24d8dc07eff66af7f73c3fc236` is exact-head only. | Fresh exact-head disposition required for this documentation publication. |
+
+No test suite ran for this coordination refresh. QA-06 remains blocked on compatible combined source and real PostgreSQL concurrency evidence. No hosted acceptance, merged integration, or production readiness is claimed.
+
+## QA-07 source reconciliation — 5 December 2026
+
+This current verified snapshot addresses Codex 6's [QA-07 finding #6952214189](https://github.com/aaronpalmer1978-dev/aamaz-erp/pull/35#issuecomment-6952214189). Earlier snapshots remain historical and are superseded where they conflict with the exact live records below.
+
+| Record | Current exact source and verified status | Next action / limit |
+|---|---|---|
+| PR #43 / C2-MASTER-03 | `99ad2b22649af4f7fe4dc0c6966572d965cddda5`; C6 scoped PASS #6949924879. | Exact SHA only; integration remains separate. |
+| PR #47 / C2-MASTER-04 | `1951ce1351e1158ce31d32f2e1db1e2522cb7ca6`; C6 scoped PASS #6994736393. | Inherited dependency-audit/CI and combined integration gates remain open. |
+| PR #44 / C3-SUPPORT-02 | Current head `a17cb4cbbc7602b25d000befe0fa5e1d43440956`; C6 scoped PASS #6995446578 closes browser-readiness Low. | Local synthetic browser suite 3/3 only; no hosted/integration acceptance. |
+| PR #46 / C3-SUPPORT-03 | Current head `3d966a3bcdfa3892f25f4b4792ad3c4420c5297e`, based on current PR #44 `a17cb4cbbc7602b25d000befe0fa5e1d43440956`. | C6 PASS and metadata-Low closure #6995453940 apply only to prior head `6e95a287904293af0e029699b5042a4ba90b9639`. Source sync clears stale-base dependency; new head awaits C6 exact-head review. |
+| PR #59 / C5-INV-03 | Current head `da10be78f5609ce7a4f4cc5aaf2287fe1c700942`; C6 scoped PASS #6994785218 addresses the prior Medium and Low findings #6952051528 for this correction scope. | Local synthetic only; separate audit/integration gates remain open. |
+| PR #35 / QA-07 | Current pre-correction head `22f2350b9904fc10acdc735df67b3f8927f1af6a`; C6 Corrections Required — Medium plus separate PR-description metadata Low #6952214189 was reviewed at `9fa23209198da09a9c7304502092001b3c3f025e`. | The intervening AGENTS.md-only process commit did not clear either finding. This publication corrects the snapshots and PR description; request C6 exact-head retest and keep QA-07 open pending its disposition. |
+
+PR #37's separate Low metadata item is Owner-confirmed closed; no new PR #37 SHA is asserted. No scoped result implies hosted acceptance, integration, merge or deployment. This update is documentation-only; no application tests were run.
