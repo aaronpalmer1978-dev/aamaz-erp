@@ -3,6 +3,7 @@ import { useEffect, useState, type ReactNode } from 'react'
 import type { Session } from '@supabase/supabase-js'
 import { Building2, LoaderCircle, LockKeyhole, LogOut, ShieldCheck } from 'lucide-react'
 import { supabase } from '../lib/supabase'
+import BusinessSetup from './BusinessSetup'
 import './AuthGate.css'
 
 type Membership = {
@@ -31,6 +32,7 @@ const demoMode = import.meta.env.VITE_DEMO_MODE === 'true'
 export default function AuthGate({ children }: Props) {
   const [session, setSession] = useState<Session | null>(null)
   const [business, setBusiness] = useState<BusinessContext | null>(null)
+  const [setupRequired, setSetupRequired] = useState(false)
   const [loading, setLoading] = useState(!demoMode)
   const [submitting, setSubmitting] = useState(false)
   const [email, setEmail] = useState('')
@@ -48,6 +50,7 @@ export default function AuthGate({ children }: Props) {
 
       setLoading(true)
       setBusiness(null)
+      setSetupRequired(false)
       setSession(nextSession)
 
       if (!nextSession) {
@@ -88,6 +91,12 @@ export default function AuthGate({ children }: Props) {
         )
 
         if (!validMembership?.businesses) {
+          if (memberships.length === 0) {
+            if (!active || currentRequest !== requestId) return
+            setSetupRequired(true)
+            setError('')
+            return
+          }
           throw new Error(
             'Your account does not have access to an active business.'
           )
@@ -102,11 +111,13 @@ export default function AuthGate({ children }: Props) {
           role: validMembership.role,
           email: userData.user.email ?? '',
         })
+        setSetupRequired(false)
         setError('')
       } catch (caught) {
         if (!active || currentRequest !== requestId) return
 
         setBusiness(null)
+        setSetupRequired(false)
         setError(
           caught instanceof Error
             ? caught.message
@@ -203,6 +214,17 @@ export default function AuthGate({ children }: Props) {
 
   if (business && session) {
     return <>{children(business, logout)}</>
+  }
+
+  if (session && setupRequired) {
+    return <BusinessSetup
+      email={session.user.email ?? ''}
+      onCreated={created => {
+        setBusiness(created)
+        setSetupRequired(false)
+        setError('')
+      }}
+    />
   }
 
   return (

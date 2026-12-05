@@ -28,6 +28,7 @@ from procurement_plans import router as procurement_plans_router
 from product_costing import router as product_costing_router
 from market_events import router as market_events_router
 from product_templates import router as product_templates_router
+from business_setup import is_valid_abn, read_rows as read_business_rows, router as business_setup_router
 
 app = FastAPI(title='AAMAZ ERP API', version='0.1.8.1')
 app.include_router(users_router)
@@ -50,6 +51,7 @@ app.include_router(procurement_plans_router)
 app.include_router(product_costing_router)
 app.include_router(market_events_router)
 app.include_router(product_templates_router)
+app.include_router(business_setup_router)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=['http://localhost:5173'],
@@ -69,7 +71,6 @@ class BusinessSettingsUpdate(BaseModel):
     suburb: str | None = Field(default=None, max_length=100)
     state_region: str | None = Field(default=None, max_length=100)
     postcode: str | None = Field(default=None, max_length=12)
-    gst_registered: bool | None = None
     invoice_prefix: str | None = Field(default=None, min_length=1, max_length=20)
     invoice_due_days: int | None = Field(default=None, ge=0, le=365)
     invoice_notes: str | None = Field(default=None, max_length=4000)
@@ -139,4 +140,12 @@ async def update_business_settings(
     payload = changes.model_dump(exclude_unset=True)
     if not payload:
         raise HTTPException(status_code=400, detail='No settings changes supplied')
+    if payload.get('abn') is not None:
+        businesses = await read_business_rows('businesses', user['access_token'], {
+            'select': 'country_code', 'id': f'eq.{business_id}', 'limit': '1',
+        })
+        if len(businesses) != 1:
+            raise HTTPException(status_code=404, detail='Business profile unavailable')
+        if businesses[0].get('country_code') != 'AU' or not is_valid_abn(payload['abn']):
+            raise HTTPException(status_code=422, detail='Enter a valid Australian Business Number for an Australian business.')
     return await settings_request('PATCH', str(business_id), user['access_token'], payload)

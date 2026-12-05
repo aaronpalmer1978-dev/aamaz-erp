@@ -15,6 +15,7 @@ class Settings(BaseSettings):
     supabase_url: str
     supabase_publishable_key: str
     supabase_secret_key: str | None = None
+    business_creation_enabled: bool = False
     temporary_access_enabled: bool = False
     market_pos_enabled: bool = False
     model_config = SettingsConfigDict(env_file='.env', extra='ignore')

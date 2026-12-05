@@ -7,6 +7,11 @@ import './BusinessSettings.css'
 
 type SettingsRecord = {
   business_id: string
+  legal_name: string
+  trading_name: string | null
+  country_code: string
+  currency_code: string
+  timezone: string
   abn: string | null
   contact_email: string | null
   contact_phone: string | null
@@ -17,6 +22,9 @@ type SettingsRecord = {
   state_region: string | null
   postcode: string | null
   gst_registered: boolean
+  registration_status: string | null
+  registration_effective_from: string | null
+  tax_collection_enabled: boolean
   invoice_prefix: string
   invoice_due_days: number
   invoice_notes: string | null
@@ -40,7 +48,7 @@ const textFields: {
   { key: 'postcode', label: 'Postcode' }
 ]
 
-const API_BASE = 'http://127.0.0.1:8000'
+const API_BASE = import.meta.env.VITE_API_BASE_URL?.trim() || 'http://127.0.0.1:8000'
 
 async function apiRequest(
   businessId: string,
@@ -54,7 +62,7 @@ async function apiRequest(
   }
 
   const response = await fetch(
-    `${API_BASE}/api/business/${encodeURIComponent(businessId)}/settings`,
+    `${API_BASE}/api/business/${encodeURIComponent(businessId)}/profile`,
     {
       method,
       headers: {
@@ -248,7 +256,7 @@ export default function BusinessSettings({
           <h2>Business Settings</h2>
           <p>
             Configuration for {business.name}.
-            Currency: AUD · Timezone: Australia/Perth
+            Currency: {form.currency_code} · Timezone: {form.timezone}
           </p>
         </div>
 
@@ -282,6 +290,36 @@ export default function BusinessSettings({
           {success}
         </p>
       )}
+
+      <section className="bs-card">
+        <h3>Business identity</h3>
+
+        <div className="bs-grid">
+          <label className="bs-field">
+            <span>Legal name</span>
+            <input value={form.legal_name} required maxLength={200} disabled={!canEdit || saving}
+              onChange={event => change('legal_name', event.target.value)} />
+          </label>
+          <label className="bs-field">
+            <span>Trading name</span>
+            <input value={form.trading_name ?? ''} maxLength={200} disabled={!canEdit || saving}
+              onChange={event => change('trading_name', event.target.value || null)} />
+          </label>
+          <label className="bs-field">
+            <span>Country</span>
+            <input value={form.country_code} disabled readOnly />
+          </label>
+          <label className="bs-field">
+            <span>Currency</span>
+            <input value={form.currency_code} disabled readOnly />
+          </label>
+          <label className="bs-field bs-wide">
+            <span>Timezone</span>
+            <input value={form.timezone} maxLength={100} disabled={!canEdit || saving}
+              onChange={event => change('timezone', event.target.value)} />
+          </label>
+        </div>
+      </section>
 
       <section className="bs-card">
         <h3>Business contact & address</h3>
@@ -320,21 +358,19 @@ export default function BusinessSettings({
         <h3>GST & invoicing</h3>
 
         <div className="bs-grid">
-          <label className="bs-field bs-check">
-            <input
-              type="checkbox"
-              checked={form.gst_registered}
-              disabled={!canEdit || saving}
-              onChange={event =>
-                change('gst_registered', event.target.checked)
-              }
-            />
-            <span>Registered for GST</span>
-          </label>
+          <div className="bs-field">
+            <span>GST registration status</span>
+            <input value={form.registration_status?.replaceAll('_', ' ') || 'Not configured'} disabled readOnly />
+          </div>
+          <div className="bs-field">
+            <span>GST registration effective date</span>
+            <input value={form.registration_effective_from || 'Not recorded'} disabled readOnly />
+          </div>
           <p className="bs-info bs-wide">
-            Manage GST rate history in Rates &amp; Assumptions. GST-free,
-            input-taxed and out-of-scope classifications remain separate.
-            Changing a rate here does not calculate tax or post accounting.
+            Tax collection is {form.tax_collection_enabled ? 'enabled by an authorised tax workflow' : 'not enabled'}. A registration status alone never activates tax collection.
+          </p>
+          <p className="bs-info bs-wide">
+            GST registration details and activation are controlled by the tax compliance workflow. These profile fields do not calculate GST or post accounting.
           </p>
 
           <label className="bs-field">
@@ -355,7 +391,7 @@ export default function BusinessSettings({
             <input
               type="number"
               min="0"
-              max="3650"
+            max="365"
               step="1"
               value={form.invoice_due_days}
               disabled={!canEdit || saving}
