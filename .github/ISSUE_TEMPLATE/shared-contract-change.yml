@@ -1,0 +1,89 @@
+name: Shared contract change
+description: Propose a versioned API, RPC, schema, or event-contract change.
+title: "[contract] "
+labels:
+  - coordination
+body:
+  - type: input
+    id: task_id
+    attributes:
+      label: Stable Task Board ID
+      description: Reuse the ID in docs/MARKETNEXA_CODEX_TASK_BOARD.md; do not create a duplicate issue.
+    validations:
+      required: true
+  - type: input
+    id: proposer
+    attributes:
+      label: Proposing workstream and owner
+    validations:
+      required: true
+  - type: input
+    id: baseline
+    attributes:
+      label: Worktree, branch, and full HEAD SHA
+    validations:
+      required: true
+  - type: dropdown
+    id: contract_area
+    attributes:
+      label: Contract area
+      options:
+        - Tenant/auth and permissions
+        - Audit and idempotency
+        - Inventory API/RPC
+        - Units and conversions
+        - Services and consumables
+        - POS sale/tender/payment
+        - Accounting source events
+        - Data export/restore
+        - Other
+    validations:
+      required: true
+  - type: textarea
+    id: current
+    attributes:
+      label: Current behavior and evidence
+      description: Cite paths, migration versions, tests, and limitations.
+    validations:
+      required: true
+  - type: textarea
+    id: proposed
+    attributes:
+      label: Proposed contract
+      description: Include tenant/actor derivation, request/response or schema, error semantics, versioning and ownership.
+    validations:
+      required: true
+  - type: textarea
+    id: safety
+    attributes:
+      label: Security, transaction integrity, and corrections
+      description: Cover tenant isolation, permissions, audit, idempotency, transaction boundary, retries and linked correction/rollback.
+    validations:
+      required: true
+  - type: textarea
+    id: compatibility
+    attributes:
+      label: Migration and compatibility plan
+      description: Identify migration author, forward-only impact, consumers and upgrade/backward-compatibility plan.
+    validations:
+      required: true
+  - type: textarea
+    id: tests
+    attributes:
+      label: Contract tests and acceptance criteria
+      description: Include positive, denial, tenant-isolation, retry/concurrency and failure-path coverage.
+    validations:
+      required: true
+  - type: input
+    id: decision
+    attributes:
+      label: Existing Owner decision ID or unresolved decision
+      description: Reference docs/requirements/DECISIONS_REQUIRED.md.
+    validations:
+      required: true
+  - type: textarea
+    id: consumers
+    attributes:
+      label: Affected workstreams and required reviewers
+    validations:
+      required: true
