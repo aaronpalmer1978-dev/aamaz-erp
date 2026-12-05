@@ -1,8 +1,8 @@
 # MarketNexa Workstream Coordination
 
-**Updated:** 17 November 2026 (C2/C3 task and QA snapshot refreshed)
+**Updated:** 5 December 2026 (Owner-approved two-way handoff standard added)
 **Repository:** `aaronpalmer1978-dev/aamaz-erp` (private)
-**Purpose:** Keep six Codex workstreams on a reviewed, versioned source baseline without assuming sessions can message one another or share uncommitted files. The central live queue is [`MARKETNEXA_CODEX_TASK_BOARD.md`](MARKETNEXA_CODEX_TASK_BOARD.md).
+**Purpose:** Keep MarketNexa Codex workstreams on a reviewed, versioned source baseline without assuming sessions can message one another or share uncommitted files. The central live queue is [`MARKETNEXA_CODEX_TASK_BOARD.md`](MARKETNEXA_CODEX_TASK_BOARD.md).
 
 ## Authoritative references
 
@@ -31,6 +31,15 @@ The Owner approved a continuous, coordinated six-workstream operating model at [
 4. **Direct coordination:** Codex 1 maintains shared contracts, reviewed source handovers and task-board/QA alignment. Use Issue #34, domain issues and PRs to exchange technical status, not repeated Owner-mediated messages. Missing GitHub permissions must be declared, not bypassed; an authorised coordinator can publish provided versioned evidence.
 5. **Owner escalation:** Escalate only Owner business decisions, new scope/authorisation gates, material security/compliance concerns, or technical blockers that cannot be resolved within existing authority. Never reopen approved policy solely because design or implementation is unfinished.
 6. **Safety and honest session state:** No unapproved stock, tender, payment, accounting or valuation posting, shared production API/migration, hosted or real tenant data, merge or deployment. Local Codex sessions must actually be running; GitHub updates never wake them. Report completion, QA, remaining blockers and decisions succinctly.
+
+## Two-way C9 handoff and onboarding rule (Owner approved, 5 December 2026)
+
+This coordination rule is for all MarketNexa Codex sessions C1–C10. The Owner’s canonical direction is recorded on [Issue #34 comment #7428859179](https://github.com/aaronpalmer1978-dev/aamaz-erp/issues/34#issuecomment-7428859179). It changes communication and tracking only; it does not grant implementation, integration, policy, merge, hosting or deployment authority.
+
+- **C1–C8 and C10:** when assigned work, blocked, needing another Codex’s input, or ready for review, send C9 one concise handoff. Include your Codex number, relevant PR and full exact SHA, short status, evidence link, and the action or dependency needed. Reply directly in the C9 conversation when available; otherwise post on [Issue #34](https://github.com/aaronpalmer1978-dev/aamaz-erp/issues/34) with the prefix **“For C9”**. If there is no PR or source SHA yet, identify that state clearly rather than inventing one. While paused, acknowledge the rule when resuming.
+- **C9:** acknowledge each handoff, route it to the next owner, notify the original sender when their dependency clears, and track outstanding handoffs on Issue #34. Bring only genuine Owner decisions to the Owner.
+- Keep detailed review findings on the relevant PR. One handoff record per update is sufficient; do not duplicate the routine relay on Issue #34 and a PR unless separate evidence belongs on that PR.
+- New MarketNexa C1–C10 sessions must read this section during onboarding. The current canonical process record remains Issue #34; this guide preserves the instruction for future sessions.
 
 ## Automatic QA-to-owner correction and next-task handoff (Owner approved, 17 November 2026)
 
