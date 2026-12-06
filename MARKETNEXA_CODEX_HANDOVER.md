@@ -54,3 +54,13 @@ The bounded migration 049 audit-bypass proposal is published separately as draft
 2. C2 reviews catalogue ownership; C4/C5 review their contract sections; record outcomes on Issue #34 without editing their worktrees.
 3. Obtain a target-specific safe credential path for the disposable PostgreSQL database; after C6 clears migration 050, apply the approved chain through 050 (excluding 049) and run concurrent stock operations in isolation.
 4. Keep PR #97 and #98 drafts. Do not merge, deploy, or include migration 049 without separate approval.
+
+## PR #115 local synthetic runtime handoff — 6 December 2026
+
+**Current source:** PR #115 exact SHA `3e4f1332d8aa0435efedc1f802ce968c7eb80341`. This source includes C1 first-business setup migration 056 and C2 manual gross catalog amount migration 057; its local test migration boundary is 001–048, 050, 056, 057. Migration 049 and unavailable 051–055 are excluded. C6's scoped synthetic PASS is not connected browser acceptance.
+
+The documentation-only bootstrap procedure is [`docs/LOCAL_SYNTHETIC_AUTH_BOOTSTRAP.md`](docs/LOCAL_SYNTHETIC_AUTH_BOOTSTRAP.md). It records the exact service requirements, migration boundary, synthetic identity prerequisites, local-only environment variable names, loopback verification and non-destructive teardown. It does not create a local Supabase project or start services.
+
+Read-only environment verification found Podman 6.1.4 and the existing `marketnexa-local` WSL machine running (8 CPU, 2 GiB RAM, 100 GiB disk), but no running containers. Supabase CLI is unavailable and this checkout has no `supabase/config.toml`. Ports 54321–54323, 8000 and 5173/5174 had no listeners. Native Windows PostgreSQL 17 is running on 5432 and was not touched. C8 separately reports no delegated Podman cgroup controllers and no swap; runtime feasibility remains unresolved. No local Auth/PostgREST/PostgreSQL project, owner identity or local key is verified. No migration, service startup, or test ran for this readiness task, and no `.env` content was read.
+
+**Gate:** Do not run connected acceptance until a supported, resource-feasible local Auth/PostgREST/PostgreSQL runtime and safe migration procedure are available, a new synthetic confirmed Owner identity is provisioned locally, and all services are verified loopback-only. The frontend demo is not evidence of connected behavior. No hosted access, production data, real business values, merge or deployment was used.
