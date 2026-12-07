@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { Archive, ClipboardList, Edit3, PackagePlus, RotateCcw, X } from 'lucide-react'
+import { Archive, ClipboardList, DollarSign, Edit3, PackagePlus, RotateCcw, X } from 'lucide-react'
 import type { BusinessContext } from './AuthGate'
 import { supabase } from '../lib/supabase'
-import { listDemoProducts, saveDemoProduct, setDemoProductActive } from '../lib/demoStore'
+import { getDemoManualGrossAmount, listDemoProducts, saveDemoManualGrossAmount, saveDemoProduct, setDemoProductActive } from '../lib/demoStore'
 import { buildProductImportCandidates, parseCsv, type ProductImportColumnMap, type ProductImportCandidate } from '../lib/csv'
 import { MASTER_DATA_PAGE_SIZE, buildMasterDataPageParams, nextPageOffset, pageNumber, previousPageOffset } from '../lib/masterDataPaging'
 import './ProductCatalog.css'
@@ -34,6 +34,7 @@ type ProductEvent = {
 
 type ProductsResponse = { products: Product[]; limit: number; offset: number; has_more: boolean }
 type AuditResponse = { events: ProductEvent[]; limit: number }
+type ManualGrossAmount = { id?: string; gross_amount_aud: string; currency_code: 'AUD' }
 type FormValues = {
   sku: string
   legacy_sku: string
@@ -70,6 +71,14 @@ async function api<T>(path: string, method = 'GET', body?: unknown): Promise<T> 
 }
 
 function demoApi<T>(path: string, method: string, body?: unknown): T {
+  if (path.includes('/products/') && path.endsWith('/manual-gross-amount')) {
+    const productId = path.split('/products/')[1]?.split('/')[0] ?? ''
+    if (method === 'GET') return { amount: getDemoManualGrossAmount(productId) } as T
+    if (method === 'PUT' && body && typeof body === 'object') {
+      const input = body as { gross_amount_aud?: string }
+      return { amount: saveDemoManualGrossAmount(productId, input.gross_amount_aud ?? '') } as T
+    }
+  }
   if (path.includes('/products?') || path.endsWith('/products')) {
     const [, queryString = ''] = path.split('?')
     if (method === 'GET') {
@@ -113,6 +122,12 @@ export default function ProductCatalog({ business }: { business: BusinessContext
   const [auditProduct, setAuditProduct] = useState<Product | null>(null)
   const [events, setEvents] = useState<ProductEvent[]>([])
   const [auditError, setAuditError] = useState('')
+  const [grossAmountProduct, setGrossAmountProduct] = useState<Product | null>(null)
+  const [grossAmount, setGrossAmount] = useState('')
+  const [grossAmountLoading, setGrossAmountLoading] = useState(false)
+  const [grossAmountBusy, setGrossAmountBusy] = useState(false)
+  const [grossAmountError, setGrossAmountError] = useState('')
+  const [grossAmountNotice, setGrossAmountNotice] = useState('')
   const [productImport, setProductImport] = useState<ProductImport | null>(null)
   const [importColumns, setImportColumns] = useState<ProductImportColumnMap>({ sku: -1, product_name: -1, legacy_sku: -1, category: -1 })
   const [knownSkus, setKnownSkus] = useState<string[]>([])
@@ -262,6 +277,42 @@ export default function ProductCatalog({ business }: { business: BusinessContext
     }
   }
 
+  async function openGrossAmount(product: Product) {
+    setGrossAmountProduct(product)
+    setGrossAmount('')
+    setGrossAmountLoading(true)
+    setGrossAmountError('')
+    setGrossAmountNotice('')
+    try {
+      const result = await api<{ amount: ManualGrossAmount | null }>(root + '/products/' + product.id + '/manual-gross-amount')
+      setGrossAmount(result.amount?.gross_amount_aud ?? '')
+    } catch (caught) {
+      setGrossAmountError(caught instanceof Error ? caught.message : 'Unable to load the saved amount')
+    } finally {
+      setGrossAmountLoading(false)
+    }
+  }
+
+  async function saveGrossAmount(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (!canManage || !grossAmountProduct || grossAmountBusy) return
+    setGrossAmountBusy(true)
+    setGrossAmountError('')
+    setGrossAmountNotice('')
+    try {
+      await api(root + '/products/' + grossAmountProduct.id + '/manual-gross-amount', 'PUT', {
+        gross_amount_aud: grossAmount.trim(),
+      })
+      const reloaded = await api<{ amount: ManualGrossAmount | null }>(root + '/products/' + grossAmountProduct.id + '/manual-gross-amount')
+      setGrossAmount(reloaded.amount?.gross_amount_aud ?? '')
+      setGrossAmountNotice(`Saved and reloaded: ${reloaded.amount?.gross_amount_aud ?? 'No amount'} AUD.`)
+    } catch (caught) {
+      setGrossAmountError(caught instanceof Error ? caught.message : 'Unable to save the manual amount')
+    } finally {
+      setGrossAmountBusy(false)
+    }
+  }
+
   async function readProductCsv(event: React.ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0]
     event.target.value = ''
@@ -334,7 +385,7 @@ export default function ProductCatalog({ business }: { business: BusinessContext
         <div>
           <p className="pc-eyebrow">INVENTORY &amp; PRODUCTS</p>
           <h2 id="pc-title">Product master</h2>
-          <p className="pc-muted">Create and maintain current-SKU product details, then set batch costs and selling price in Product Costing.</p>
+          <p className="pc-muted">Create and maintain current-SKU product details. Record the trial gross catalog amount from Sheets separately; it is unavailable to POS and checkout.</p>
         </div>
         <span className="pc-chip"><PackagePlus size={16} /> Product master</span>
       </header>
@@ -414,6 +465,7 @@ export default function ProductCatalog({ business }: { business: BusinessContext
                       <button className="pc-icon-button" type="button" onClick={() => void setActive(product, !product.is_active)} disabled={busy} aria-label={(product.is_active ? 'Archive ' : 'Reactivate ') + product.sku}>
                         {product.is_active ? <Archive size={16} /> : <RotateCcw size={16} />}
                       </button>
+                      <button className="pc-icon-button" type="button" onClick={() => void openGrossAmount(product)} disabled={busy} aria-label={'Set manual gross amount for ' + product.sku}><DollarSign size={16} /></button>
                       {canViewAudit && <button className="pc-icon-button" type="button" onClick={() => void showAudit(product)} aria-label={'History for ' + product.sku}><ClipboardList size={16} /></button>}
                     </td>}
                   </tr>
@@ -437,6 +489,22 @@ export default function ProductCatalog({ business }: { business: BusinessContext
             {auditError ? <div className="pc-message pc-error" role="alert">{auditError}</div> : events.length ? <ol className="pc-events">
               {events.map(item => <li key={item.id}><strong>{item.action.replace('product_', '')}</strong><time>{new Date(item.created_at).toLocaleString()}</time><small>Actor: {item.actor_user_id ?? 'Unavailable'}</small></li>)}
             </ol> : <p className="pc-muted">No history events found.</p>}
+          </section>
+        </div>
+      )}
+
+      {grossAmountProduct && (
+        <div className="pc-modal-backdrop" role="presentation" onMouseDown={event => { if (event.target === event.currentTarget && !grossAmountBusy && !grossAmountLoading) setGrossAmountProduct(null) }}>
+          <section className="pc-modal" role="dialog" aria-modal="true" aria-labelledby="pc-gross-title">
+            <header><div><p className="pc-eyebrow">PRODUCT CATALOG AMOUNT</p><h3 id="pc-gross-title">{grossAmountProduct.sku} · {grossAmountProduct.product_name}</h3></div><button type="button" className="pc-icon-button" onClick={() => setGrossAmountProduct(null)} disabled={grossAmountBusy || grossAmountLoading} aria-label="Close gross amount editor"><X size={18} /></button></header>
+            <p className="pc-muted">Enter the final gross selling amount copied from Sheets. This tax-neutral trial amount is stored separately and is unavailable to POS and checkout.</p>
+            {grossAmountError && <div className="pc-message pc-error" role="alert">{grossAmountError}</div>}
+            {grossAmountNotice && <div className="pc-message pc-success" role="status">{grossAmountNotice}</div>}
+            {grossAmountLoading ? <p className="pc-muted" role="status">Loading saved amount…</p> : <form className="pc-gross-form" onSubmit={saveGrossAmount}>
+              <label>Final gross selling amount (AUD)<input required type="text" inputMode="decimal" autoComplete="off" value={grossAmount} onChange={event => setGrossAmount(event.target.value)} pattern="(?:0|[1-9][0-9]{0,11})(?:\.[0-9]{1,2})?" aria-describedby="pc-gross-help" /></label>
+              <small id="pc-gross-help">Positive decimal amount; up to two decimal places. The saved amount is reloaded after each change.</small>
+              <div className="pc-actions"><button className="pc-button pc-primary" type="submit" disabled={grossAmountBusy}>{grossAmountBusy ? 'Saving…' : 'Save amount'}</button><button className="pc-button pc-secondary" type="button" onClick={() => void openGrossAmount(grossAmountProduct)} disabled={grossAmountBusy || grossAmountLoading}>Reload saved amount</button></div>
+            </form>}
           </section>
         </div>
       )}

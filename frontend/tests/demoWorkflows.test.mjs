@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { buildProductImportCandidates, parseCsv } from '../src/lib/csv.ts'
 import { calculateDemoCosting, calculateDemoViabilityCosting } from '../src/lib/demoCosting.ts'
-import { currentDemoPrice, listDemoPrices, listDemoProducts, listDemoProductTemplates, listDemoRates, resetDemoStore, saveDemoPrice, saveDemoProduct, saveDemoProductTemplate, saveDemoRate, setDemoProductActive, updateDemoProductTemplate } from '../src/lib/demoStore.ts'
+import { currentDemoPrice, getDemoManualGrossAmount, listDemoPrices, listDemoProducts, listDemoProductTemplates, listDemoRates, resetDemoStore, saveDemoManualGrossAmount, saveDemoPrice, saveDemoProduct, saveDemoProductTemplate, saveDemoRate, setDemoProductActive, updateDemoProductTemplate } from '../src/lib/demoStore.ts'
 
 test('product CSV parser handles BOM, quoted commas, escaped quotes and CRLF', () => {
   const rows = parseCsv('\uFEFFSKU,Product Name,Category\r\nA-1,"Dragon, red","Figurines"\r\nA-2,"He said ""hello""",Other\r\n')
@@ -106,6 +106,27 @@ test('TPL viability estimate calculates before a product exists and persists in 
   assert.equal(revised.revision_history[0].before.expected_rrp, estimate.price_inclusive)
   assert.equal(revised.revision_history[0].reason, 'Changed batch yield')
   assert.equal(listDemoProducts().some(product => product.product_name === 'Synthetic spider'), false)
+})
+
+test('manual gross catalog amount persists as a separate synthetic AUD value at two decimals', () => {
+  const entries = new Map()
+  globalThis.window = { localStorage: {
+    getItem: key => entries.get(key) ?? null,
+    setItem: (key, value) => entries.set(key, value),
+    removeItem: key => entries.delete(key),
+  } }
+  resetDemoStore()
+  const productId = '30000000-0000-0000-0000-000000000001'
+  const saved = saveDemoManualGrossAmount(productId, '18.7')
+  assert.equal(saved.gross_amount_aud, '18.70')
+  assert.equal(saved.currency_code, 'AUD')
+  assert.equal(getDemoManualGrossAmount(productId).gross_amount_aud, '18.70')
+  assert.deepEqual(Object.keys(saved).sort(), ['currency_code', 'gross_amount_aud', 'product_id', 'updated_at'])
+  assert.equal(JSON.parse(entries.get('aamaz-erp-synthetic-demo-v1')).prices.length, 0)
+  assert.throws(() => saveDemoManualGrossAmount(productId, '0.00'), /greater than zero/i)
+  assert.throws(() => saveDemoManualGrossAmount(productId, '2.001'), /two decimal places/i)
+  resetDemoStore()
+  delete globalThis.window
 })
 
 test('local synthetic product create, duplicate detection, archive and price history persist', () => {

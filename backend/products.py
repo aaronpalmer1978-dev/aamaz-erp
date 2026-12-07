@@ -1,5 +1,7 @@
 """Business-scoped product master API backed by Supabase RLS."""
+import json
 import re
+from decimal import Decimal, InvalidOperation
 from typing import Annotated
 from uuid import UUID
 
@@ -97,6 +99,27 @@ class ProductUpdate(BaseModel):
         return self
 
 
+class ProductManualGrossAmount(BaseModel):
+    model_config = ConfigDict(extra='forbid')
+    gross_amount_aud: str = Field(min_length=1, max_length=15)
+
+    @field_validator('gross_amount_aud', mode='before')
+    @classmethod
+    def normalize_positive_aud_amount(cls, value):
+        if not isinstance(value, str):
+            raise ValueError('Enter the amount as a decimal string')
+        amount_text = value.strip()
+        if not re.fullmatch(r'(?:0|[1-9][0-9]{0,11})(?:\.[0-9]{1,2})?', amount_text):
+            raise ValueError('Enter an AUD amount with no more than two decimal places')
+        try:
+            amount = Decimal(amount_text)
+        except InvalidOperation as exc:
+            raise ValueError('Enter a valid AUD amount') from exc
+        if amount <= 0:
+            raise ValueError('The manual catalog amount must be greater than zero')
+        return format(amount.quantize(Decimal('0.01')), '.2f')
+
+
 async def product_request(
     method: str,
     business_id: UUID,
@@ -154,6 +177,85 @@ async def product_request(
     if not isinstance(rows, list) or any(not isinstance(row, dict) for row in rows):
         raise HTTPException(status_code=503, detail='Invalid product service response')
     return rows
+
+
+async def manual_gross_price_request(
+    method: str,
+    business_id: UUID,
+    product_id: UUID,
+    token: str,
+    *,
+    gross_amount_aud: str | None = None,
+) -> list[dict]:
+    settings = get_settings()
+    headers = {
+        'apikey': settings.supabase_publishable_key,
+        'Authorization': f'Bearer {token}',
+        'Content-Type': 'application/json',
+    }
+    params = {
+        'select': 'id,business_id,product_id,gross_amount_aud,currency_code,created_at,updated_at',
+        'business_id': f'eq.{business_id}',
+        'product_id': f'eq.{product_id}',
+    }
+    payload = None
+    if method == 'POST':
+        params['on_conflict'] = 'business_id,product_id'
+        payload = {
+            'business_id': str(business_id),
+            'product_id': str(product_id),
+            'gross_amount_aud': gross_amount_aud,
+            'currency_code': 'AUD',
+        }
+        headers['Prefer'] = 'resolution=merge-duplicates,return=representation'
+    try:
+        async with httpx.AsyncClient(timeout=15) as client:
+            response = await client.request(
+                method,
+                f'{settings.supabase_url.rstrip("/")}/rest/v1/business_product_manual_gross_prices',
+                headers=headers,
+                params=params,
+                json=payload,
+            )
+    except httpx.HTTPError as exc:
+        raise HTTPException(status_code=503, detail='Manual catalog amount service unavailable') from exc
+    if response.status_code >= 400:
+        try:
+            error = response.json()
+            code = error.get('code', '') if isinstance(error, dict) else ''
+        except ValueError:
+            code = ''
+        status = {'42501': 403, 'P0002': 404, '23503': 409, '23514': 422, '22P02': 400}.get(code, 503)
+        raise HTTPException(status_code=status, detail='Manual catalog amount request rejected')
+    try:
+        rows = json.loads(response.text, parse_float=Decimal)
+    except ValueError as exc:
+        raise HTTPException(status_code=503, detail='Invalid manual catalog amount response') from exc
+    if not isinstance(rows, list) or any(not isinstance(row, dict) for row in rows):
+        raise HTTPException(status_code=503, detail='Invalid manual catalog amount response')
+    for row in rows:
+        amount = row.get('gross_amount_aud')
+        try:
+            decimal_amount = Decimal(str(amount))
+        except (InvalidOperation, ValueError, TypeError) as exc:
+            raise HTTPException(status_code=503, detail='Invalid manual catalog amount response') from exc
+        if (not decimal_amount.is_finite() or decimal_amount <= 0
+                or decimal_amount != decimal_amount.quantize(Decimal('0.01'))):
+            raise HTTPException(status_code=503, detail='Invalid manual catalog amount response')
+        row['gross_amount_aud'] = format(decimal_amount, '.2f')
+    return rows
+
+
+async def require_aud_catalog_currency(business_id: UUID, token: str):
+    rows = await query_rows('businesses', token, {
+        'select': 'id,currency_code',
+        'id': f'eq.{business_id}',
+        'limit': '2',
+    })
+    if len(rows) != 1:
+        raise HTTPException(status_code=404, detail='Business not found')
+    if rows[0].get('currency_code') != 'AUD':
+        raise HTTPException(status_code=409, detail='Manual AUD catalog amount is unavailable for this business currency')
 
 
 @router.get('/products')
@@ -258,3 +360,53 @@ async def list_product_audit(
         'limit': '100',
     })
     return {'events': rows, 'limit': 100}
+
+
+@router.get('/products/{product_id}/manual-gross-amount')
+async def get_manual_product_gross_amount(
+    business_id: UUID,
+    product_id: UUID,
+    user: Annotated[dict, Depends(get_current_user)],
+    business: Annotated[dict, Depends(get_current_business)],
+):
+    require_business_role(str(business_id), {'owner'}, business)
+    await require_module_view(business_id, user, business, 'inventory_products')
+    await require_aud_catalog_currency(business_id, user['access_token'])
+    products = await product_request(
+        'GET', business_id, user['access_token'], product_id=product_id,
+        params={'select': 'id', 'limit': '2'},
+    )
+    if len(products) != 1:
+        raise HTTPException(status_code=404, detail='Product not found')
+    rows = await manual_gross_price_request(
+        'GET', business_id, product_id, user['access_token'],
+    )
+    if len(rows) > 1:
+        raise HTTPException(status_code=503, detail='Invalid manual catalog amount response')
+    return {'amount': rows[0] if rows else None}
+
+
+@router.put('/products/{product_id}/manual-gross-amount')
+async def save_manual_product_gross_amount(
+    business_id: UUID,
+    product_id: UUID,
+    request: ProductManualGrossAmount,
+    user: Annotated[dict, Depends(get_current_user)],
+    business: Annotated[dict, Depends(get_current_business)],
+):
+    require_business_role(str(business_id), {'owner'}, business)
+    await require_module_action(business_id, user, business, 'inventory_products', 'edit')
+    await require_aud_catalog_currency(business_id, user['access_token'])
+    products = await product_request(
+        'GET', business_id, user['access_token'], product_id=product_id,
+        params={'select': 'id', 'limit': '2'},
+    )
+    if len(products) != 1:
+        raise HTTPException(status_code=404, detail='Product not found')
+    rows = await manual_gross_price_request(
+        'POST', business_id, product_id, user['access_token'],
+        gross_amount_aud=request.gross_amount_aud,
+    )
+    if len(rows) != 1:
+        raise HTTPException(status_code=503, detail='Manual catalog amount was not saved')
+    return {'amount': rows[0]}
