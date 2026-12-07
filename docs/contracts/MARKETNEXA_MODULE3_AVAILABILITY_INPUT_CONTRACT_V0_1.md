@@ -28,7 +28,7 @@ This is a read-only contract proposal for two later Module 3 input families: mat
 
 Tenant and actor identity are derived from the existing authenticated business-membership context. A request-body tenant ID, role claim, location ID or selected product never grants access. Adapters use the caller's user-scoped token and existing API/RLS permissions. No service-role read, direct client RPC bypass, cross-tenant join, or new permission default is introduced.
 
-For the currently inspected production-plan read boundary, the caller must have active tenant membership and effective `production:view` and `inventory_products:view` access. Source owners must retain their own row-level and location-access checks. If the effective permission mapping differs in the exact integrated source, the adapters must follow that source contract rather than widen it here.
+The currently inspected production-plan read boundary requires active tenant membership and effective `production:view` and `inventory_products:view` access. That is not blanket permission to read Sales/Market commitment rows. Each provider must retain its source module's existing effective view permission, tenant RLS, and location checks; C2/C4 source owners must confirm those exact permissions before those adapters are enabled. If access is denied or cannot be verified, the source observation is unavailable and the aggregate snapshot is incomplete, without returning protected rows or disclosing their existence. No new permission key or default is proposed.
 
 ## 2. Read-only material availability input
 
@@ -49,37 +49,57 @@ MaterialRequirementV1 {
   location_id: UUID | null          # null means location not yet selected, not all locations
 }
 
-MaterialAvailabilityRowV1 {
-  inventory_item_id: UUID,
-  location_id: UUID,
-  base_unit: string,
-  on_hand_quantity: decimal-string | null,
-  order_reserved_quantity: decimal-string | null,
-  market_allocated_quantity: decimal-string | null,
-  planned_work_committed_quantity: decimal-string | null,
-  required_quantity: decimal-string,
-  required_unit: string,
-  required_by_date: YYYY-MM-DD,
-  source_revisions: [SourceRevisionV1],
-  completeness: "complete" | "incomplete" | "stale"
+MaterialAvailabilitySnapshotV1 {
+  tenant_id: UUID,                  # derived from membership; never accepted as authority from the client
+  scope: { location_ids: UUID[] | null },
+  snapshot: {
+    state: "complete" | "incomplete" | "stale",
+    observed_at: RFC3339 instant | null,
+    sources: [SourceObservationV1]
+  },
+  balances: [MaterialBalanceV1],
+  commitments: [MaterialCommitmentV1],
+  requirements: [MaterialRequirementV1]
 }
 
-SourceRevisionV1 {
+MaterialBalanceV1 {
+  inventory_item_id: UUID,
+  location_id: UUID,
+  quantity_on_hand: decimal-string,
+  unit: string,
+  source_revision: opaque string | null
+}
+
+MaterialCommitmentV1 {
+  source_key: "sales.order_commitments" | "market.event_allocations" | "production.work_commitments",
+  source_record_id: UUID,
+  inventory_item_id: UUID,
+  location_id: UUID,
+  quantity: decimal-string,
+  unit: string,
+  source_state: namespaced string,
+  source_revision: opaque string | null
+}
+
+SourceObservationV1 {
   source_key: namespaced string,
+  state: "available" | "unavailable" | "stale",
   revision: opaque string | null,
   observed_at: RFC3339 instant | null
 }
 ```
 
-### Field meaning and current-source limitations
+### Source observations and current-source limitations
 
-- `on_hand_quantity` is the physical quantity for one `(business_id, location_id, inventory_item_id)`, not a product-alias sum. The canonical table in the reviewed chain is `business_stock_location_balances`; `business_stock_control` is a legacy aggregate projection. The current `GET /inventory/stock` reads the aggregate projection and is **not** a location-availability endpoint.
-- `order_reserved_quantity` is the outstanding sales-order reservation attributable to that physical item and location. Current source fields include reserved, fulfilled and released quantities on sales-order lines; source mapping must resolve the canonical `inventory_item_id` and location in the exact integrated migration chain.
-- `market_allocated_quantity` is the outstanding allocation for open market events, separately identified from sales-order reservations. Current market allocation rows carry reserved, sold and released quantities and a location in the reviewed stocktake helper's input path.
+The envelope reports source observations and raw facts, not a computed “available” quantity. The contract-known inputs are `inventory.location_balance`, `sales.order_commitments`, `market.event_allocations`, `production.work_commitments`, and `production.equipment_capacity`. An unavailable or stale required source makes the overall snapshot incomplete/stale; it must not be represented by an empty set that looks like a measured zero.
+
+- A balance is the physical quantity for one `(business_id, location_id, inventory_item_id)`, not a product-alias sum. The canonical table in the reviewed chain is `business_stock_location_balances`; `business_stock_control` is a legacy aggregate projection. The current `GET /inventory/stock` reads the aggregate projection and is **not** a location-availability endpoint.
+- `sales.order_commitments` represents outstanding sales-order reservations. Current source fields include reserved, fulfilled and released quantities on sales-order lines; migration 038 adds canonical location attribution and migration 039 applies location-aware reservation rules. The source adapter must still resolve canonical `inventory_item_id`, exact outstanding quantity, actor permission and source revision.
+- `market.event_allocations` remains a distinct commitment source. Current allocation fields include reserved, sold and released quantities; migration 038 adds location attribution, but current consumer reads are event-scoped, not a unified location-filtered availability contract. C4/Sales & Market owners must confirm access scope and exact current commitment semantics before C5 can aggregate them.
 - The current `aamaz_stocktake_reserved_quantity(business_id, inventory_item_id, location_id)` helper adds outstanding sales-order reservations and open market allocations. It is suitable for the stocktake stale-count guard, but it cannot supply the separate fields required here. It must not be mislabeled as either bucket or used to report both buckets without another source-level decomposition.
-- `planned_work_committed_quantity` means material explicitly committed by an approved production-work source. The existing `business_production_plan_drafts` rows are immutable planning drafts and explicitly create no reservation or material issue; they are **not** commitments. Until C5 identifies an authoritative committed-work source and revision token, this field is unavailable (`null`) and the result is incomplete. Do not return a fabricated zero.
+- `production.work_commitments` means material explicitly committed by an approved production-work source. The existing `business_production_plan_drafts` rows are immutable planning drafts and explicitly create no reservation or material issue; they are **not** commitments. Until a source owner identifies an authoritative committed-work source and revision token, this source is `unavailable`, contributes no commitment rows, and makes the snapshot incomplete. Do not return a fabricated zero.
 - `required_by_date` and `required_quantity` are the consumer's explicit demand, not stock facts. A missing `location_id` means the consumer has not selected a source location. It must not be interpreted as permission to search all tenant locations or to promise availability across them.
-- Quantities are exact decimal strings. Zero is a known measured zero; `null`, a missing source, denied source, failed read, unsupported unit, or absent revision is unknown. No rounding, UOM conversion, cross-unit arithmetic, or allocation of aggregate stock among variants is defined here. Mismatched units make the row incomplete.
+- Quantities are exact decimal strings with their source unit. Zero is a known measured zero; a missing source, denied source, failed read, unsupported unit, or absent revision is unknown. No rounding, UOM conversion, cross-unit arithmetic, or allocation of aggregate stock among variants is defined here. Mismatched units make the snapshot incomplete.
 - This proposal intentionally does not define a `net_available_quantity` formula or shortfall-priority rule. C5 must verify that the component commitment buckets are disjoint and non-duplicative before a later contract version can define derived availability.
 
 ## 3. Read-only equipment interval input
@@ -120,7 +140,7 @@ EquipmentBlockV1 {
 
 Intervals are represented as half-open `[start, end)` instants to avoid ambiguous adjacent boundaries. Capacity and occupied quantities must use the same source-defined unit; no cross-unit conversion or assumed machine rate is permitted. `null` capacity or unit means unknown, not zero or unlimited. A missing location is not globally available at all locations. Downtime and scheduled-work blocks remain distinct source facts; this contract does not calculate feasible run time, machine eligibility, yield, concurrency, overtime, or schedule placement.
 
-Before implementation, C5 must confirm whether a source exists and identify its owner, or record that an owner/source proposal is still needed. The eventual source owner must identify the immutable equipment ID, tenant/location ownership, capacity unit and scale, interval semantics, downtime/scheduled-work source records, revision token, and effective caller permissions. Until an owner and source are established, the provider reports the equipment input as unavailable, and a downstream feasibility result must be incomplete rather than assuming unrestricted capacity.
+Before implementation, C5 must confirm whether a source exists and identify its owner, or record that an owner/source proposal is still needed. The eventual source owner must identify the immutable equipment ID, tenant/location ownership, capacity unit and scale, interval semantics, downtime/scheduled-work source records, revision token, and effective caller permissions. Until an owner and source are established, the provider reports `production.equipment_capacity` as unavailable, and a downstream feasibility result must be incomplete rather than assuming unrestricted capacity.
 
 ## 4. Freshness, incompleteness and permission behavior
 
@@ -149,8 +169,8 @@ Any later Module 3 feasibility/recommendation or editable-replanning behavior re
 
 1. Two fictional tenants have disjoint products, physical items, locations, reservations, market events, equipment and revisions. Cross-tenant requests expose no rows.
 2. Two commercial products linked to one canonical inventory item produce one physical on-hand quantity per location, not duplicated stock.
-3. A fixture with order reservations and open market allocations returns separate quantities; their sum is not duplicated into either field. Closed/cancelled event allocations and fulfilled/released amounts are excluded by the source definition.
-4. A production-plan draft alone never appears as a committed material reservation. If no committed-work source exists, the field is null and the snapshot is incomplete.
+3. A fixture with order reservations and open market allocations returns separate commitment records and source revisions; no precomputed combined reservation is mislabeled as either source. Closed/cancelled event allocations and fulfilled/released amounts are excluded by the source definition.
+4. A production-plan draft alone never appears as a committed material reservation. If no committed-work source exists, its source observation is unavailable, it contributes no commitment rows, and the snapshot is incomplete.
 5. Known zero is serialized distinctly from unavailable/null. Missing required source, malformed response, unsupported unit, permission denial, or stale/missing revision never yields a complete availability result.
 6. A required-quantity unit that differs from the canonical item's base unit is incomplete/rejected; no implicit conversion occurs.
 7. Location filtering is tenant- and actor-authorized. An unset requested location is not reported as available at every location.
@@ -166,12 +186,12 @@ PGlite or mocked adapter tests can verify serialization and deterministic fixtur
 | Existing source | What it proves | Limitation for this contract |
 | --- | --- | --- |
 | `supabase/migrations/202611100038_stock_locations_and_transfers.sql` | Tenant-scoped location balances with canonical physical-item ID, on-hand quantity, stock unit and location stock revision. | Does not provide a complete connected availability API. |
-| `supabase/migrations/202611060016_sales_order_stock_lifecycle.sql` | Order-line reservation, fulfillment and release quantities; reservation event history. | Required-date semantics and a separate aggregate revision suitable for this snapshot are not established here. |
-| `supabase/migrations/202611090030_market_event_stock_workflow.sql` | Market event allocations and sales quantity history. | Existing stocktake helper combines open market allocations with order reservations; no general availability adapter is pinned. |
+| `supabase/migrations/202611060016_sales_order_stock_lifecycle.sql` and `202611100039_location_aware_stock_reservations.sql` | Order-line reservation, fulfillment and release quantities; location-aware reservation rules and reservation event history. | Required-date semantics, a general user-facing location read, source-specific revision and source permission contract are not pinned. |
+| `supabase/migrations/202611090030_market_event_stock_workflow.sql` and `202611100038_stock_locations_and_transfers.sql` | Market event allocations and sales quantity history; location attribution is added to allocation records. | Current consumer reads are event-scoped; source permission, commitment snapshot and source-specific revision are not pinned. |
 | `supabase/migrations/202611100043_stocktake_workflow_rpcs.sql` | `aamaz_stocktake_reserved_quantity` and stocktake stale-count checks. | Helper is private to the RPC flow, not a public availability endpoint, and combines reservation sources. |
 | `backend/inventory.py` | `GET /inventory/stock` reads `business_stock_control`, groups product aliases and returns stock revision. | This route is aggregate/legacy projection, not per-location commitment-aware availability. |
 | `backend/production_plans.py` and `supabase/migrations/202611070022_production_plan_drafts.sql` | Recipe-backed, immutable, non-posting planning drafts and requirements. | Drafts do not reserve stock or establish equipment assignments/capacity. |
 | PR #118 Core Calendar contract/source | Permission-filtered calendar projection boundary and date/instant representation. | Calendar is not the source of equipment capacity, downtime or scheduled production work; its source adapters remain separately reviewed. |
 | PR #119 Product default lead time | Owner-approved nullable whole elapsed-minute product default. | Lead time is not run time, machine capacity, yield, downtime or scheduled-work availability; this exact source remains subject to integration and QA. |
 
-**Required C5 review before pinning:** confirm field/table path for physical on-hand, location, base unit and revision; exact decomposition and revision for order reservations versus market allocations; whether there is any committed production-material source (drafts do not count); whether an equipment source exists outside the inspected PR #103 chain; and existing permission/location constraints. C5's source check at PR #106 `0a07961c4f2d4db048e6f116dc46027484ecaa1f` confirms there is currently no unified pinned material-availability read contract, production plan drafts are planning-only, and no equipment capacity/downtime/scheduled-work source exists in the reviewed chain. The committed-work source and its semantics, and the equipment data owner, therefore remain explicitly unresolved. C1 will record C5's exact source SHA and any path/field correction in a later contract version. C6 should independently check tenant isolation, null/stale handling and source/permission claims after the contract is reconciled.
+**C5 source mapping review:** [PR #118 comment #7479687801](https://github.com/aaronpalmer1978-dev/aamaz-erp/pull/118#issuecomment-7479687801), based on PR #106 `0a07961c4f2d4db048e6f116dc46027484ecaa1f`. It confirms the canonical location balance source and unit/revision fields; distinguishes order and market source records; confirms plan drafts are not commitments; and finds no unified material-availability API or equipment capacity/downtime/scheduled-work model. C5 recommends source observations and raw facts, no computed availability quantity, and confirms that the actual caller permissions and location scope of Sales/Market sources require their respective owner review. The committed-work source and its semantics, exact source-specific revision behavior, and the equipment data owner therefore remain explicitly unresolved. C1 will record any follow-up field correction in a later contract version. C6 should independently check tenant isolation, null/stale handling and source/permission claims after this proposal is reconciled.
