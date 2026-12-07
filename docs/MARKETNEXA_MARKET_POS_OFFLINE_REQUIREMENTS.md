@@ -6,4 +6,8 @@ Module 2 must allow cash sales to be recorded while the venue internet is down. 
 
 Keep locally recorded sales visibly pending sync. On reconnection, reconcile and sync the sale, payment record and applicable stock effects without duplication. Surface incomplete or conflicting records for operator review.
 
-This records design approval for offline trading behavior. Till procedures and delivery sequencing remain open.
+This records design approval for offline trading behavior. Delivery sequencing remains open.
+
+## Owner decision — Option A: full cash-up
+
+Record opening float, cash sales, cash refunds, and cash added to or removed from the till. At market close, record the actual cash count, compare it with expected cash and capture an explanation for any variance. Reconcile card takings separately.
