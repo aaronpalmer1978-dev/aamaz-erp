@@ -15,3 +15,7 @@ Record opening float, cash sales, cash refunds, and cash added to or removed fro
 ## Owner decision — Option A: cash-up approval
 
 Stall staff can count the cash and submit the reconciliation for review. The Owner or an authorised manager reviews and finalises it, including when totals match.
+
+## Owner decision — Option A: card settlement follow-up
+
+The Owner or authorised manager may finalise the market cash-up while card payouts remain outstanding. Keep the outstanding settlements visible in MarketNexa for verification the next day. Compare the provider payout and fees with recorded card takings. If the payout has not arrived or cannot be matched, keep it outstanding for follow-up until verified.
