@@ -1,6 +1,6 @@
 # MarketNexa Module 3 Availability Inputs — Contract Proposal v0.2
 
-**Status:** C1 proposal incorporating C5, C2 and C4 read-only source-owner findings; not pinned or approved for runtime use.
+**Status:** C5 source mapping is complete; C2/C4 source-owner facts are incorporated; C6 independent documentation review is pending. The proposal is not accepted, pinned, or approved for runtime use.
 
 **Owner scope:** Issue #34 Owner direction #7479431879; Module 3 bounded lead authorization #7470116295.
 
