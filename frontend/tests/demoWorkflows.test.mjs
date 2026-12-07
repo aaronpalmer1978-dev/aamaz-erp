@@ -4,6 +4,12 @@ import { buildProductImportCandidates, parseCsv } from '../src/lib/csv.ts'
 import { calculateDemoCosting, calculateDemoViabilityCosting } from '../src/lib/demoCosting.ts'
 import { currentDemoPrice, getDemoManualGrossAmount, listDemoPrices, listDemoProducts, listDemoProductTemplates, listDemoRates, resetDemoStore, saveDemoManualGrossAmount, saveDemoPrice, saveDemoProduct, saveDemoProductTemplate, saveDemoRate, setDemoProductActive, updateDemoProductTemplate } from '../src/lib/demoStore.ts'
 
+function seededRateDate(rateKey) {
+  const rate = listDemoRates().find(row => row.rate_key === rateKey)
+  assert.ok(rate, `Expected a seeded synthetic ${rateKey} rate`)
+  return rate.effective_on
+}
+
 test('product CSV parser handles BOM, quoted commas, escaped quotes and CRLF', () => {
   const rows = parseCsv('\uFEFFSKU,Product Name,Category\r\nA-1,"Dragon, red","Figurines"\r\nA-2,"He said ""hello""",Other\r\n')
   assert.deepEqual(rows, [
@@ -38,7 +44,7 @@ test('product CSV preview maps known fields and flags existing and repeated SKUs
 test('batch cost reconciles exact synthetic PLA, printer power, labour and per-unit packaging', () => {
   const estimate = calculateDemoCosting({
     product_id: '30000000-0000-0000-0000-000000000001',
-    estimate_date: '2026-11-09', units_per_batch: 10,
+    estimate_date: seededRateDate('material.pla'), units_per_batch: 10,
     material_lines: [{ rate_key: 'material.pla', grams_per_batch: '250' }],
     print_minutes_per_batch: '180', setup_labour_minutes_per_batch: '10', labour_minutes_per_unit: '2',
     other_cost_lines: [{ description: 'Packaging', amount: '0.55', basis: 'per_unit' }],
@@ -69,7 +75,7 @@ test('manual GST-free price keeps GST at zero and does not apply a suggestion', 
 
 test('TPL viability estimate calculates before a product exists and persists in the synthetic store', () => {
   const estimate = calculateDemoViabilityCosting({
-    estimate_date: '2026-11-09', units_per_batch: 4,
+    estimate_date: seededRateDate('material.pla'), units_per_batch: 4,
     material_lines: [{ rate_key: 'material.pla', grams_per_batch: '100' }],
     print_minutes_per_batch: '120', setup_labour_minutes_per_batch: '0', labour_minutes_per_unit: '0',
     other_cost_lines: [{ description: 'Hardware', amount: '1.25', basis: 'per_batch' }],
@@ -153,10 +159,10 @@ test('local synthetic product create, duplicate detection, archive and price his
   assert.equal(listDemoPrices(product.id).length, 2)
   const pla = listDemoRates().find(row => row.rate_key === 'material.pla')
   const gst = listDemoRates().find(row => row.rate_key === 'gst.taxable')
-  saveDemoRate({ rate_key: 'material.pla', rate_value: '50', rate_unit: 'AUD/kg', effective_on: today, reason: 'Synthetic rate edit', supersedes_rate_id: pla.id })
-  saveDemoRate({ rate_key: 'gst.taxable', rate_value: '0.050000', rate_unit: 'fraction', effective_on: today, reason: 'Synthetic GST edit', supersedes_rate_id: gst.id })
+  saveDemoRate({ rate_key: 'material.pla', rate_value: '50', rate_unit: 'AUD/kg', effective_on: pla.effective_on, reason: 'Synthetic rate edit', supersedes_rate_id: pla.id })
+  saveDemoRate({ rate_key: 'gst.taxable', rate_value: '0.050000', rate_unit: 'fraction', effective_on: gst.effective_on, reason: 'Synthetic GST edit', supersedes_rate_id: gst.id })
   const repriced = calculateDemoCosting({
-    product_id: '30000000-0000-0000-0000-000000000001', estimate_date: today, units_per_batch: 1,
+    product_id: '30000000-0000-0000-0000-000000000001', estimate_date: pla.effective_on, units_per_batch: 1,
     material_lines: [{ rate_key: 'material.pla', grams_per_batch: '100' }],
     print_minutes_per_batch: '0', setup_labour_minutes_per_batch: '0', labour_minutes_per_unit: '0',
     other_cost_lines: [], tax_class: 'taxable', pricing_method: 'target_margin', pricing_percentage: '0',
