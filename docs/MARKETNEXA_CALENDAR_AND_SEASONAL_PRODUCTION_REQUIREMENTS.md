@@ -47,3 +47,7 @@ Prioritise readiness, shortfall alerts and draft replanning in the initial plann
 Verify a constrained event where the full wish list cannot fit, a must-have override, an underlying capacity change that triggers a shortfall, and a revised draft that leaves the approved jobs in place until approval. Verify date and location visibility, source links and permissions, holiday import deduplication and availability, returning seasonal products, and planning both with and without Module 4.
 
 Subsequent enhancements include comparing planning strategies, reusing previous event or season lists with fresh calculations, and reviewing planned, made, taken, sold and returned quantities. Changes to product defaults require business approval.
+
+## Owner decision — PROD-LEAD-01
+
+Store the optional product default lead time as whole elapsed minutes. Null means unset. An explicit zero means no lead-time delay. The product form may accept hours or days and convert them to whole elapsed minutes (one day is 24 elapsed hours). PROD-LEAD-01 saves and reloads this default. Module 3 handles working calendars, closures, equipment capacity and job scheduling separately. C1 confirms the Core contract boundary and a separate migration slot before implementation. Calendar migration 058 remains reserved for Calendar.
