@@ -159,6 +159,38 @@ def test_explicit_admin_edit_denial_blocks_layer_mutation(monkeypatch):
         clear_context()
 
 
+def test_explicit_edit_without_view_denies_layer_create_and_update(monkeypatch):
+    set_context('admin')
+    calls = []
+
+    async def permission_rows(table, token, params, **kwargs):
+        if table == 'business_memberships':
+            return [{'id': OTHER}]
+        if table == 'business_member_permissions':
+            return [{'module_key': 'business_configuration', 'can_view': False, 'can_edit': True}]
+        raise AssertionError(table)
+
+    async def unexpected(*args, **kwargs):
+        calls.append((args, kwargs))
+        raise AssertionError('Edit without view must be rejected before database mutation')
+
+    monkeypatch.setattr(users, 'query_rows', permission_rows)
+    monkeypatch.setattr(business_calendar, 'calendar_request', unexpected)
+    try:
+        with TestClient(main.app) as client:
+            created = client.request('POST', f'/api/business/{BUSINESS}/calendar/layers', json={
+                'layer_key': 'market.edit-only', 'source_module': 'sales_markets',
+                'display_label': 'Edit only',
+            })
+            updated = client.request('PATCH', f'/api/business/{BUSINESS}/calendar/layers/{VIEW_ID}',
+                                     json={'is_enabled': True})
+        assert created.status_code == 403
+        assert updated.status_code == 403
+        assert calls == []
+    finally:
+        clear_context()
+
+
 def test_cross_tenant_api_call_is_denied_before_calendar_read(monkeypatch):
     set_context('owner')
     async def unexpected(*args, **kwargs):

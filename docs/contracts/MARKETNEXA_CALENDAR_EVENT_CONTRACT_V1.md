@@ -119,7 +119,7 @@ If any gate is unresolved, that portion remains disabled; it must not be guessed
 | Task Board synchronization | C7 | Existing PR #107 single-writer path |
 | Independent acceptance/security review | C6 | Exact published source SHA only |
 
-Migration `058` is reserved for the Calendar foundation after PR #115 source migration `057`; migration `059` is separately reserved for the approved PROD-LEAD-01 product default. PROD-LEAD-01 stores optional whole elapsed minutes (null = unset, zero = no delay; one day = 24 elapsed hours) and does not schedule work. No product lead-time field or migration is included in this Calendar slice. No historical migration is edited.
+Migration `058` holds the Calendar foundation after PR #115 source migration `057`; migration `059` is separately reserved for the approved PROD-LEAD-01 product default. Migration `060` is a forward-only correction aligning the Calendar layer write policies with the API's existing view-plus-edit checks; it does not change saved-view permissions. PROD-LEAD-01 stores optional whole elapsed minutes (null = unset, zero = no delay; one day = 24 elapsed hours) and does not schedule work. No product lead-time field or migration is included in this Calendar slice. No historical migration is edited.
 
 ## 8. CAL-CORE-01 acceptance evidence
 

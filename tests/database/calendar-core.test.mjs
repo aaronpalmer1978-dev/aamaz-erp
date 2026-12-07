@@ -43,6 +43,7 @@ const ownerA = '82000000-0000-0000-0000-000000000001';
 const adminA = '82000000-0000-0000-0000-000000000002';
 const staffA = '82000000-0000-0000-0000-000000000003';
 const ownerB = '82000000-0000-0000-0000-000000000004';
+const editOnlyA = '82000000-0000-0000-0000-000000000005';
 const layerId = '83000000-0000-0000-0000-000000000001';
 const locationA = '84000000-0000-0000-0000-000000000001';
 
@@ -66,14 +67,15 @@ try {
   for (const migration of migrations) {
     await db.exec(await readFile(path.join(repo, 'supabase', 'migrations', migration), 'utf8'));
   }
-  check('all available ordered migrations apply through calendar Core migration 058', true);
+  check('available migrations apply in order: Calendar 058, permission parity 060; lead-time 059 remains a separate source dependency', true);
 
   await db.exec(`
     INSERT INTO auth.users(id,email,email_confirmed_at) VALUES
       ('${ownerA}','owner-a@calendar.invalid',now()),
       ('${adminA}','admin-a@calendar.invalid',now()),
       ('${staffA}','staff-a@calendar.invalid',now()),
-      ('${ownerB}','owner-b@calendar.invalid',now());
+      ('${ownerB}','owner-b@calendar.invalid',now()),
+      ('${editOnlyA}','edit-only-a@calendar.invalid',now());
     INSERT INTO public.businesses(id,legal_name,is_active) VALUES
       ('${tenantA}','Synthetic Calendar A',true),
       ('${tenantB}','Synthetic Calendar B',true);
@@ -82,7 +84,11 @@ try {
       ('${tenantA}','${ownerA}','owner',true),
       ('${tenantA}','${adminA}','admin',true),
       ('${tenantA}','${staffA}','staff',true),
+      ('${tenantA}','${editOnlyA}','staff',true),
       ('${tenantB}','${ownerB}','owner',true);
+    INSERT INTO public.business_member_permissions(business_id,membership_id,module_key,can_view,can_edit)
+    SELECT '${tenantA}',id,'business_configuration',false,true
+      FROM public.business_memberships WHERE business_id='${tenantA}' AND user_id='${editOnlyA}';
   `);
 
   const acl = (await db.query(`
@@ -102,6 +108,25 @@ try {
   check('Owner creates a tenant layer disabled by default',
     createdLayer.rows[0].id && createdLayer.rows[0].is_enabled === false);
   const actualLayerId = createdLayer.rows[0].id;
+
+  const editOnlyAccess = await asUser('authenticated', editOnlyA, `
+    SELECT public.aamaz_has_module_view_access($1,'business_configuration') AS can_view,
+      public.aamaz_has_module_action_access($1,'business_configuration','edit') AS can_edit
+  `, [tenantA]);
+  check('synthetic edit-only actor has edit but no view before table policy is evaluated',
+    editOnlyAccess.rows[0].can_view === false && editOnlyAccess.rows[0].can_edit === true);
+  await expectError('direct RLS denies layer insert when edit is granted without view',
+    'authenticated', editOnlyA,
+    `INSERT INTO public.business_calendar_layers(business_id,layer_key,source_module,display_label)
+     VALUES ('${tenantA}','market.edit-only','sales_markets','Edit only')`, '42501');
+  const editOnlyUpdate = await asUser('authenticated', editOnlyA,
+    `UPDATE public.business_calendar_layers SET display_label='Unauthorized edit' WHERE id=$1 RETURNING id`,
+    [actualLayerId]);
+  check('direct RLS prevents layer update when edit is granted without view', editOnlyUpdate.rows.length === 0);
+  const unchangedLayer = await asUser('authenticated', ownerA,
+    `SELECT display_label FROM public.business_calendar_layers WHERE id=$1`, [actualLayerId]);
+  check('edit-only/no-view attempt leaves the original layer unchanged',
+    unchangedLayer.rows[0].display_label === 'Market deadlines');
 
   const staffLayers = await asUser('authenticated', staffA,
     `SELECT id FROM public.business_calendar_layers WHERE business_id=$1`, [tenantA]);
