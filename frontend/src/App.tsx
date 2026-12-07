@@ -24,10 +24,11 @@ import ProcurementPlanDrafts from './components/ProcurementPlanDrafts'
 import ProductCosting from './components/ProductCosting'
 import MarketPOS from './components/MarketPOS'
 import MarketReconciliation from './components/MarketReconciliation'
+import BusinessCalendar from './components/BusinessCalendar'
 import './App.css'
 
 const sections = [
-  { name: 'Dashboard', icon: LayoutDashboard, items: ['Business Overview', 'Operations Overview'] },
+  { name: 'Dashboard', icon: LayoutDashboard, items: ['Business Overview', 'Business Calendar', 'Operations Overview'] },
   { name: 'Sales & Markets', icon: ShoppingCart, items: ['Customers', 'Customer Orders', 'Market POS', 'Invoices & Payments', 'Market Reconciliation'] },
   { name: 'Production', icon: Factory, items: ['Production Schedule', 'Print Queue', 'Printer Management', 'Maintenance'] },
   { name: 'Inventory & Products', icon: Package, items: ['Products & SKUs', 'Print Stock Barcodes', 'Components & BOMs', 'Stock Control', 'Procurement Planning', 'Product Costing'] },
@@ -138,6 +139,8 @@ function Dashboard({ business, logout }: DashboardProps) {
             </>
           ) : page === 'Business Settings' ? (
             <BusinessSettings business={business} />
+          ) : page === 'Business Calendar' ? (
+            <BusinessCalendar key={business.id} business={business} />
           ) : page === 'Rates & Assumptions' ? (
             <BusinessRates key={business.id} business={business} />
           ) : page === 'Production Schedule' ? (
