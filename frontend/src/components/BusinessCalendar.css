@@ -1,0 +1,35 @@
+.cal-layout { display: grid; gap: 18px; max-width: 1120px; }
+.cal-header, .cal-card-heading, .cal-view-open { display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap; }
+.cal-header h2 { margin: 0 0 5px; color: #173b59; font-size: 21px; }
+.cal-header p, .cal-card p { margin: 0; color: #64748b; font-size: 13px; }
+.cal-card { display: grid; gap: 16px; padding: 22px; background: #fff; border: 1px solid #dce5ee; border-radius: 12px; box-shadow: 0 3px 10px #102d4b08; }
+.cal-card h3 { margin: 0; color: #173b59; font-size: 17px; }
+.cal-layer-form { display: grid; grid-template-columns: minmax(160px,1fr) minmax(180px,1fr) minmax(160px,1fr) auto; align-items: end; gap: 12px; }
+.cal-layer-form label, .cal-view-form > label, .cal-view-open > label { display: grid; gap: 6px; color: #334155; font-size: 13px; font-weight: 600; }
+.cal-layer-form input, .cal-layer-form select, .cal-view-form input, .cal-view-form textarea, .cal-view-open input, .cal-view-open select { width: 100%; min-width: 0; padding: 10px 11px; color: #0f172a; background: #fff; border: 1px solid #cbd5e1; border-radius: 8px; font: inherit; font-weight: 400; }
+.cal-layer-form input:focus, .cal-layer-form select:focus, .cal-view-form input:focus, .cal-view-form textarea:focus, .cal-view-open input:focus, .cal-view-open select:focus { outline: 2px solid #a6d7f4; }
+.cal-primary, .cal-secondary { display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 40px; padding: 9px 13px; border-radius: 8px; font-weight: 600; cursor: pointer; white-space: nowrap; }
+.cal-primary { color: #fff; background: #176fa8; border: 1px solid #176fa8; }
+.cal-secondary { color: #176fa8; background: #fff; border: 1px solid #cbd5e1; }
+.cal-primary:disabled, .cal-secondary:disabled { opacity: .55; cursor: wait; }
+.cal-layer-list, .cal-events { display: grid; gap: 8px; padding: 0; margin: 0; list-style: none; }
+.cal-layer-list li, .cal-events li { display: flex; justify-content: space-between; align-items: center; gap: 14px; padding: 12px 0; border-top: 1px solid #e7edf3; }
+.cal-layer-list li > div, .cal-events li > div { display: grid; gap: 4px; min-width: 0; }
+.cal-layer-list strong, .cal-events strong { color: #173b59; }
+.cal-layer-list small, .cal-events small, .cal-events time { display: block; color: #64748b; font-size: 12px; overflow-wrap: anywhere; }
+.cal-toggle, .cal-check { display: inline-flex; align-items: center; gap: 8px; color: #334155; font-size: 13px; }
+.cal-view-form { display: grid; grid-template-columns: minmax(180px,1fr) minmax(220px,2fr); gap: 14px; align-items: end; }
+.cal-view-form > label span { color: #64748b; font-weight: 400; }
+.cal-view-form fieldset { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; min-width: 0; padding: 10px 12px; border: 1px solid #dce5ee; border-radius: 8px; }
+.cal-view-form legend { padding: 0 5px; color: #334155; font-size: 12px; font-weight: 600; }
+.cal-view-form fieldset .cal-muted { font-size: 12px; }
+.cal-view-open { display: grid; grid-template-columns: minmax(160px,1.2fr) minmax(180px,1fr) minmax(180px,1fr) auto; align-items: end; padding-top: 14px; border-top: 1px solid #e7edf3; }
+.cal-help, .cal-footnote { color: #64748b; font-size: 12px; }
+.cal-muted { margin: 0; color: #64748b; font-size: 13px; }
+.cal-alert { padding: 12px 14px; margin: 0; border-radius: 8px; font-size: 13px; }
+.cal-alert.error { color: #9f1239; background: #fff1f2; border: 1px solid #fecdd3; }
+.cal-alert.success { color: #065f46; background: #ecfdf5; border: 1px solid #a7f3d0; }
+.cal-blocks { padding: 5px 8px; color: #92400e; background: #fef3c7; border-radius: 999px; font-size: 11px; white-space: nowrap; }
+.cal-footnote { margin: 0; }
+@media (max-width: 850px) { .cal-layer-form, .cal-view-open { grid-template-columns: 1fr 1fr; } }
+@media (max-width: 620px) { .cal-card { padding: 16px; } .cal-layer-form, .cal-view-form, .cal-view-open { grid-template-columns: 1fr; } .cal-layer-form .cal-primary, .cal-view-form .cal-primary, .cal-view-open .cal-primary { width: 100%; } .cal-layer-list li, .cal-events li { align-items: flex-start; flex-direction: column; } }
