@@ -114,12 +114,13 @@ try {
         if ($fields[0] -notmatch '^supabase/migrations/\d{8}(?<sequence>\d{4})_[^/]+\.sql$') {
             throw "Unexpected migration path in manifest row $($index + 1)."
         }
+        $sequence = [int]$Matches['sequence']
         if ($fields[1] -cnotmatch '^[0-9a-f]{64}$') {
             throw "Invalid lowercase SHA-256 in manifest row $($index + 1)."
         }
         $rows += [pscustomobject]@{
             Path = $fields[0]
-            Sequence = [int]$Matches.sequence
+            Sequence = $sequence
             Sha256 = $fields[1]
         }
     }
