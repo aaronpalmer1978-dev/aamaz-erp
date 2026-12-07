@@ -12,3 +12,12 @@ The Owner agreed to the requirements tracking, milestone separation and QA appro
 - Put the runtime decision first in the Owner queue. Runtime authorisation remains a separate decision under Issue #34 comment #7448350752. Connected testing depends on C8 verifying the required host RAM and enforceable memory limits, followed by C6 connected QA before real AAMAZ data entry.
 
 This decision records the delivery approach. Existing implementation, runtime and release approvals apply.
+
+## Parallel delivery follow-ups
+
+- C9 coordinates C1 and C5 to define Module 3 interfaces for material availability net of existing commitments and for equipment capacity and downtime. Run contract definition alongside calendar QA. Record owners, source contracts and acceptance checks before dependent implementation.
+- Batch routine Task Board edits into fewer review requests, preserving dated history and independent QA for changes affecting acceptance or delivery gates. Prioritise C6 application reviews and identify affected checks when pinned bases change.
+- Plan one pinned integration candidate. Include the independently reviewed PR #116 demo fixture correction when appropriate and verify the combined build. Existing merge and release approval gates apply.
+- Publish two provisional targets with assumptions and remaining gates: the AAMAZ setup/product/pricing parallel run and the first live market run. Keep dates provisional until estimates and dependency checks support them.
+
+Agreement to run both delivery tracks leaves the Option A runtime decision open pending explicit Owner approval on Issue #34. The earlier recommendation default applies to the missing-features review.
