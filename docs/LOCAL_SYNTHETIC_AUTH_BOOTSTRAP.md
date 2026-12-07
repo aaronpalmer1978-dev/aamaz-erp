@@ -2,10 +2,10 @@
 
 **Scope:** PR #115 synthetic local acceptance preparation only
 **Pinned application source:** `3e4f1332d8aa0435efedc1f802ce968c7eb80341`
-**Status:** Procedure prepared; runtime not provisioned or started
+**Status:** Operator checks prepared; runtime not provisioned or started
 **Data policy:** Synthetic tenants and identities only
 
-## 1. Current readiness (read-only check, 2026-12-06)
+## 1. Current readiness (read-only check, 2026-12-06; operator procedure updated 2026-12-07)
 
 - The `codex/c1-first-run-gross-price-integrated` worktree is clean at the pinned SHA above.
 - Podman CLI 6.1.4 is installed. The existing `marketnexa-local` WSL machine reports running with 8 CPUs, 2 GiB RAM and 100 GiB disk. `podman ps` returned no running containers.
@@ -32,9 +32,9 @@ Bind every published endpoint to Windows loopback only. The project must use a s
 
 ## 3. Source and migration boundary
 
-For this PR #115 source only, the intended synthetic database migration set is:
+For this PR #115 source only, the intended synthetic database migration set is the repository's ordered files numbered 001–005 and 010–048, followed by 050, 056 and 057. There are no migration files numbered 006–009 in this checkout; do not imply those files exist. In particular:
 
-- Apply the ordered repository chain represented by migrations 001–048.
+- Apply the ordered repository files numbered 001–005 and 010–048.
 - Exclude migration 049 entirely.
 - Apply migration 050 after 048.
 - Apply migration 056 after 050.
@@ -97,6 +97,122 @@ Before entering any data, record the runtime/CLI versions and confirm all of the
 7. Inspect process listeners again and confirm frontend/API/database/gateway bind only to localhost.
 
 Record raw pass/fail output, selected source SHA, applied migration list and synthetic test identifiers. Redact tokens, keys, passwords, email credentials and personal data. Do not claim connected browser acceptance from PGlite/unit tests or the demo preview.
+
+### 6.1 Sanitized URL and listener preflight
+
+Run only after C8 supplies the approved gateway and database ports. Do not source or print `.env` contents for this check. Enter only the URL values into local process variables; never include publishable keys, JWTs or server secrets in output. The expected local gateway and database ports must be recorded from C8's verified configuration; reject port 5432.
+
+```powershell
+# Populate these from the approved local runtime configuration. Do not echo them.
+$SupabaseGatewayPort = <C8-approved-gateway-port>
+$SupabaseDatabasePort = <C8-approved-database-port>
+$BackendApiPort = 8000
+
+if ($SupabaseDatabasePort -eq 5432) { throw 'Refusing native PostgreSQL port 5432.' }
+$ports = @($SupabaseGatewayPort, $SupabaseDatabasePort, $BackendApiPort, 5173)
+$uniquePorts = @($ports | Select-Object -Unique)
+if ($uniquePorts.Count -ne $ports.Count) {
+  throw 'Local application ports must be distinct.'
+}
+
+# Set these from the local process configuration only; never print the values.
+$BackendSupabaseUrl = $env:SUPABASE_URL
+$FrontendSupabaseUrl = $env:VITE_SUPABASE_URL
+$FrontendApiUrl = $env:VITE_API_BASE_URL
+
+function Assert-LoopbackHttpOrigin([string]$Name, [string]$Value, [int]$ExpectedPort) {
+  $uri = $null
+  if (-not [uri]::TryCreate($Value, [UriKind]::Absolute, [ref]$uri)) { throw "$Name is not an absolute URL." }
+  if ($uri.Scheme -ne 'http' -or $uri.Host -ne '127.0.0.1' -or
+      $uri.Port -ne $ExpectedPort -or $uri.UserInfo -or $uri.Query -or $uri.Fragment -or $uri.AbsolutePath -ne '/') {
+    throw "$Name must be the approved plain-HTTP 127.0.0.1 origin and port, with no credentials or path."
+  }
+  return "$($uri.Scheme)://$($uri.Host):$($uri.Port)" # Sanitized origin only.
+}
+
+$backendOrigin = Assert-LoopbackHttpOrigin 'SUPABASE_URL' $BackendSupabaseUrl $SupabaseGatewayPort
+$frontendOrigin = Assert-LoopbackHttpOrigin 'VITE_SUPABASE_URL' $FrontendSupabaseUrl $SupabaseGatewayPort
+if ($backendOrigin -cne $frontendOrigin) { throw 'Frontend and backend Supabase origins do not match.' }
+$frontendApiOrigin = Assert-LoopbackHttpOrigin 'VITE_API_BASE_URL' $FrontendApiUrl $BackendApiPort
+Write-Output 'PASS frontend and backend Supabase URL origins match the approved loopback gateway.'
+Write-Output 'PASS frontend API URL is the loopback FastAPI endpoint.'
+
+# C8-approved service ports plus Vite and FastAPI. A missing listener or any
+# non-loopback address is a stop condition. Never accept 0.0.0.0 or ::.
+$ports = @($SupabaseGatewayPort, $SupabaseDatabasePort, $BackendApiPort, 5173)
+foreach ($port in $ports) {
+  $listeners = @(Get-NetTCPConnection -State Listen -LocalPort $port -ErrorAction SilentlyContinue)
+  if ($listeners.Count -eq 0) { throw "Expected local listener is absent on port $port." }
+  if (@($listeners | Where-Object { $_.LocalAddress -ne '127.0.0.1' }).Count -gt 0) {
+    throw "Port $port has a listener outside 127.0.0.1."
+  }
+}
+Write-Output 'PASS each expected application/service port listens only on 127.0.0.1.'
+```
+
+This URL check is a configuration preflight; the listener check proves the actual socket bind. Record only the sanitized scheme/host/port and PASS/FAIL output. Vite must be opened at `http://localhost:5173` to match the current CORS allowlist; the listener must still be bound to `127.0.0.1`.
+
+### 6.2 Explicit migration filename/hash manifest
+
+Run this from the pinned PR #115 checkout before any database operation. It emits filenames and file SHA-256 hashes only, asserts the exact files present for 001–005 and 010–048 plus 050, 056 and 057, and fails if 049 or 051–055 appears or another migration is present. The missing 006–009 files are explicitly not reconstructed or claimed. Do not use its output as evidence that migrations were applied.
+
+```powershell
+$allFiles = @(Get-ChildItem 'supabase/migrations' -Filter '*.sql' -File | Sort-Object Name)
+$manifest = foreach ($file in $allFiles) {
+  if ($file.Name -notmatch '^\d{8}(?<sequence>\d{4})_.*\.sql$') {
+    throw "Unrecognized migration filename: $($file.Name)"
+  }
+  [pscustomobject]@{ Sequence = [int]$Matches.sequence; File = $file }
+}
+$expected = @((1..5) + (10..48) + 50 + 56 + 57)
+$actual = @($manifest | ForEach-Object { $_.Sequence })
+if (($actual -join ',') -cne ($expected -join ',')) {
+  throw "Migration set differs from PR #115 manifest. Expected [$($expected -join ',')], found [$($actual -join ',')]."
+}
+if (@($manifest | Where-Object { $_.Sequence -eq 49 -or $_.Sequence -in 51..55 }).Count -gt 0) {
+  throw 'Excluded migration 049 or 051–055 is present.'
+}
+foreach ($item in $manifest) {
+  $hash = (Get-FileHash -LiteralPath $item.File.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+  "{0}`t{1}" -f $item.File.Name, $hash
+}
+Write-Output 'PASS exact selected migration filenames and SHA-256 values emitted; 006–009 are absent in this source.'
+```
+
+Store the emitted manifest as the acceptance artifact outside the repository or in the approved test evidence location. The test runner must consume precisely this reviewed set. The PR #115 checkout has no `supabase/config.toml` and no verified Supabase CLI; therefore this document intentionally gives **no migration apply command**. C8 must provide a version-pinned, tested selective replay method that leaves historical migrations unchanged. Stop if the available tool would apply a different set or require unapproved configuration changes.
+
+### 6.3 Database identity and Auth/PostgREST linkage
+
+After C8 has supplied a protected, project-specific `PGPASSFILE`, expected disposable database name, role and non-5432 host port, run the read-only identity query below. `psql` explicitly connects to `127.0.0.1` at that host port; do not put a password in the command line or print the credential file. The database's internal `inet_server_addr()`/`inet_server_port()` may describe a container address and internal port under port forwarding. They are diagnostic fields, not expected to equal the Windows-published endpoint. Validate the client target using the explicit `psql` host/port, published-port listener check, returned database name and role.
+
+```powershell
+$ExpectedDatabase = '<C8-assigned synthetic database name>'
+$ExpectedDatabasePort = <C8-approved non-5432 database port>
+$ExpectedDatabaseRole = '<C8-assigned test role>'
+if ($ExpectedDatabasePort -eq 5432) { throw 'Refusing native PostgreSQL port 5432.' }
+if ([string]::IsNullOrWhiteSpace($env:PGPASSFILE) -or
+    -not (Test-Path -LiteralPath $env:PGPASSFILE)) {
+  throw 'Protected project-specific PGPASSFILE is not configured.'
+}
+
+$identity = (& psql -X -w -A -t -F '|' -v ON_ERROR_STOP=1 `
+  -h 127.0.0.1 -p $ExpectedDatabasePort -U $ExpectedDatabaseRole -d $ExpectedDatabase `
+  -c "SELECT current_database(),session_user,host(inet_server_addr()),inet_server_port()") -join ''
+if ($LASTEXITCODE -ne 0) { throw 'Read-only database identity query failed.' }
+$parts = $identity.Trim() -split '\|'
+if ($parts.Count -ne 4 -or $parts[0] -cne $ExpectedDatabase -or
+    $parts[1] -cne $ExpectedDatabaseRole -or [int]$parts[3] -le 0) {
+  throw 'Connected database identity does not match the approved disposable target.'
+}
+Write-Output 'PASS psql connected using explicit 127.0.0.1 and approved non-5432 host port; database and role match.'
+Write-Output 'NOTE server-side address/port may describe the database container endpoint and are diagnostic only.'
+```
+
+For a positive cross-service match, C6 should use the synthetic user signed in through the local frontend and the first-business response ID returned by the app. Verify that exact synthetic business UUID is readable through authenticated PostgREST under the Owner's session and exists in the read-only `psql` result from the identity-checked target. Also verify the synthetic Auth subject UUID is present in that same target's `auth.users` (or verify the owner membership's Auth-user foreign key through both PostgREST and SQL if the read-only DB verifier role cannot read `auth.users`). Compare IDs in memory and report only PASS/FAIL and synthetic IDs. Never log or copy the access token, publishable key, password, email credentials or any real business information. A PostgREST health response alone does not prove it is connected to the intended database. C8 must provide a local read-only verifier role scoped to the synthetic test database, or document the limited alternative for checking Auth linkage; do not use a hosted or shared privileged role.
+
+### 6.4 Auth provisioning and teardown prerequisites
+
+No exact version-pinned Auth-admin user-creation or Supabase shutdown command is documented here because the Supabase CLI, project configuration and supported local admin path are not yet verified. Do not invent commands, install/configure services, or insert directly into `auth.users`. C8 must supply the supported local Auth user provisioning path (for a `.invalid` synthetic account with confirmed email), exact CLI/runtime versions, project identity, read-only database verifier role/privileges, and non-destructive stop command with volume-preservation evidence. Until then, Owner sign-in, first-business provisioning and connected browser acceptance remain blocked. Startup and any data deletion remain subject to their existing Owner approval boundaries.
 
 ## 7. Non-destructive shutdown and data-retention boundary
 
