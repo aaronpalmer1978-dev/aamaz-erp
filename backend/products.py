@@ -15,8 +15,9 @@ from users import query_rows, require_module_action, require_module_view
 router = APIRouter(prefix='/api/business/{business_id}', tags=['Products'])
 PRODUCT_COLUMNS = (
     'id,business_id,sku,legacy_sku,product_name,description,category,sub_category,base_unit,track_stock,inventory_item_id,is_active,'
-    'created_at,updated_at'
+    'default_production_lead_time_minutes,created_at,updated_at'
 )
+MAX_PRODUCT_LEAD_TIME_MINUTES = 2_147_483_647
 UNIT_PATTERN = re.compile(r'^[a-z0-9][a-z0-9._/-]{0,23}$')
 
 
@@ -60,6 +61,9 @@ class ProductCreate(BaseModel):
     sub_category: str | None = Field(default=None, max_length=100)
     base_unit: str | None = Field(default=None, max_length=24)
     track_stock: bool = False
+    default_production_lead_time_minutes: int | None = Field(
+        default=None, strict=True, ge=0, le=MAX_PRODUCT_LEAD_TIME_MINUTES,
+    )
 
     _clean_sku = field_validator('sku', mode='before')(clean_sku)
     _clean_name = field_validator('product_name', mode='before')(clean_required_text)
@@ -85,6 +89,9 @@ class ProductUpdate(BaseModel):
     base_unit: str | None = Field(default=None, max_length=24)
     track_stock: bool | None = None
     is_active: bool | None = None
+    default_production_lead_time_minutes: int | None = Field(
+        default=None, strict=True, ge=0, le=MAX_PRODUCT_LEAD_TIME_MINUTES,
+    )
 
     _clean_sku = field_validator('sku', mode='before')(clean_sku)
     _clean_name = field_validator('product_name', mode='before')(clean_required_text)

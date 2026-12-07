@@ -18,6 +18,114 @@ def test_product_projection_requires_shared_physical_inventory_schema():
     assert 'inventory_item_id' in products.PRODUCT_COLUMNS
 
 
+def test_product_projection_includes_default_production_lead_time():
+    assert 'default_production_lead_time_minutes' in products.PRODUCT_COLUMNS
+
+
+def test_product_list_and_detail_return_the_saved_lead_time(monkeypatch):
+    set_context('owner')
+    product_rows(monkeypatch)
+    product = {
+        'id': OTHER, 'business_id': BUSINESS, 'sku': 'SYN-LEAD-READ',
+        'product_name': 'Synthetic lead-time read', 'default_production_lead_time_minutes': 90,
+    }
+
+    async def request(method, business_id, token, **kwargs):
+        assert method == 'GET'
+        assert str(business_id) == BUSINESS
+        return [product]
+
+    monkeypatch.setattr(products, 'product_request', request)
+    with TestClient(main.app) as client:
+        listing = client.get(f'/api/business/{BUSINESS}/products')
+        detail = client.get(f'/api/business/{BUSINESS}/products/{OTHER}')
+
+    assert listing.status_code == 200
+    assert listing.json()['products'][0]['default_production_lead_time_minutes'] == 90
+    assert detail.status_code == 200
+    assert detail.json()['product']['default_production_lead_time_minutes'] == 90
+
+
+def test_product_lead_time_accepts_nullable_nonnegative_whole_minutes():
+    assert products.ProductCreate(sku='SYN-LEAD-001', product_name='Synthetic lead time').default_production_lead_time_minutes is None
+    assert products.ProductCreate(
+        sku='SYN-LEAD-002', product_name='Synthetic no delay', default_production_lead_time_minutes=0,
+    ).default_production_lead_time_minutes == 0
+    assert products.ProductUpdate(default_production_lead_time_minutes=90).model_dump(exclude_unset=True) == {
+        'default_production_lead_time_minutes': 90,
+    }
+    assert products.ProductUpdate(default_production_lead_time_minutes=None).model_dump(exclude_unset=True) == {
+        'default_production_lead_time_minutes': None,
+    }
+    assert products.ProductUpdate(product_name='Updated name').model_dump(exclude_unset=True) == {
+        'product_name': 'Updated name',
+    }
+
+
+@pytest.mark.parametrize('value', [-1, 1.5, True, '90', 2_147_483_648])
+def test_product_lead_time_rejects_negative_fractional_or_out_of_range_values(value):
+    with pytest.raises(ValidationError):
+        products.ProductCreate(
+            sku='SYN-LEAD-003', product_name='Synthetic invalid lead time',
+            default_production_lead_time_minutes=value,
+        )
+
+
+def test_owner_product_lead_time_create_update_and_explicit_clear_use_existing_tenant_contract(monkeypatch):
+    set_context('owner')
+    product_rows(monkeypatch)
+    requests = []
+
+    async def request(method, business_id, token, **kwargs):
+        requests.append((method, str(business_id), kwargs.get('payload')))
+        return [{'id': OTHER, **(kwargs.get('payload') or {})}]
+
+    monkeypatch.setattr(products, 'product_request', request)
+    with TestClient(main.app) as client:
+        created = client.request('POST', f'/api/business/{BUSINESS}/products', json={
+            'sku': 'SYN-LEAD-004', 'product_name': 'Synthetic lead time',
+            'default_production_lead_time_minutes': 120,
+        })
+        preserved = client.request('PATCH', f'/api/business/{BUSINESS}/products/{OTHER}', json={'product_name': 'Renamed'})
+        updated = client.request('PATCH', f'/api/business/{BUSINESS}/products/{OTHER}', json={
+            'default_production_lead_time_minutes': 0,
+        })
+        cleared = client.request('PATCH', f'/api/business/{BUSINESS}/products/{OTHER}', json={
+            'default_production_lead_time_minutes': None,
+        })
+
+    assert created.status_code == 201
+    assert created.json()['product']['default_production_lead_time_minutes'] == 120
+    assert preserved.status_code == 200
+    assert updated.status_code == 200
+    assert cleared.status_code == 200
+    assert requests[0] == ('POST', BUSINESS, {
+        'sku': 'SYN-LEAD-004', 'legacy_sku': None, 'product_name': 'Synthetic lead time',
+        'description': None, 'category': None, 'sub_category': None, 'base_unit': None,
+        'track_stock': False, 'default_production_lead_time_minutes': 120, 'business_id': BUSINESS,
+    })
+    assert requests[1][2] == {'product_name': 'Renamed'}
+    assert requests[2][2] == {'default_production_lead_time_minutes': 0}
+    assert requests[3][2] == {'default_production_lead_time_minutes': None}
+
+
+@pytest.mark.parametrize('role', ['admin', 'staff'])
+def test_non_owner_cannot_update_product_lead_time_through_api(role, monkeypatch):
+    set_context(role)
+    product_rows(monkeypatch)
+
+    async def unexpected(*args, **kwargs):
+        raise AssertionError('Unauthorized product lead-time write must be denied before data access')
+
+    monkeypatch.setattr(products, 'product_request', unexpected)
+    with TestClient(main.app) as client:
+        response = client.patch(
+            f'/api/business/{BUSINESS}/products/{OTHER}',
+            json={'default_production_lead_time_minutes': 90},
+        )
+    assert response.status_code == 403
+
+
 def product_rows(monkeypatch, permission_rows=None):
     async def rows(table, token, params, **kwargs):
         if table == 'business_memberships':

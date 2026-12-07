@@ -12,6 +12,7 @@
     "Category": " Toys "
   },
   "expected_api_payload": {
+    "default_production_lead_time_minutes": null,
     "sku": "SYNTHETIC-0001",
     "legacy_sku": "SYN-LEGACY-01",
     "product_name": "Synthetic Demo Item",
