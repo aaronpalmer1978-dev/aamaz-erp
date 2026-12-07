@@ -10,6 +10,7 @@ export type DemoProduct = {
   sub_category: string | null
   base_unit: string | null
   track_stock: boolean
+  default_production_lead_time_minutes: number | null
   is_active: boolean
   created_at: string
   updated_at: string
@@ -113,7 +114,8 @@ function seededState(): DemoState {
   const product = (id: string, sku: string, product_name: string, category: string): DemoProduct => ({
     id, business_id: BUSINESS_ID, sku, legacy_sku: null, product_name,
     description: 'Synthetic demonstration product.', category, sub_category: null,
-    base_unit: 'each', track_stock: true, is_active: true, created_at: stamp, updated_at: stamp,
+    base_unit: 'each', track_stock: true, default_production_lead_time_minutes: null,
+    is_active: true, created_at: stamp, updated_at: stamp,
   })
   const defaults: Array<[DemoRateVersion['rate_key'], string, string]> = [
     ['gst.taxable','0.100000','fraction'], ['material.pla','35.000000','AUD/kg'],
@@ -156,6 +158,10 @@ function getState(): DemoState {
       const seed = seededState()
       return {
         ...parsed,
+          products: parsed.products.map(product => ({
+            ...product,
+            default_production_lead_time_minutes: product.default_production_lead_time_minutes ?? null,
+          })),
           manualGrossAmounts: Array.isArray(parsed.manualGrossAmounts) ? parsed.manualGrossAmounts : [],
           productTemplates: Array.isArray(parsed.productTemplates)
             ? parsed.productTemplates.map(template => ({ ...template, revision_history: template.revision_history ?? [] }))
@@ -302,6 +308,11 @@ export function saveDemoProduct(input: Partial<DemoProduct> & Pick<DemoProduct, 
   const sku = input.sku.trim().toUpperCase()
   const name = input.product_name.trim()
   if (!sku || !name) throw new Error('SKU and product name are required.')
+  const leadTime = input.default_production_lead_time_minutes
+  if (leadTime !== undefined && leadTime !== null
+    && (!Number.isInteger(leadTime) || leadTime < 0 || leadTime > 2_147_483_647)) {
+    throw new Error('Production lead time must be a non-negative whole number of minutes.')
+  }
   if (state.products.some(row => row.id !== productId && row.sku.toLocaleUpperCase() === sku)) throw new Error('A product with this SKU already exists in the demo business.')
   const stamp = now()
   const existing = state.products.find(row => row.id === productId)
@@ -311,6 +322,9 @@ export function saveDemoProduct(input: Partial<DemoProduct> & Pick<DemoProduct, 
     product_name: name, description: input.description?.trim() || null,
     category: input.category?.trim() || null, sub_category: input.sub_category?.trim() || null,
     base_unit: input.base_unit?.trim().toLowerCase() || null,
+    default_production_lead_time_minutes: leadTime === undefined
+      ? existing?.default_production_lead_time_minutes ?? null
+      : leadTime,
     track_stock: input.track_stock ?? false, is_active: input.is_active ?? existing?.is_active ?? true,
     created_at: existing?.created_at ?? stamp, updated_at: stamp,
   }

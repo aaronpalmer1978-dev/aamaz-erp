@@ -5,6 +5,7 @@ import { supabase } from '../lib/supabase'
 import { getDemoManualGrossAmount, listDemoProducts, saveDemoManualGrossAmount, saveDemoProduct, setDemoProductActive } from '../lib/demoStore'
 import { buildProductImportCandidates, parseCsv, type ProductImportColumnMap, type ProductImportCandidate } from '../lib/csv'
 import { MASTER_DATA_PAGE_SIZE, buildMasterDataPageParams, nextPageOffset, pageNumber, previousPageOffset } from '../lib/masterDataPaging'
+import { formatElapsedMinutes, toElapsedMinutes, type ProductionLeadTimeUnit } from '../lib/productionLeadTime'
 import './ProductCatalog.css'
 
 type Product = {
@@ -18,6 +19,7 @@ type Product = {
   sub_category: string | null
   base_unit: string | null
   track_stock: boolean
+  default_production_lead_time_minutes: number | null
   is_active: boolean
   created_at: string
   updated_at: string
@@ -44,6 +46,8 @@ type FormValues = {
   sub_category: string
   base_unit: string
   track_stock: boolean
+  production_lead_time_value: string
+  production_lead_time_unit: ProductionLeadTimeUnit
 }
 type ProductImport = { headers: string[]; rows: string[][] }
 
@@ -51,6 +55,7 @@ const BASE = 'http://127.0.0.1:8000'
 const DEMO_MODE = import.meta.env.VITE_DEMO_MODE === 'true'
 const emptyForm = (): FormValues => ({
   sku: '', legacy_sku: '', product_name: '', description: '', category: '', sub_category: '', base_unit: '', track_stock: false,
+  production_lead_time_value: '', production_lead_time_unit: 'minutes',
 })
 
 async function api<T>(path: string, method = 'GET', body?: unknown): Promise<T> {
@@ -206,6 +211,8 @@ export default function ProductCatalog({ business }: { business: BusinessContext
       sub_category: product.sub_category ?? '',
       base_unit: product.base_unit ?? '',
       track_stock: product.track_stock,
+      production_lead_time_value: product.default_production_lead_time_minutes?.toString() ?? '',
+      production_lead_time_unit: 'minutes',
     })
     setNotice('')
     setError('')
@@ -222,17 +229,20 @@ export default function ProductCatalog({ business }: { business: BusinessContext
     setBusy(true)
     setError('')
     setNotice('')
-    const payload = {
-      ...form,
-      sku: form.sku.trim().toUpperCase(),
-      legacy_sku: form.legacy_sku.trim() || null,
-      product_name: form.product_name.trim(),
-      description: form.description.trim() || null,
-      category: form.category.trim() || null,
-      sub_category: form.sub_category.trim() || null,
-      base_unit: form.base_unit.trim().toLowerCase() || null,
-    }
     try {
+      const payload = {
+        sku: form.sku.trim().toUpperCase(),
+        legacy_sku: form.legacy_sku.trim() || null,
+        product_name: form.product_name.trim(),
+        description: form.description.trim() || null,
+        category: form.category.trim() || null,
+        sub_category: form.sub_category.trim() || null,
+        base_unit: form.base_unit.trim().toLowerCase() || null,
+        track_stock: form.track_stock,
+        default_production_lead_time_minutes: toElapsedMinutes(
+          form.production_lead_time_value, form.production_lead_time_unit,
+        ),
+      }
       if (editingId) {
         await api(root + '/products/' + editingId, 'PATCH', payload)
         setNotice('Product updated.')
@@ -407,6 +417,15 @@ export default function ProductCatalog({ business }: { business: BusinessContext
               <label>Subcategory<input maxLength={100} value={form.sub_category} onChange={event => setForm({ ...form, sub_category: event.target.value })} /></label>
               <label>Inventory base unit<input required={form.track_stock} maxLength={24} placeholder="e.g. each, g, kg" value={form.base_unit} onChange={event => setForm({ ...form, base_unit: event.target.value })} /><small>Enter the confirmed unit before enabling stock tracking. Changing a unit after it is used requires a controlled migration.</small></label>
               <label className="pc-stock-toggle"><input type="checkbox" checked={form.track_stock} onChange={event => setForm({ ...form, track_stock: event.target.checked })} /> Track this product as stock <small>Only stock-tracked products appear in stock counts and barcode printing.</small></label>
+              <label>Default production lead time
+                <span className="pc-lead-time-input">
+                  <input type="text" inputMode="decimal" autoComplete="off" value={form.production_lead_time_value} onChange={event => setForm({ ...form, production_lead_time_value: event.target.value })} aria-describedby="pc-lead-time-help" />
+                  <select aria-label="Production lead time unit" value={form.production_lead_time_unit} onChange={event => setForm({ ...form, production_lead_time_unit: event.target.value as ProductionLeadTimeUnit })}>
+                    <option value="minutes">Minutes</option><option value="hours">Hours</option><option value="days">Days</option>
+                  </select>
+                </span>
+                <small id="pc-lead-time-help">Whole elapsed time. Blank means unset; zero means no delay. Hours and days convert to whole minutes (1 day = 24 hours). This value does not schedule work.</small>
+              </label>
               <label className="pc-wide">Description<textarea rows={3} maxLength={2000} value={form.description} onChange={event => setForm({ ...form, description: event.target.value })} /></label>
             </div>
             <div className="pc-actions">
@@ -448,9 +467,9 @@ export default function ProductCatalog({ business }: { business: BusinessContext
         </div>
         <div className="pc-table-wrap">
           <table className="pc-table">
-            <thead><tr><th>SKU</th><th>Product</th><th>Category</th><th>Inventory unit</th><th>Stock tracking</th><th>State</th><th>Updated</th>{canManage && <th>Actions</th>}</tr></thead>
+            <thead><tr><th>SKU</th><th>Product</th><th>Category</th><th>Inventory unit</th><th>Stock tracking</th><th>Default lead time</th><th>State</th><th>Updated</th>{canManage && <th>Actions</th>}</tr></thead>
             <tbody>
-              {loading ? <tr><td colSpan={canManage ? 8 : 7}>Loading products…</td></tr> :
+              {loading ? <tr><td colSpan={canManage ? 9 : 8}>Loading products…</td></tr> :
                 products.map(product => (
                   <tr key={product.id} className={!product.is_active ? 'pc-inactive' : ''}>
                     <td><strong>{product.sku}</strong></td>
@@ -458,6 +477,7 @@ export default function ProductCatalog({ business }: { business: BusinessContext
                     <td>{[product.category, product.sub_category].filter(Boolean).join(' / ') || '—'}</td>
                     <td>{product.base_unit ?? 'Not set'}</td>
                     <td>{product.track_stock ? 'Tracked' : 'Non-stock'}</td>
+                    <td>{formatElapsedMinutes(product.default_production_lead_time_minutes)}</td>
                     <td>{product.is_active ? 'Active' : 'Archived'}</td>
                     <td>{new Date(product.updated_at).toLocaleString()}</td>
                     {canManage && <td className="pc-row-actions">
@@ -470,7 +490,7 @@ export default function ProductCatalog({ business }: { business: BusinessContext
                     </td>}
                   </tr>
                 ))}
-              {!loading && products.length === 0 && <tr><td colSpan={canManage ? 8 : 7}>No products found.</td></tr>}
+              {!loading && products.length === 0 && <tr><td colSpan={canManage ? 9 : 8}>No products found.</td></tr>}
             </tbody>
           </table>
         </div>
