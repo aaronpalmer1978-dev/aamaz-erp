@@ -154,32 +154,20 @@ This URL check is a configuration preflight; the listener check proves the actua
 
 ### 6.2 Explicit migration filename/hash manifest
 
-Run this from the pinned PR #115 checkout before any database operation. It emits filenames and file SHA-256 hashes only, asserts the exact files present for 001–005 and 010–048 plus 050, 056 and 057, and fails if 049 or 051–055 appears or another migration is present. The missing 006–009 files are explicitly not reconstructed or claimed. Do not use its output as evidence that migrations were applied.
+Verify the application checkout offline before any database operation. This check pins PR #115 application source `3e4f1332d8aa0435efedc1f802ce968c7eb80341` and the exact 47 migration files: 001–005, 010–048, 050, 056 and 057. It also requires 006–009 to be absent and 049/051–055 to remain excluded. It fails closed for a different HEAD, dirty checkout, missing/extra migration SQL file, altered Git blob or altered working-tree content.
 
 ```powershell
-$allFiles = @(Get-ChildItem 'supabase/migrations' -Filter '*.sql' -File | Sort-Object Name)
-$manifest = foreach ($file in $allFiles) {
-  if ($file.Name -notmatch '^\d{8}(?<sequence>\d{4})_.*\.sql$') {
-    throw "Unrecognized migration filename: $($file.Name)"
-  }
-  [pscustomobject]@{ Sequence = [int]$Matches.sequence; File = $file }
-}
-$expected = @((1..5) + (10..48) + 50 + 56 + 57)
-$actual = @($manifest | ForEach-Object { $_.Sequence })
-if (($actual -join ',') -cne ($expected -join ',')) {
-  throw "Migration set differs from PR #115 manifest. Expected [$($expected -join ',')], found [$($actual -join ',')]."
-}
-if (@($manifest | Where-Object { $_.Sequence -eq 49 -or $_.Sequence -in 51..55 }).Count -gt 0) {
-  throw 'Excluded migration 049 or 051–055 is present.'
-}
-foreach ($item in $manifest) {
-  $hash = (Get-FileHash -LiteralPath $item.File.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
-  "{0}`t{1}" -f $item.File.Name, $hash
-}
-Write-Output 'PASS exact selected migration filenames and SHA-256 values emitted; 006–009 are absent in this source.'
+$DocsCheckout = '<clean checkout of the current PR #115 documentation branch>'
+$ApplicationCheckout = '<clean checkout at application SHA 3e4f1332d8aa0435efedc1f802ce968c7eb80341>'
+pwsh -NoProfile -File "$DocsCheckout\docs\scripts\verify_pr115_migration_manifest.ps1" -RepositoryRoot $ApplicationCheckout
+if ($LASTEXITCODE -ne 0) { throw 'PR #115 source verification failed; do not proceed.' }
 ```
 
-Store the emitted manifest as the acceptance artifact outside the repository or in the approved test evidence location. The test runner must consume precisely this reviewed set. The PR #115 checkout has no `supabase/config.toml` and no verified Supabase CLI; therefore this document intentionally gives **no migration apply command**. C8 must provide a version-pinned, tested selective replay method that leaves historical migrations unchanged. Stop if the available tool would apply a different set or require unapproved configuration changes.
+Requirements: Git and PowerShell 7 (`pwsh`) are required; network access, Supabase CLI, PostgreSQL, containers, credentials and services are not used. Expected success output includes the exact application HEAD, a clean-checkout confirmation, the 47-file boundary, the exclusions, canonical aggregate `0588ae55a505583fcec8fb7ae64b9e5ca0d410b4f5d07e629d6c34e6737ae944`, and confirmation that every Git blob and canonical worktree file matches. Any failed assertion exits nonzero and prints `FAIL` with the reason; do not proceed.
+
+The aggregate is SHA-256 over sorted UTF-8, no-BOM records `supabase/migrations/<basename><TAB><lowercase SHA-256 of raw Git blob bytes>`, with LF separators and one final LF. This Git-blob basis is independent of Windows checkout line-ending conversion. C6's earlier `f22df79c…` value was based on checkout bytes and is not the canonical pin. The tracked manifest is [`pr115-migration-manifest.tsv`](pr115-migration-manifest.tsv); its canonical aggregate is `0588ae55a505583fcec8fb7ae64b9e5ca0d410b4f5d07e629d6c34e6737ae944`.
+
+This check proves source identity only; it does not prove migrations were applied. The PR #115 application checkout has no `supabase/config.toml` and no verified Supabase CLI; therefore this document intentionally gives **no migration apply command**. C8 must provide a version-pinned, tested selective replay method that leaves historical migrations unchanged. Stop if the available tool would apply a different set or require unapproved configuration changes.
 
 ### 6.3 Database identity and Auth/PostgREST linkage
 
