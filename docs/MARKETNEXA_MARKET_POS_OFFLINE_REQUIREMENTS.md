@@ -1,0 +1,9 @@
+# Market POS offline trading
+
+## Owner decision — Option B
+
+Module 2 must allow cash sales to be recorded while the venue internet is down. If a separate payment terminal can still independently confirm a card payment, MarketNexa can record the confirmed payment and its reference. When the terminal cannot confirm a payment, the operator must leave the card payment unconfirmed or take cash. MarketNexa does not authorise offline card payments under this decision.
+
+Keep locally recorded sales visibly pending sync. On reconnection, reconcile and sync the sale, payment record and applicable stock effects without duplication. Surface incomplete or conflicting records for operator review.
+
+This records design approval for offline trading behavior. Till procedures and delivery sequencing remain open.
