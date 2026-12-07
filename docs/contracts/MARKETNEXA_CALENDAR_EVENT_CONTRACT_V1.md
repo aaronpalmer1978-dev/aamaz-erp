@@ -1,0 +1,130 @@
+# MarketNexa Business Calendar Event Contract v1
+
+**Status:** C1 proposal for CAL-CORE-01; cross-workstream review required before runtime integration.
+**Requirements source:** PR #117, exact head `d272ed11db36498117b8e4f121c45f93cc95a612`.
+**Application baseline:** PR #115 exact head `ba0d2ee9c2532e3fa689b8a3ecbc3232f6440bbf`; application source `3e4f1332d8aa0435efedc1f802ce968c7eb80341`.
+**Scope:** Local synthetic Core calendar foundation only. This proposal creates no module source ledger and authorizes no hosted access, financial/stock posting, production scheduling, external notifications, or external holiday service.
+
+## 1. Invariants
+
+1. Core owns tenant calendar configuration, user saved views, Core-authored holiday/closure entries, and the calendar projection interface.
+2. Each module remains the sole owner of its source records. Core reads and links source references; it does not copy or mutate market bookings, products, supplier records, stocktakes, transfers, production jobs, invoices, or other module records.
+3. Event discovery is permission-filtered on every read. A calendar layer, saved view, location filter, reminder, or client-supplied identifier never grants access.
+4. Unauthorized source rows are omitted without revealing their existence or details. Source-provider failures must be surfaced as an incomplete calendar read; Core must not present a successful complete view after silently dropping a provider that failed.
+5. Hiding a layer changes display only. It never deletes an event, changes an availability block, or changes a scheduling decision.
+6. Calendar reads and reminders are informational. A deadline, fee, settlement estimate, or reminder is not a payment, stock movement, production schedule, or accounting transaction.
+
+## 2. Versioned source projection
+
+Each source module may register a read-only adapter after its owner reviews this contract. The adapter executes under the authenticated caller context and returns only source rows the caller may already read through that module's approved API/database permissions. It must not use a service-role credential to bypass source RLS.
+
+```text
+list_calendar_events_v1(
+  business_id: UUID,                 # derived/validated by Core
+  actor_user_id: UUID,               # derived from authenticated identity
+  caller_access_token: opaque token, # forwarded only to approved user-scoped source APIs
+  range_start: CalendarBoundary,
+  range_end: CalendarBoundary,
+  location_id: UUID | null
+) -> CalendarEventV1[]
+```
+
+The tenant and actor values come from FastAPI's authenticated membership context, never from an untrusted request body. The source adapter independently enforces its module's effective `can_view` permission, row-level access, tenant scope, and any source-specific location restrictions. The location parameter narrows results; it is not an authorization check.
+
+### CalendarEventV1
+
+| Field | Contract |
+| --- | --- |
+| `source_module` | Stable module namespace owned by the source module. |
+| `source_record_type` | Namespaced source-record type, e.g. `mod2.market_booking`; no Core-owned copy. |
+| `source_record_id` | Immutable source UUID/string, opaque to Core except for exact linking. |
+| `source_event_key` | Stable event kind/key within a source record, e.g. a due-date milestone. |
+| `source_revision` | Source revision/updated token for refresh and stale-link detection. |
+| `event_type` | Namespaced, versionable source event kind. |
+| `title` | Short, non-sensitive display label. Do not return private notes, credentials, unnecessary customer details, or tax/accounting payloads. |
+| `time_kind` | `all_day` or `instant`; exactly one temporal representation is present. |
+| `start_date`, `end_date_exclusive` | ISO `YYYY-MM-DD` dates for all-day events. |
+| `starts_at`, `ends_at` | RFC 3339 instants with an explicit offset for timed events. |
+| `source_timezone` | Optional IANA zone supplied by the source when wall-clock context is material. |
+| `location_id` | Canonical tenant location UUID or null for a business-wide event. Source owner validates tenant ownership and actor location access. |
+| `blocks_availability` | Source-authored boolean. Its effect is independent of the selected display layer. |
+| `related_source_refs` | Optional authorized links to other module records; Core does not infer equivalence from matching text, date, or amount. |
+| `href` | Optional same-application relative path, validated by Core before rendering. |
+
+Amounts, payment credentials, hidden source fields, and client-controlled permission claims are not part of the common v1 projection. A module that needs to show payment direction or another restricted field must propose its own explicitly permission-filtered extension.
+
+The canonical event identity is `(business_id, source_module, source_record_type, source_record_id, source_event_key)`. A retry or refresh of the same identity updates/replaces its projection; it does not create a second event. Source revisions are compared only within that identity. Cross-record linking and canonical display of two distinct but related events require an explicit source relationship; Core will not guess that two records are duplicates.
+
+## 3. Core API and permission boundary
+
+Proposed endpoint:
+
+```http
+GET /api/business/{business_id}/calendar/events?from=...&to=...&location_id=...
+```
+
+- Use existing `get_current_user`, `get_current_business`, and effective module permission helpers.
+- For Core-owned configuration/manual entries, use the existing `business_configuration` view/edit actions; do not add a new module key or broaden role defaults in this package.
+- For module projections, enforce each source module's existing `can_view` permission and its database/RLS row checks. A user with no permission to a source sees no event from that source, even if the layer is enabled or a saved view selects it.
+- Reads of one denied event must not disclose whether the source record exists. If a source adapter is unavailable or errors, return a clear incomplete/error result rather than silently showing a complete calendar.
+- All paths use the caller's authenticated token. No service key, unauthenticated PostgREST access, or generic cross-module `SECURITY DEFINER` reader is allowed.
+- Saved views are private to `(business_id, auth.uid())` by default. Sharing is out of v1 scope. RLS enforces active membership, tenant ownership, and caller ownership.
+- Tenant layer configuration is stored per business. Owner/Admin editing uses the existing authorized business-configuration edit boundary. Layer configuration cannot grant source access.
+
+## 4. Layers, saved views, and location filtering
+
+- A layer has a tenant, stable layer key, source module, enabled state, and display label. Source modules propose their layer keys; Core does not invent source records.
+- A user's saved view stores a label and validated filter preferences (selected layers, optional canonical location IDs, and view range). It cannot store or elevate role/module grants.
+- Location filters use the canonical location UUID from the owning source. A Core query filters events after source permission checks; the source adapter still checks any actor-specific location permission.
+- Unknown, inactive, cross-tenant, or unauthorized location IDs are rejected or produce no results without disclosing another tenant's location.
+- Hiding a layer or selecting a saved view never changes `blocks_availability`, source records, or scheduling capacity.
+
+## 5. Core-owned entries, holiday import, and reminders
+
+- Core may own manual holiday/closure entries and their availability flag. These are distinct from module events and remain tenant-scoped, auditable, and soft-archived rather than silently deleted.
+- Import is preview-before-save and idempotent. The first bounded import mechanism proposed is a user-supplied RFC 5545 iCalendar file; no external provider is selected or contacted by this contract. Unsupported time zones, malformed events, missing stable UIDs, and cross-tenant locations fail closed. Re-importing the same `(business_id, import_source_id, external_uid, occurrence_key)` updates/reports the same item instead of duplicating it; the current file fingerprint is stored separately as the source revision.
+- A refresh preview must show additions, updates, unchanged items, and conflicts before applying. A manually edited imported entry must not be silently overwritten; conflict treatment needs an explicit reviewed rule before runtime is enabled.
+- Holiday/closure `blocks_availability` is independent from layer visibility and is consumed only by a separately authorized scheduling contract. This package does not schedule or move jobs.
+- A reminder is a Core display reminder linked to a source-event identity and revision. At each read, Core rechecks source visibility; reminders for inaccessible source events are omitted. A hidden layer does not revoke the source record or its availability effect.
+- No email, SMS, push, or external notification is sent by v1. Reminder delivery remains disabled until its channel, consent and retry rules are approved. The calendar may display due reminders once a source event is authorized and visible.
+
+## 6. Open gates to resolve or explicitly defer
+
+The PR #117 review on Issue #34 comment `7469103333` identifies unresolved implementation choices. The safe initial proposal is:
+
+1. **Time zone/date-only behavior:** use the existing tenant IANA time zone for display; timed events are instants; all-day events remain ISO dates and are never shifted by UTC conversion; no per-location time zone in v1. Confirm this interpretation before calendar UI formatting or reminder due-time calculations.
+2. **Holiday source and refresh:** accept a user-supplied calendar file plus manual entries; do not fetch a public holiday provider automatically until the provider, region coverage, source attribution, update schedule and conflict behavior are approved.
+3. **Reminder channel:** in-app calendar display only; no outbound notifications until the Owner approves a channel and its consent/retry controls.
+4. **Source types and permission evidence:** C2, C4 and C5 must review their source event types, link identities, required read permissions, location rules, revision token and source API/RLS enforcement before each adapter is enabled.
+5. **Cross-record dedupe:** exact source-identity retries are idempotent. Business-level linking (e.g. a market fee represented by a supplier bill) must use a reviewed explicit link; Core must not collapse records based on inferred similarity.
+
+If any gate is unresolved, that portion remains disabled; it must not be guessed or presented as accepted.
+
+## 7. Proposed ownership and paths
+
+| Area | Owner | Proposed paths |
+| --- | --- | --- |
+| Core event contract, shared permission/API integration, migration ordering | C1 | `docs/contracts/MARKETNEXA_CALENDAR_EVENT_CONTRACT_V1.md`, `backend/business_calendar.py`, `backend/main.py`, `supabase/migrations/202612070058_business_calendar_core.sql`, Core tests |
+| Product/supplier/customer/service event source and source RLS | C2 | Existing C2 module-owned files only; do not edit C1 migration or Core route |
+| Market application/booking/deadline source projections and links | C4 | Existing C4 module-owned files only; no fee/payment posting |
+| Stocktake/transfer/season/source projections and location enforcement | C5 | Existing C5 module-owned files only; no stock posting changes |
+| Task Board synchronization | C7 | Existing PR #107 single-writer path |
+| Independent acceptance/security review | C6 | Exact published source SHA only |
+
+Migration `058` is the proposed next Core slot after PR #115 source migration `057`; no historical migration is edited. Before SQL is created, C1 will recheck current competing claims and publish the reservation on Issue #34. `PROD-LEAD-01` remains separate: its duration meaning/unit/zero semantics are unresolved in Issue #34 comment `7469125393`, so no product lead-time field or migration is included here.
+
+## 8. CAL-CORE-01 acceptance evidence
+
+The eventual implementation must include local synthetic tests for:
+
+1. Two tenants with disjoint events, layers, saved views, holidays, imports, and locations; cross-tenant reads/writes denied.
+2. Owner/Admin calendar configuration and manual entry permissions; Staff and other roles follow the existing business-configuration view/edit contract.
+3. A caller with permission for one source but not another receives only the authorized source rows; direct HTTP/RLS reads do not expose omitted records.
+4. Stale/inactive membership, disabled tenant, unknown module, malformed source response, and unavailable provider fail closed.
+5. Save/reopen a user view; validate location IDs; filter by location without elevating access.
+6. Repeat a holiday import and refresh: no duplicate; changed source previews update; malformed file and conflict do not partially write.
+7. Hide a layer containing an availability block: source/block state remains unchanged and scheduling input remains blocked where a separately approved scheduler consumes it.
+8. Reminder appears only while its source event is visible; source revocation/inactivation hides it; layer visibility does not change source authorization.
+9. Exact-link retries are idempotent; distinct records are not merged unless an explicit approved source link exists.
+
+PGlite or mocked API results are unit/regression evidence only. Direct RLS, tenant isolation, and source authorization require the applicable local database/Auth path; connected/hosted or real-business testing is a separate approval gate.
