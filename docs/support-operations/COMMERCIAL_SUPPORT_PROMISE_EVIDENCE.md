@@ -1,6 +1,6 @@
 # Commercial Support Promise Evidence
 
-**Assessment date:** 7 December 2026 (Australia/Perth)  
+**Assessment date:** 7 December 2026 (Australia/Perth)
 **Purpose:** Evidence-only mapping of customer-facing support, acknowledgement, outage/status and recovery expectations to the current Support slice. This note makes no service-level, staffing, availability, recovery or commercial commitment.
 
 ## Exact sources reviewed
