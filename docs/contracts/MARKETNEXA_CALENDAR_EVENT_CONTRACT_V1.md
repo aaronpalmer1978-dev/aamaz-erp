@@ -1,6 +1,6 @@
 # MarketNexa Business Calendar Event Contract v1
 
-**Status:** C1 proposal for CAL-CORE-01; cross-workstream review required before runtime integration.
+**Status:** C1 proposal for CAL-CORE-01; cross-workstream review required before source adapters are enabled.
 **Requirements source:** PR #117, exact head `d272ed11db36498117b8e4f121c45f93cc95a612`.
 **Application baseline:** PR #115 exact head `ba0d2ee9c2532e3fa689b8a3ecbc3232f6440bbf`; application source `3e4f1332d8aa0435efedc1f802ce968c7eb80341`.
 **Scope:** Local synthetic Core calendar foundation only. This proposal creates no module source ledger and authorizes no hosted access, financial/stock posting, production scheduling, external notifications, or external holiday service.
@@ -25,7 +25,7 @@ list_calendar_events_v1(
   caller_access_token: opaque token, # forwarded only to approved user-scoped source APIs
   range_start: CalendarBoundary,
   range_end: CalendarBoundary,
-  location_id: UUID | null
+  location_ids: UUID[] | null
 ) -> CalendarEventV1[]
 ```
 
@@ -39,6 +39,7 @@ The tenant and actor values come from FastAPI's authenticated membership context
 | `source_record_type` | Namespaced source-record type, e.g. `mod2.market_booking`; no Core-owned copy. |
 | `source_record_id` | Immutable source UUID/string, opaque to Core except for exact linking. |
 | `source_event_key` | Stable event kind/key within a source record, e.g. a due-date milestone. |
+| `layer_key` | Stable namespaced display layer key declared by the source module and configured per tenant. It affects projection visibility only; it grants no source permission. |
 | `source_revision` | Source revision/updated token for refresh and stale-link detection. |
 | `event_type` | Namespaced, versionable source event kind. |
 | `title` | Short, non-sensitive display label. Do not return private notes, credentials, unnecessary customer details, or tax/accounting payloads. |
@@ -63,6 +64,8 @@ Proposed endpoint:
 GET /api/business/{business_id}/calendar/events?from=...&to=...&location_id=...
 ```
 
+Core date-only boundaries remain ISO dates. Instant boundaries must be RFC 3339 values with an explicit offset; a request range must use matching boundary kinds and be increasing. The event source receives these values unchanged and filters in its own source context. This read boundary does not decide how a UI converts date-only events into local display times.
+
 - Use existing `get_current_user`, `get_current_business`, and effective module permission helpers.
 - For Core-owned configuration/manual entries, use the existing `business_configuration` view/edit actions; do not add a new module key or broaden role defaults in this package.
 - For module projections, enforce each source module's existing `can_view` permission and its database/RLS row checks. A user with no permission to a source sees no event from that source, even if the layer is enabled or a saved view selects it.
@@ -74,8 +77,9 @@ GET /api/business/{business_id}/calendar/events?from=...&to=...&location_id=...
 ## 4. Layers, saved views, and location filtering
 
 - A layer has a tenant, stable layer key, source module, enabled state, and display label. Source modules propose their layer keys; Core does not invent source records.
-- A user's saved view stores a label and validated filter preferences (selected layers, optional canonical location IDs, and view range). It cannot store or elevate role/module grants.
-- Location filters use the canonical location UUID from the owning source. A Core query filters events after source permission checks; the source adapter still checks any actor-specific location permission.
+- Every source event includes exactly one source-owned `layer_key`; Core returns it only if that key is enabled in the tenant configuration and the user has the source module's effective view permission.
+- A user's saved view stores a label and validated filter preferences (selected layers and optional canonical location IDs). Date-range presets remain deferred until timezone/date-only display semantics are confirmed. A view cannot store or elevate role/module grants.
+- Location filters use canonical location UUIDs from the owning source. A Core query filters events after source permission checks; the source adapter still checks any actor-specific location permission. A saved view can carry multiple location IDs; an explicit request filter narrows it to one.
 - Unknown, inactive, cross-tenant, or unauthorized location IDs are rejected or produce no results without disclosing another tenant's location.
 - Hiding a layer or selecting a saved view never changes `blocks_availability`, source records, or scheduling capacity.
 
@@ -128,3 +132,7 @@ The eventual implementation must include local synthetic tests for:
 9. Exact-link retries are idempotent; distinct records are not merged unless an explicit approved source link exists.
 
 PGlite or mocked API results are unit/regression evidence only. Direct RLS, tenant isolation, and source authorization require the applicable local database/Auth path; connected/hosted or real-business testing is a separate approval gate.
+
+## 9. Current C1 implementation slice
+
+Migration `202612070058_business_calendar_core.sql` adds tenant-scoped display-layer configuration and private per-user saved-view filters. FastAPI provides `/layers`, `/views`, and the guarded `/events` adapter boundary in `backend/business_calendar.py`; `backend/main.py` registers the router. Layer create/edit reuses existing `business_configuration` view/edit checks. Saved views are limited to their active authenticated member and cannot encode permissions. The adapter registry is empty until source owners publish a reviewed adapter; if a user can view an enabled layer whose provider is unavailable, Core returns an incomplete-source error instead of pretending the calendar is complete. No source event, holiday/import, reminder, availability, scheduling, payment, stock or accounting ledger is created by this slice.
