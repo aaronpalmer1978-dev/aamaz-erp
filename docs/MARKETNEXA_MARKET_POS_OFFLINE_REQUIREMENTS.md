@@ -11,3 +11,7 @@ This records design approval for offline trading behavior. Delivery sequencing r
 ## Owner decision — Option A: full cash-up
 
 Record opening float, cash sales, cash refunds, and cash added to or removed from the till. At market close, record the actual cash count, compare it with expected cash and capture an explanation for any variance. Reconcile card takings separately.
+
+## Owner decision — Option A: cash-up approval
+
+Stall staff can count the cash and submit the reconciliation for review. The Owner or an authorised manager reviews and finalises it, including when totals match.
