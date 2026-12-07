@@ -19,3 +19,7 @@ Stall staff can count the cash and submit the reconciliation for review. The Own
 ## Owner decision — Option A: card settlement follow-up
 
 The Owner or authorised manager may finalise the market cash-up while card payouts remain outstanding. Keep the outstanding settlements visible in MarketNexa for verification the next day. Compare the provider payout and fees with recorded card takings. If the payout has not arrived or cannot be matched, keep it outstanding for follow-up until verified.
+
+## Owner decision — Option A: settlement entry and import
+
+First release supports manual payout entry and provider settlement-file import. MarketNexa suggests matches between payouts, fees and recorded card takings for human review. Direct payment-provider connections are a later enhancement.
